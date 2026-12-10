@@ -1,0 +1,59 @@
+/**
+ * 말하는 사람. 대본 줄이 「이름: 대사」 꼴이면 그 이름을 여기서 찾는다.
+ * id 가 있는 인물은 초상화(portrait.<id>.<표정>)를 쓰고, 단역(id 없음)은 이름만 나온다.
+ * 여기 없는 이름으로 「이름: 」을 쓰면 테스트가 막는다(오타로 대사가 해설처럼 보이는 것을 막으려고).
+ */
+export interface Speaker {
+  name: string;
+  id: string | null;
+  /** 이름표 색 */
+  color: string;
+}
+
+const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
+  차일: { id: 'chail', color: '#e0b26a', demon: true },
+  소엔: { id: 'soen', color: '#8ec8ea' },
+  사라이: { id: 'sarai', color: '#b9dcd2' },
+  도린: { id: 'dorin', color: '#b99566' },
+  페이: { id: 'pei', color: '#8c93d8' },
+  카르단: { id: 'kardan', color: '#d98263', demon: true },
+  토비: { id: 'tobi', color: '#c2a77f', demon: true },
+  '군사 원로': { id: 'elder_war', color: '#c48b6a', demon: true },
+  아서: { id: 'arthur', color: '#a9b7c9' },
+  우두머리: { id: 'hero_captain', color: '#c9a37a' },
+  마왕: { id: 'maou', color: '#b17ad1', demon: true },
+};
+
+/** 이름만 있고 얼굴이 없는 사람들 */
+const EXTRAS = ['누군가', '사람들', '전사', '원로', '용사', '병사', '목소리'];
+
+export function speakerByName(name: string): Speaker | null {
+  const c = CAST[name];
+  if (c) return { name, id: c.id, color: c.color };
+  if (EXTRAS.includes(name)) return { name, id: null, color: '#bdb4a5' };
+  return null;
+}
+
+/** 초상화 자리 표시(그림이 오기 전)를 마족처럼 뿔을 달아 그릴지 */
+export function isDemon(id: string): boolean {
+  return Object.values(CAST).some((c) => c.id === id && c.demon) || id.startsWith('linden');
+}
+
+export function speakerColor(id: string): string {
+  return Object.values(CAST).find((c) => c.id === id)?.color ?? '#bdb4a5';
+}
+
+export function speakerNameOf(id: string): string {
+  return Object.entries(CAST).find(([, c]) => c.id === id)?.[0] ?? id;
+}
+
+const SPEAKER_RE = /^([^:\s][^:]{0,7}?)\s*:\s+(.+)$/s;
+
+/** 「차일: 저는 일이 먼저예요.」 → 말하는 사람 + 대사. 이름이 아니면 해설로 본다. */
+export function parseSpeaker(raw: string): { speaker: Speaker | null; body: string; unknownName: string | null } {
+  const m = SPEAKER_RE.exec(raw);
+  if (!m) return { speaker: null, body: raw, unknownName: null };
+  const speaker = speakerByName(m[1].trim());
+  if (!speaker) return { speaker: null, body: raw, unknownName: m[1].trim() };
+  return { speaker, body: m[2].trim(), unknownName: null };
+}

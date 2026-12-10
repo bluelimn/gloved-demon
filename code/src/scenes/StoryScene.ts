@@ -1,0 +1,784 @@
+import * as Phaser from 'phaser';
+import { hasAsset, loadAssets, trimTextures } from '../assets';
+import { isBgmKey, isSfxKey, playBgm, playJingle, playSfx } from '../audio';
+import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { flushShelf, isRead, isSeen, markCleared, markRead, markSeen } from '../game/bookshelf';
+import { formatPlayTime, LOG_LIMIT, loadSave, storeSave, type SaveData } from '../game/save';
+import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
+import { chapterTitle, CHAPTERS, MINIGAMES, ROUTES } from '../story/routes';
+import { StoryRunner, type Beat, type ChoiceBeat, type ChoiceOption, type CommandBeat, type LineBeat, type Tags } from '../story/runner';
+import { addButton } from '../ui/button';
+import { backdropPlaceholder, portraitPlaceholder } from '../ui/placeholder';
+import { openSettings } from '../ui/settings';
+import { addText } from '../ui/text';
+import { delay, showToast } from '../ui/toast';
+import { fitCamera } from '../viewport';
+import { addBackdrop } from './TitleScene';
+
+const W = GAME_WIDTH;
+const H = GAME_HEIGHT;
+const BOX = { x: 40, y: 548, w: 1200, h: 196 };
+const PORTRAIT_H = 760;
+const SIDE_X = { left: 300, right: 980 } as const;
+type Side = keyof typeof SIDE_X;
+/** 이만큼 대사가 지나면 자동 저장(앱이 꺼져도 거의 그 자리에서 이어지게) */
+const AUTOSAVE_EVERY = 8;
+const LONG_PRESS_MS = 600;
+
+interface PortraitSlot {
+  id: string;
+  face: string;
+  image: Phaser.GameObjects.Image;
+}
+
+type Mode = 'busy' | 'typing' | 'waiting' | 'choices' | 'overlay' | 'done';
+
+/**
+ * 이야기 화면(설계서 5·7장): 장면 그림 + 초상화(왼쪽 주인공, 오른쪽 상대) + 아래 대화창.
+ * 탭 = 다음, 길게 누르기 = 자동 진행. 위쪽: 기록 · 자동 · 건너뛰기(읽은 문장만) · 메뉴.
+ * 대본은 StoryRunner 가 한 박자씩 꺼내 주고, 이 화면은 그것을 보여 주기만 한다.
+ */
+export class StoryScene extends Phaser.Scene {
+  private save!: SaveData;
+  private runner!: StoryRunner;
+  private protagonist = 'chail';
+  private alive = false;
+  private backdrop: Phaser.GameObjects.Image | null = null;
+  private backdropKey: string | null = null;
+  private slots: Record<Side, PortraitSlot | null> = { left: null, right: null };
+  private nameplate!: Phaser.GameObjects.Container;
+  private nameBg!: Phaser.GameObjects.Rectangle;
+  private nameText!: Phaser.GameObjects.Text;
+  private body!: Phaser.GameObjects.Text;
+  private quoteMark!: Phaser.GameObjects.Text;
+  private more!: Phaser.GameObjects.Text;
+  private chapterLabel!: Phaser.GameObjects.Text;
+  private topBar: Phaser.GameObjects.Container | null = null;
+
+  private mode: Mode = 'busy';
+  private modeBeforeOverlay: Mode = 'waiting';
+  private pending: Beat | null = null;
+  private full = '';
+  private shown = 0;
+  private isQuote = false;
+  private wasRead = false;
+  private typer: Phaser.Time.TimerEvent | null = null;
+  private waitTimer: Phaser.Time.TimerEvent | null = null;
+  private auto = false;
+  private skip = false;
+  private linesSinceSave = 0;
+  private tick = 0;
+  private pressTimer: Phaser.Time.TimerEvent | null = null;
+  private longPressed = false;
+  private readonly onVisibility = () => {
+    if (document.hidden && this.alive) {
+      this.autosave();
+      flushShelf();
+    }
+  };
+
+  constructor() {
+    super('Story');
+  }
+
+  create(): void {
+    fitCamera(this);
+    this.cameras.main.setBackgroundColor('#000000');
+    const save = loadSave();
+    if (!save) {
+      this.scene.start('Title');
+      return;
+    }
+    this.save = save;
+    this.alive = true;
+    this.mode = 'busy';
+    this.auto = false;
+    this.skip = false;
+    this.slots = { left: null, right: null };
+    this.backdrop = null;
+    this.backdropKey = null;
+    this.linesSinceSave = 0;
+    this.tick = Date.now();
+    const route = ROUTES[save.route];
+    this.protagonist = route.protagonist;
+    try {
+      this.runner = new StoryRunner(route.json, save.ink);
+    } catch (e) {
+      // 대본이 바뀌어 옛 저장본을 못 읽으면 루트 처음부터(장 단위 저장은 G3 에서)
+      console.error(e);
+      this.runner = new StoryRunner(route.json);
+      this.save.pending = null;
+    }
+
+    this.add.image(0, 0, 'fx.vignette').setOrigin(0).setDisplaySize(W, H).setDepth(2);
+    this.buildDialogBox();
+    this.drawTopBar();
+    this.wireInput();
+    document.addEventListener('visibilitychange', this.onVisibility);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.shutdown());
+    void this.restore();
+  }
+
+  // ───────── 화면 짓기 ─────────
+
+  private buildDialogBox(): void {
+    this.add.rectangle(BOX.x, BOX.y, BOX.w, BOX.h, 0x0e0c0a, 0.9).setOrigin(0).setStrokeStyle(2, COLORS.border).setDepth(10);
+    this.add.rectangle(BOX.x + 20, BOX.y + 6, BOX.w - 40, 1, COLORS.accentHex, 0.35).setOrigin(0).setDepth(10);
+    this.nameBg = this.add.rectangle(0, 0, 200, 50, COLORS.panelLight, 0.97).setOrigin(0, 0.5).setStrokeStyle(2, COLORS.accentHex);
+    this.nameText = addText(this, 26, 0, '', { px: 24, bold: true, originY: 0.5 });
+    this.nameplate = this.add.container(BOX.x + 30, BOX.y - 4, [this.nameBg, this.nameText]).setDepth(11).setVisible(false);
+    this.quoteMark = addText(this, BOX.x + 18, BOX.y + 16, '❝', { px: 40, color: COLORS.quote }).setDepth(11).setAlpha(0.6).setVisible(false);
+    this.body = addText(this, BOX.x + 56, BOX.y + 42, '', { px: TEXT_SIZES[getOptions().textSize], wrap: BOX.w - 112, lineSpacing: 10 }).setDepth(11);
+    this.more = addText(this, BOX.x + BOX.w - 34, BOX.y + BOX.h - 22, '▼', { size: 'small', color: COLORS.accent, originX: 1, originY: 1 })
+      .setDepth(11)
+      .setVisible(false);
+    this.tweens.add({ targets: this.more, alpha: 0.25, duration: 450, yoyo: true, repeat: -1 });
+    this.chapterLabel = addText(this, 36, 30, '', { size: 'tiny', color: COLORS.silver }).setDepth(11);
+  }
+
+  private drawTopBar(): void {
+    this.topBar?.destroy();
+    const items: Array<[string, () => void, boolean]> = [
+      ['기록', () => this.openLog(), false],
+      [this.auto ? '자동 ■' : '자동 ▶', () => this.toggleAuto(), this.auto],
+      [this.skip ? '건너뛰기 ■' : '건너뛰기 ▶▶', () => this.toggleSkip(), this.skip],
+      ['메뉴', () => this.openMenu(), false],
+    ];
+    const widths = [100, 112, 150, 100];
+    let x = W - 30;
+    const buttons: Phaser.GameObjects.GameObject[] = [];
+    for (let i = items.length - 1; i >= 0; i--) {
+      const [label, onTap, on] = items[i];
+      x -= widths[i] / 2;
+      buttons.push(addButton(this, x, 36, label, onTap, { width: widths[i], height: 46, size: 'tiny', highlight: on }));
+      x -= widths[i] / 2 + 10;
+    }
+    this.topBar = this.add.container(0, 0, buttons).setDepth(12);
+  }
+
+  private wireInput(): void {
+    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.length) return;
+      this.longPressed = false;
+      this.pressTimer?.remove();
+      this.pressTimer = this.time.delayedCall(LONG_PRESS_MS, () => {
+        this.longPressed = true;
+        this.toggleAuto();
+      });
+    });
+    this.input.on('pointerup', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      this.pressTimer?.remove();
+      this.pressTimer = null;
+      if (over.length || this.longPressed) {
+        this.longPressed = false;
+        return;
+      }
+      this.onTap();
+    });
+    const key = () => this.onTap();
+    this.input.keyboard?.on('keydown-SPACE', key);
+    this.input.keyboard?.on('keydown-ENTER', key);
+  }
+
+  // ───────── 불러오기 · 진행 ─────────
+
+  private async restore(): Promise<void> {
+    const v = this.save.view;
+    const back = v.cg ?? v.bg;
+    await loadAssets(this, [
+      back,
+      v.left && this.portraitAssetKey(v.left.id, v.left.face),
+      v.right && this.portraitAssetKey(v.right.id, v.right.face),
+    ]);
+    if (!this.alive) return;
+    if (back) this.setBackdrop(back, true);
+    if (v.left) this.placePortrait('left', v.left.id, v.left.face, true);
+    if (v.right) this.placePortrait('right', v.right.id, v.right.face, true);
+    playBgm(v.bgm && isBgmKey(v.bgm) ? v.bgm : null);
+    this.chapterLabel.setText(chapterTitle(this.save.chapter));
+    this.cameras.main.fadeIn(500, 0, 0, 0);
+    const p = this.save.pending;
+    if (p?.type === 'line') await this.presentLine(p);
+    else if (p?.type === 'choices') {
+      this.showLastLine();
+      this.showChoices(p);
+    } else await this.step();
+  }
+
+  /** 선택지에서 이어할 때: 대화창이 비지 않게 마지막 대사를 다시 띄운다(기록에는 다시 넣지 않는다). */
+  private showLastLine(): void {
+    const last = [...this.save.log].reverse().find((e) => e.name !== '▶');
+    if (!last) return;
+    this.nameplate.setVisible(!!last.name);
+    if (last.name) {
+      this.nameText.setText(last.name).setColor(COLORS.accent);
+      this.nameBg.width = Math.ceil(this.nameText.width) + 52;
+    }
+    this.quoteMark.setVisible(!!last.quote);
+    this.body.setColor(last.quote ? COLORS.quote : COLORS.text).setText(this.body.getWrappedText(last.text).join('\n'));
+  }
+
+  private async step(): Promise<void> {
+    if (!this.alive || this.mode === 'done' || this.mode === 'overlay') return;
+    this.mode = 'busy';
+    this.cancelTimers();
+    for (;;) {
+      let beat: Beat;
+      try {
+        beat = this.runner.next();
+      } catch (e) {
+        console.error(e);
+        showToast(this, `대본 오류: ${(e as Error).message}`, 5000);
+        return;
+      }
+      if (beat.type === 'line') {
+        await this.applyTags(beat.tags, true);
+        if (this.alive) await this.presentLine(beat);
+        return;
+      }
+      if (beat.type === 'choices') {
+        this.showChoices(beat);
+        return;
+      }
+      if (beat.type === 'end') {
+        this.finishTrial();
+        return;
+      }
+      const stop = await this.runCommand(beat);
+      if (stop || !this.alive) return;
+    }
+  }
+
+  private async applyTags(tags: Tags, sound: boolean): Promise<void> {
+    const v = this.save.view;
+    let target: string | null = null;
+    if ('bg' in tags) {
+      v.bg = tags.bg || null;
+      if (!v.cg) target = v.bg;
+    }
+    if ('cg' in tags) {
+      v.cg = tags.cg && tags.cg !== 'none' ? tags.cg : null;
+      target = v.cg ?? v.bg;
+    }
+    if (target) {
+      await loadAssets(this, [target]);
+      if (this.alive) this.setBackdrop(target, false);
+    }
+    if ('bgm' in tags) {
+      const b = tags.bgm;
+      v.bgm = b && isBgmKey(b) ? b : null;
+      playBgm(v.bgm && isBgmKey(v.bgm) ? v.bgm : null);
+    }
+    if (sound && !this.skip && tags.sfx && isSfxKey(tags.sfx)) playSfx(tags.sfx);
+  }
+
+  private async runCommand(cmd: CommandBeat): Promise<boolean> {
+    await this.applyTags(cmd.tags, true);
+    if (!this.alive) return true;
+    switch (cmd.name) {
+      case 'tags':
+        return false;
+      case 'chapter': {
+        const id = cmd.args[0];
+        this.save.chapter = id;
+        this.chapterLabel.setText(chapterTitle(id));
+        await this.chapterCard(id);
+        this.pending = null;
+        this.autosave();
+        return false;
+      }
+      case 'chapter_end': {
+        const id = cmd.args[0] ?? this.save.chapter;
+        markCleared(id);
+        this.pending = null;
+        this.autosave();
+        playJingle('chapter');
+        await this.fadeOut(1000);
+        this.scene.start('ChapterEnd', { chapter: id });
+        return true;
+      }
+      case 'minigame': {
+        const [id, varName] = cmd.args;
+        const result = await this.minigamePlaceholder(id);
+        if (varName) this.runner.setVar(varName, result);
+        this.pushLog('', `— 미니게임 「${MINIGAMES[id]?.name ?? id}」: ${MINIGAMES[id]?.results[result] ?? result} —`);
+        return false;
+      }
+      case 'leave':
+        this.leavePortrait(cmd.args[0]);
+        return false;
+      case 'clear':
+        this.clearPortraits();
+        return false;
+      case 'shake':
+        if (fxOn()) this.cameras.main.shake(320, 0.006);
+        return false;
+      case 'flash':
+        this.cameras.main.flash(260, 255, 236, 200);
+        return false;
+      case 'wait':
+        await delay(this, Number(cmd.args[0]) || 500);
+        return false;
+      case 'end_trial':
+        this.finishTrial();
+        return true;
+      default:
+        console.warn('알 수 없는 명령', cmd);
+        return false;
+    }
+  }
+
+  // ───────── 대사 ─────────
+
+  private async presentLine(beat: LineBeat): Promise<void> {
+    const id = beat.speaker?.id ?? null;
+    if (id) {
+      const face = beat.tags.face || 'base';
+      const side: Side = id === this.protagonist ? 'left' : 'right';
+      await loadAssets(this, [this.portraitAssetKey(id, face)]);
+      if (!this.alive) return;
+      this.placePortrait(side, id, face, false);
+    }
+    this.highlight(id);
+    this.pending = beat;
+
+    if (beat.speaker) {
+      this.nameText.setText(beat.speaker.name).setColor(beat.speaker.color);
+      this.nameBg.width = Math.ceil(this.nameText.width) + 52;
+      this.nameplate.setVisible(true);
+    } else {
+      this.nameplate.setVisible(false);
+    }
+    this.isQuote = 'quote' in beat.tags;
+    this.quoteMark.setVisible(this.isQuote);
+    this.body.setFontSize(TEXT_SIZES[getOptions().textSize]);
+    this.body.setColor(this.isQuote ? COLORS.quote : beat.speaker ? COLORS.text : '#d8cfbf');
+    if (this.isQuote && !this.skip) playSfx('quote');
+
+    this.wasRead = isRead(beat.hash);
+    markRead(beat.hash);
+    this.pushLog(beat.speaker?.name ?? '', beat.text, this.isQuote);
+
+    // 줄바꿈 자리를 먼저 정해 두어야 글자가 나오는 동안 낱말이 다음 줄로 튀지 않는다.
+    this.full = this.body.getWrappedText(beat.text).join('\n');
+    this.shown = 0;
+    this.body.setText('');
+    this.more.setVisible(false);
+
+    if (this.skip && !this.wasRead) {
+      this.setSkip(false);
+      showToast(this, '읽지 않은 문장에서 멈췄다');
+    }
+    this.linesSinceSave += 1;
+    if (this.linesSinceSave >= AUTOSAVE_EVERY) this.autosave();
+
+    if (this.skip) {
+      this.finishTyping();
+      return;
+    }
+    this.mode = 'typing';
+    const speed = TEXT_SPEEDS[getOptions().textSpeed] * (this.isQuote ? 1.6 : 1);
+    this.typer = this.time.addEvent({
+      delay: speed,
+      repeat: Math.max(0, this.full.length - 1),
+      callback: () => {
+        this.shown += 1;
+        this.body.setText(this.full.slice(0, this.shown));
+        if (this.shown >= this.full.length) this.finishTyping();
+      },
+    });
+  }
+
+  private finishTyping(): void {
+    this.typer?.remove();
+    this.typer = null;
+    this.shown = this.full.length;
+    this.body.setText(this.full);
+    this.mode = 'waiting';
+    this.more.setVisible(true);
+    this.waitTimer?.remove();
+    if (this.skip) this.waitTimer = this.time.delayedCall(70, () => void this.step());
+    else if (this.auto) this.scheduleAuto();
+  }
+
+  private scheduleAuto(): void {
+    const ms = (900 + this.full.length * 45) * (this.isQuote ? 1.5 : 1);
+    this.waitTimer = this.time.delayedCall(ms, () => {
+      if (this.mode === 'waiting' && this.auto) void this.step();
+    });
+  }
+
+  private onTap(): void {
+    if (this.skip && (this.mode === 'typing' || this.mode === 'waiting')) {
+      this.setSkip(false);
+      return;
+    }
+    if (this.mode === 'typing') {
+      this.finishTyping();
+    } else if (this.mode === 'waiting') {
+      playSfx('ui.page');
+      void this.step();
+    }
+  }
+
+  private pushLog(name: string, text: string, quote = false): void {
+    this.save.log.push(quote ? { name, text, quote } : { name, text });
+    if (this.save.log.length > LOG_LIMIT) this.save.log.splice(0, this.save.log.length - LOG_LIMIT);
+  }
+
+  // ───────── 그림 ─────────
+
+  private setBackdrop(key: string, instant: boolean): void {
+    if (key === this.backdropKey) return;
+    const tex = this.textures.exists(key) ? key : backdropPlaceholder(this);
+    const img = addBackdrop(this, tex, 0);
+    const old = this.backdrop;
+    if (!instant) {
+      img.setAlpha(0);
+      this.tweens.add({ targets: img, alpha: 1, duration: 550 });
+    }
+    if (old) this.tweens.add({ targets: old, alpha: 0, duration: 550, onComplete: () => old.destroy() });
+    this.backdrop = img;
+    this.backdropKey = key;
+    if (DEV_MODE && !hasAsset(key)) showToast(this, `그림 준비 중: ${key}`);
+    trimTextures(this, [key, this.slots.left?.image.texture.key, this.slots.right?.image.texture.key]);
+  }
+
+  private portraitAssetKey(id: string, face: string): string | null {
+    const want = `portrait.${id}.${face}`;
+    if (hasAsset(want)) return want;
+    const base = `portrait.${id}.base`;
+    return hasAsset(base) ? base : null;
+  }
+
+  private placePortrait(side: Side, id: string, face: string, instant: boolean): void {
+    const key = this.portraitAssetKey(id, face);
+    const tex = key && this.textures.exists(key) ? key : portraitPlaceholder(this, id);
+    const slot = this.slots[side];
+    if (slot && slot.id === id && slot.image.texture.key === tex) {
+      slot.face = face;
+      return;
+    }
+    const img = this.add.image(SIDE_X[side], 30, tex).setOrigin(0.5, 0).setDepth(3);
+    img.setScale(PORTRAIT_H / img.height);
+    const sameId = slot?.id === id;
+    if (!instant) {
+      img.setAlpha(0);
+      if (!sameId) img.x += side === 'left' ? -28 : 28;
+      this.tweens.add({ targets: img, alpha: 1, x: SIDE_X[side], duration: sameId ? 160 : 300, ease: 'Sine.easeOut' });
+    }
+    if (slot) {
+      const old = slot.image;
+      this.tweens.add({ targets: old, alpha: 0, duration: sameId ? 160 : 220, onComplete: () => old.destroy() });
+    }
+    this.slots[side] = { id, face, image: img };
+    this.save.view[side] = { id, face };
+  }
+
+  private leavePortrait(id: string | undefined): void {
+    for (const side of ['left', 'right'] as Side[]) {
+      const slot = this.slots[side];
+      if (!slot || (id && slot.id !== id)) continue;
+      const img = slot.image;
+      this.tweens.add({ targets: img, alpha: 0, x: img.x + (side === 'left' ? -24 : 24), duration: 260, onComplete: () => img.destroy() });
+      this.slots[side] = null;
+      this.save.view[side] = null;
+    }
+  }
+
+  private clearPortraits(): void {
+    this.leavePortrait(undefined);
+  }
+
+  /** 말하는 사람만 밝게, 나머지는 어둡게. 해설이면 모두 조금 어둡게. */
+  private highlight(speakerId: string | null): void {
+    for (const side of ['left', 'right'] as Side[]) {
+      const slot = this.slots[side];
+      if (!slot) continue;
+      if (speakerId === slot.id) slot.image.clearTint();
+      else slot.image.setTint(speakerId ? 0x7a7670 : 0xa8a49c);
+    }
+  }
+
+  // ───────── 선택지 ─────────
+
+  private showChoices(beat: ChoiceBeat): void {
+    this.cancelTimers();
+    if (this.skip) this.setSkip(false);
+    this.mode = 'choices';
+    this.pending = beat;
+    this.more.setVisible(false);
+    const root = this.add.container(0, 0).setDepth(20);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.4).setOrigin(0).setInteractive());
+    const h = 80;
+    const gap = 18;
+    const total = beat.choices.length * h + (beat.choices.length - 1) * gap;
+    const startY = Math.max(150, (BOX.y - total) / 2 + 30);
+    if (beat.major) {
+      root.add(addText(this, W / 2, startY - 58, '큰 선택 — 이 선택은 흐름도에 남는다', { size: 'small', color: COLORS.quote, bold: true, originX: 0.5 }));
+    }
+    if (beat.timed && DEV_MODE) {
+      root.add(addText(this, W / 2, startY - 30, `말장난 — G3 에서 제한 시간 ${beat.timed}초가 붙는다`, { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
+    }
+    beat.choices.forEach((c, i) => {
+      const y = startY + i * (h + gap) + h / 2;
+      const seen = isSeen(this.save.chapter, c.text);
+      const b = addButton(this, W / 2, y, c.text, () => this.choose(beat, c, root), {
+        width: 940,
+        height: h,
+        size: 'body',
+        major: beat.major,
+        sfx: null,
+        right: seen ? '본 갈래' : undefined,
+      });
+      b.setAlpha(0).setY(y + 12);
+      this.tweens.add({ targets: b, alpha: 1, y, delay: 70 * i, duration: 220, ease: 'Sine.easeOut' });
+      root.add(b);
+    });
+    this.autosave();
+  }
+
+  private choose(beat: ChoiceBeat, c: ChoiceOption, root: Phaser.GameObjects.Container): void {
+    if (this.mode !== 'choices') return;
+    playSfx(beat.major ? 'choice.major' : 'choice.minor');
+    if (beat.major && fxOn()) this.cameras.main.flash(320, 240, 200, 120);
+    this.save.choices.push({
+      chapter: this.save.chapter,
+      options: beat.choices.map((x) => x.text),
+      chosen: beat.choices.indexOf(c),
+      major: beat.major,
+    });
+    markSeen(this.save.chapter, c.text);
+    this.pushLog('▶', c.text);
+    this.runner.choose(c.index);
+    root.destroy();
+    this.pending = null;
+    this.mode = 'busy';
+    this.autosave();
+    void this.step();
+  }
+
+  // ───────── 겹쳐 뜨는 창 ─────────
+
+  private chapterCard(id: string): Promise<void> {
+    return new Promise((resolve) => {
+      const def = CHAPTERS[id];
+      const root = this.add.container(0, 0).setDepth(40).setAlpha(0);
+      const bg = this.add.rectangle(0, 0, W, H, 0x000000, 1).setOrigin(0).setInteractive();
+      const act = addText(this, W / 2, H / 2 - 56, def?.act ?? '', { size: 'small', color: COLORS.accent, originX: 0.5, originY: 0.5 });
+      const title = addText(this, W / 2, H / 2 + 4, def?.title ?? id, { size: 'heading', bold: true, originX: 0.5, originY: 0.5 });
+      const line = this.add.rectangle(W / 2, H / 2 + 56, 2, 2, COLORS.accentHex);
+      root.add([bg, act, title, line]);
+      playSfx('chapter');
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        this.tweens.add({ targets: root, alpha: 0, duration: 600, onComplete: () => (root.destroy(), resolve()) });
+      };
+      this.tweens.add({ targets: root, alpha: 1, duration: 500 });
+      this.tweens.add({ targets: line, width: 320, duration: 900, ease: 'Sine.easeOut' });
+      this.time.delayedCall(2300, finish);
+      bg.on('pointerup', finish);
+    });
+  }
+
+  /** G1: 미니게임 자리. 시험용 기능이 켜져 있으면 결과를 고를 수 있고, 아니면 「보통」으로 이어진다. */
+  private minigamePlaceholder(id: string): Promise<number> {
+    return new Promise((resolve) => {
+      const def = MINIGAMES[id];
+      const prev = this.mode;
+      this.mode = 'overlay';
+      const root = this.add.container(0, 0).setDepth(30);
+      root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.72).setOrigin(0).setInteractive());
+      root.add(this.add.rectangle(W / 2, H / 2 - 20, 820, 400, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
+      root.add(addText(this, W / 2, H / 2 - 186, `미니게임 「${def?.name ?? id}」`, { size: 'heading', bold: true, color: COLORS.accent, originX: 0.5 }));
+      root.add(addText(this, W / 2, H / 2 - 120, def?.how ?? '', { size: 'small', color: COLORS.silver, originX: 0.5, wrap: 720, align: 'center' }));
+      root.add(
+        addText(this, W / 2, H / 2 - 64, '놀이는 다음 단계(G3)에서 붙는다.\n지금은 결과만 정해 이야기를 잇는다.', {
+          size: 'small',
+          color: COLORS.dim,
+          originX: 0.5,
+          align: 'center',
+          lineSpacing: 6,
+        }),
+      );
+      const done = (r: number) => {
+        root.destroy();
+        this.mode = prev === 'overlay' ? 'busy' : prev;
+        resolve(r);
+      };
+      if (DEV_MODE && def) {
+        def.results.forEach((label, i) =>
+          root.add(addButton(this, W / 2 + (i - 1) * 250, H / 2 + 70, label, () => done(i), { width: 230, height: 56, highlight: i === 1 })),
+        );
+      } else {
+        root.add(addButton(this, W / 2, H / 2 + 70, '계속', () => done(1), { width: 240, height: 56, highlight: true }));
+      }
+    });
+  }
+
+  private openLog(): void {
+    if (this.mode === 'overlay' || this.mode === 'done') return;
+    this.modeBeforeOverlay = this.mode;
+    this.mode = 'overlay';
+    this.cancelTimers();
+    const root = this.add.container(0, 0).setDepth(30);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.9).setOrigin(0).setInteractive());
+    root.add(addText(this, 40, 28, '대사 기록', { size: 'heading', color: COLORS.accent, bold: true }));
+    const page = this.add.container(0, 0);
+    root.add(page);
+    const log = this.save.log;
+    let offset = 0;
+    let lastCount = 0;
+    const draw = () => {
+      page.removeAll(true);
+      let y = 660;
+      let count = 0;
+      for (let i = log.length - 1 - offset; i >= 0; i--) {
+        const e = log[i];
+        const t = addText(this, 260, y, e.text, { size: 'small', color: e.quote ? COLORS.quote : COLORS.text, wrap: 900, originY: 1, lineSpacing: 6 });
+        if (y - t.height < 100 && count > 0) {
+          t.destroy();
+          break;
+        }
+        page.add(t);
+        if (e.name) page.add(addText(this, 230, y - t.height, e.name, { size: 'small', color: COLORS.accent, originX: 1, bold: true }));
+        y -= t.height + 22;
+        count += 1;
+      }
+      lastCount = count;
+      if (!log.length) page.add(addText(this, W / 2, H / 2, '아직 기록이 없다.', { size: 'small', color: COLORS.dim, originX: 0.5 }));
+    };
+    draw();
+    root.add(addButton(this, W - 150, 140, '▲ 이전', () => {
+      if (offset + lastCount < log.length) {
+        offset += lastCount;
+        draw();
+      }
+    }, { width: 180, height: 56 }));
+    root.add(addButton(this, W - 150, 210, '▼ 최근', () => {
+      offset = Math.max(0, offset - lastCount);
+      draw();
+    }, { width: 180, height: 56 }));
+    root.add(addButton(this, W - 150, H - 60, '닫기', () => this.closeOverlay(root), { width: 180, height: 56, highlight: true, sfx: 'ui.back' }));
+  }
+
+  private openMenu(): void {
+    if (this.mode === 'overlay' || this.mode === 'done') return;
+    this.modeBeforeOverlay = this.mode;
+    this.mode = 'overlay';
+    this.cancelTimers();
+    this.autosave();
+    const root = this.add.container(0, 0).setDepth(30);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.8).setOrigin(0).setInteractive());
+    root.add(this.add.rectangle(W / 2, H / 2, 520, 540, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
+    root.add(addText(this, W / 2, H / 2 - 236, chapterTitle(this.save.chapter), { size: 'body', bold: true, color: COLORS.accent, originX: 0.5 }));
+    root.add(addText(this, W / 2, H / 2 - 196, `${this.save.name} · 놀이 ${formatPlayTime(this.save.playMs)}`, { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
+    const items: Array<[string, () => void]> = [
+      ['설정', () => void openSettings(this).then(() => this.body.setFontSize(TEXT_SIZES[getOptions().textSize]))],
+      ['저장 · 슬롯', () => this.scene.start('Slots', { mode: 'manage', back: { scene: 'Story' } })],
+      ['타이틀로', () => this.scene.start('Title')],
+      ['닫기', () => this.closeOverlay(root)],
+    ];
+    items.forEach(([label, onTap], i) =>
+      root.add(addButton(this, W / 2, H / 2 - 110 + i * 84, label, onTap, { width: 360, height: 62, size: 'body', highlight: i === items.length - 1 })),
+    );
+  }
+
+  private closeOverlay(root: Phaser.GameObjects.Container): void {
+    root.destroy();
+    this.mode = this.modeBeforeOverlay;
+    if (this.mode === 'waiting' && this.auto) this.scheduleAuto();
+  }
+
+  private finishTrial(): void {
+    this.mode = 'done';
+    this.cancelTimers();
+    this.pending = null;
+    this.autosave();
+    flushShelf();
+    playBgm('title');
+    const root = this.add.container(0, 0).setDepth(30).setAlpha(0);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.85).setOrigin(0).setInteractive());
+    root.add(addText(this, W / 2, H / 2 - 90, '시험판 G1 은 여기까지입니다.', { size: 'heading', bold: true, originX: 0.5 }));
+    root.add(
+      addText(this, W / 2, H / 2 - 30, '2장 「손에 익다」부터는 다음 업데이트에서 이어집니다.', { size: 'small', color: COLORS.silver, originX: 0.5 }),
+    );
+    root.add(addButton(this, W / 2, H / 2 + 70, '타이틀로', () => this.scene.start('Title'), { width: 260, height: 60, highlight: true }));
+    this.tweens.add({ targets: root, alpha: 1, duration: 700 });
+  }
+
+  // ───────── 자동 · 건너뛰기 · 저장 ─────────
+
+  private toggleAuto(): void {
+    if (this.mode === 'overlay' || this.mode === 'done') return;
+    this.auto = !this.auto;
+    if (this.auto && this.skip) this.skip = false;
+    showToast(this, this.auto ? '자동 진행 켬 (길게 누르면 끔)' : '자동 진행 끔');
+    playSfx('ui.toggle');
+    this.drawTopBar();
+    this.waitTimer?.remove();
+    if (this.auto && this.mode === 'waiting') this.scheduleAuto();
+  }
+
+  private toggleSkip(): void {
+    if (this.mode === 'overlay' || this.mode === 'done') return;
+    if (this.skip) {
+      this.setSkip(false);
+      return;
+    }
+    if (!this.wasRead && this.mode !== 'choices') {
+      showToast(this, '읽은 문장만 건너뛸 수 있다');
+      return;
+    }
+    this.auto = false;
+    this.setSkip(true);
+    if (this.mode === 'typing') this.finishTyping();
+    else if (this.mode === 'waiting') void this.step();
+  }
+
+  private setSkip(on: boolean): void {
+    this.skip = on;
+    this.drawTopBar();
+  }
+
+  private cancelTimers(): void {
+    this.typer?.remove();
+    this.typer = null;
+    this.waitTimer?.remove();
+    this.waitTimer = null;
+  }
+
+  private autosave(): void {
+    if (!this.save || !this.runner) return;
+    const now = Date.now();
+    this.save.playMs += now - this.tick;
+    this.tick = now;
+    this.save.ink = this.runner.saveState();
+    this.save.pending = this.pending;
+    storeSave(this.save);
+    this.linesSinceSave = 0;
+  }
+
+  private fadeOut(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      this.cameras.main.fadeOut(ms, 0, 0, 0);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => resolve());
+    });
+  }
+
+  private shutdown(): void {
+    if (this.alive && this.mode !== 'done') this.autosave();
+    this.alive = false;
+    this.cancelTimers();
+    this.pressTimer?.remove();
+    flushShelf();
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.input.off('pointerdown');
+    this.input.off('pointerup');
+    this.input.keyboard?.off('keydown-SPACE');
+    this.input.keyboard?.off('keydown-ENTER');
+    this.topBar = null;
+  }
+}

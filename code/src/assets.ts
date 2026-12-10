@@ -1,0 +1,71 @@
+import * as Phaser from 'phaser';
+import manifestJson from '../../img/manifest.json';
+
+/**
+ * 그림은 전부 에셋 키로 부른다(설계서 8.1). 키 → 파일은 img/manifest.json(그림 처리 스크립트가 만든다)에 있다.
+ * 큰 그림(장면·초상화)은 태블릿 메모리를 아끼려고 필요할 때 불러오고, 오래 안 쓴 것부터 내린다.
+ * manifest 에 없는 키(아직 안 그려진 그림)는 hasAsset 이 false — 화면이 임시 그림을 대신 쓴다.
+ */
+interface Entry {
+  file: string;
+  w: number;
+  h: number;
+}
+
+const manifest = manifestJson as { images: Record<string, Entry> };
+
+const urls = import.meta.glob<string>('../../img/**/*.webp', { eager: true, query: '?url', import: 'default' });
+
+function urlFor(key: string): string | undefined {
+  const e = manifest.images[key];
+  return e ? urls[`../../img/${e.file}`] : undefined;
+}
+
+export function hasAsset(key: string): boolean {
+  return !!urlFor(key);
+}
+
+/** 한 번에 메모리에 둘 큰 그림 수(장면 2~3 + 초상화 몇 장) */
+const KEEP = 10;
+const used: string[] = [];
+
+function touch(key: string): void {
+  const i = used.indexOf(key);
+  if (i >= 0) used.splice(i, 1);
+  used.push(key);
+}
+
+const queues = new WeakMap<Phaser.Scene, Promise<void>>();
+
+/** 키들을 불러온다(이미 있으면 건너뜀). 없는 키는 조용히 넘어간다. 장면이 닫히면 기다리던 것도 풀린다. */
+export function loadAssets(scene: Phaser.Scene, keys: Array<string | null | undefined>): Promise<void> {
+  const wanted = [...new Set(keys.filter((k): k is string => !!k && hasAsset(k)))];
+  wanted.forEach(touch);
+  const before = queues.get(scene) ?? Promise.resolve();
+  const missing = wanted.filter((k) => !scene.textures.exists(k));
+  if (!missing.length) return before;
+  const next = before.then(
+    () =>
+      new Promise<void>((resolve) => {
+        const todo = missing.filter((k) => !scene.textures.exists(k));
+        if (!todo.length) return resolve();
+        for (const k of todo) scene.load.image(k, urlFor(k)!);
+        scene.load.once(Phaser.Loader.Events.COMPLETE, () => resolve());
+        scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => resolve());
+        scene.load.start();
+      }),
+  );
+  queues.set(scene, next);
+  return next;
+}
+
+/** 오래 안 쓴 큰 그림을 내린다. keep 에 든 것은 남긴다. */
+export function trimTextures(scene: Phaser.Scene, keep: Array<string | null | undefined>): void {
+  const hold = new Set(keep.filter(Boolean) as string[]);
+  while (used.length > KEEP) {
+    const i = used.findIndex((k) => !hold.has(k));
+    if (i < 0) break;
+    const [key] = used.splice(i, 1);
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+  }
+}

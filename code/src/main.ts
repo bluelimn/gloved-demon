@@ -1,0 +1,61 @@
+import * as Phaser from 'phaser';
+import { registerSW } from 'virtual:pwa-register';
+import { installAudioUnlock } from './audio';
+import { DEV_MODE } from './config';
+import { loadFonts } from './fonts';
+import { flushShelf } from './game/bookshelf';
+import { BootScene } from './scenes/BootScene';
+import { ChapterEndScene } from './scenes/ChapterEndScene';
+import { NameWallScene } from './scenes/NameWallScene';
+import { SlotScene } from './scenes/SlotScene';
+import { StoryScene } from './scenes/StoryScene';
+import { TitleScene } from './scenes/TitleScene';
+import { initialGameSize, installViewport } from './viewport';
+
+/** 시험용: 화면 왼쪽 위에 FPS(설계서 7장 — 30fps 이상을 지키는지 태블릿에서 본다) */
+function showFps(game: Phaser.Game): void {
+  const el = document.createElement('div');
+  Object.assign(el.style, {
+    position: 'fixed',
+    left: '4px',
+    bottom: '4px',
+    zIndex: '30',
+    font: '12px monospace',
+    color: '#9fd68a',
+    pointerEvents: 'none',
+  });
+  document.body.append(el);
+  setInterval(() => (el.textContent = `${Math.round(game.loop.actualFps)} fps`), 500);
+}
+
+async function start(): Promise<void> {
+  // 캔버스 글자는 글꼴이 준비된 뒤에 그려야 한다(늦게 오면 기본 글꼴로 굳어 버린다).
+  await loadFonts();
+
+  const size = initialGameSize();
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    width: size.width,
+    height: size.height,
+    backgroundColor: '#000000',
+    antialias: true,
+    roundPixels: false,
+    scale: {
+      mode: Phaser.Scale.NONE,
+      zoom: size.zoom,
+    },
+    input: { activePointers: 2 },
+    banner: false,
+    scene: [BootScene, TitleScene, NameWallScene, SlotScene, StoryScene, ChapterEndScene],
+  });
+  installViewport(game);
+  // 태블릿 브라우저는 첫 터치 전에는 소리를 막는다 — 첫 입력 때 소리를 깨운다.
+  installAudioUnlock();
+  window.addEventListener('pagehide', flushShelf);
+  if (DEV_MODE) showFps(game);
+  if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
+}
+
+registerSW({ immediate: true });
+void start();

@@ -1,0 +1,74 @@
+{
+  "images": {
+    "bg.village_ditch": {
+      "file": "bg/bg.village_ditch.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.ch01": {
+      "file": "cg/cg.ch01.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch02": {
+      "file": "cg/cg.ch02.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch05": {
+      "file": "cg/cg.ch05.webp",
+      "w": 2000,
+      "h": 1200
+    },
+    "cg.ch06": {
+      "file": "cg/cg.ch06.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch08": {
+      "file": "cg/cg.ch08.webp",
+      "w": 2000,
+      "h": 1200
+    },
+    "cg.ch09": {
+      "file": "cg/cg.ch09.webp",
+      "w": 1152,
+      "h": 691
+    },
+    "portrait.chail.base": {
+      "file": "portrait/portrait.chail.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.chail.smile": {
+      "file": "portrait/portrait.chail.smile.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.dorin.base": {
+      "file": "portrait/portrait.dorin.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.pei.base": {
+      "file": "portrait/portrait.pei.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.sarai.base": {
+      "file": "portrait/portrait.sarai.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.soen.base": {
+      "file": "portrait/portrait.soen.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "title.bg": {
+      "file": "cg/title.bg.webp",
+      "w": 1280,
+      "h": 768
+    }
+  }
+}

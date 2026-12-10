@@ -1,0 +1,62 @@
+import * as Phaser from 'phaser';
+import { getSoundSettings, toggleMuted } from '../audio';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import {
+  cycleFx,
+  cycleLevel,
+  FX_NAMES,
+  getOptions,
+  setOptions,
+  TEXT_SIZE_NAMES,
+  TEXT_SIZES,
+  TEXT_SPEED_NAMES,
+} from '../options';
+import { addButton } from './button';
+import { addText } from './text';
+
+/** 설정 창: 글자 크기 · 글 속도 · 소리 · 화면 효과. 닫으면 풀린다. */
+export function openSettings(scene: Phaser.Scene): Promise<void> {
+  return new Promise((resolve) => {
+    const root = scene.add.container(0, 0).setDepth(4000);
+    const W = 760;
+    const H = 520;
+    const top = (GAME_HEIGHT - H) / 2;
+    root.add(scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.7).setOrigin(0).setInteractive());
+    root.add(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, W, H, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
+    root.add(addText(scene, GAME_WIDTH / 2, top + 26, '설정', { size: 'heading', color: COLORS.accent, bold: true, originX: 0.5 }));
+    const dyn = scene.add.container(0, 0);
+    root.add(dyn);
+
+    const draw = () => {
+      dyn.removeAll(true);
+      const o = getOptions();
+      const rows: Array<[string, string, () => void]> = [
+        ['글자 크기', TEXT_SIZE_NAMES[o.textSize], () => setOptions({ textSize: cycleLevel(o.textSize) })],
+        ['글 나오는 속도', TEXT_SPEED_NAMES[o.textSpeed], () => setOptions({ textSpeed: cycleLevel(o.textSpeed) })],
+        ['소리', getSoundSettings().muted ? '끔' : '켬', () => void toggleMuted()],
+        ['화면 효과', FX_NAMES[o.fx], () => setOptions({ fx: cycleFx(o.fx) })],
+      ];
+      rows.forEach(([label, value, change], i) => {
+        const y = top + 110 + i * 74;
+        dyn.add(addText(scene, GAME_WIDTH / 2 - 300, y, label, { color: COLORS.silver, originY: 0.5 }));
+        dyn.add(addButton(scene, GAME_WIDTH / 2 + 170, y, value, () => (change(), draw()), { width: 240, height: 56, sfx: 'ui.toggle' }));
+      });
+      dyn.add(
+        addText(scene, GAME_WIDTH / 2, top + 410, '장갑을 낀 손으로 삽을 쥐었다.', {
+          px: TEXT_SIZES[o.textSize],
+          color: COLORS.text,
+          originX: 0.5,
+          originY: 0.5,
+        }),
+      );
+    };
+    draw();
+    root.add(
+      addButton(scene, GAME_WIDTH / 2, top + H - 46, '닫기', () => {
+        root.destroy();
+        resolve();
+      }, { width: 220, height: 56, highlight: true, sfx: 'ui.back' }),
+    );
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => resolve());
+  });
+}
