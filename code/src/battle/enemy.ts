@@ -205,6 +205,8 @@ export interface EventRule {
   kinds: BoardEventKind[];
   /** 턴마다 일어날 확률 */
   chance: number;
+  /** 사건을 부르는 말(없으면 지붕·불길). 예: 숲길의 낙석 */
+  words?: { next: string; warn: string; hit: string };
 }
 
 /** 판 사건을 하나 정해 예고한다(다음 턴 끝에 일어난다). 「이야기」 난이도에서는 없다. */

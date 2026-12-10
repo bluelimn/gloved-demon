@@ -21,7 +21,7 @@ export function openSettings(scene: Phaser.Scene): Promise<void> {
   return new Promise((resolve) => {
     const root = scene.add.container(0, 0).setDepth(4000);
     const W = 760;
-    const H = 600;
+    const H = 660;
     const top = (GAME_HEIGHT - H) / 2;
     root.add(scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.7).setOrigin(0).setInteractive());
     root.add(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, W, H, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
@@ -38,11 +38,12 @@ export function openSettings(scene: Phaser.Scene): Promise<void> {
         ['소리', getSoundSettings().muted ? '끔' : '켬', () => void toggleMuted()],
         ['화면 효과', FX_NAMES[o.fx], () => setOptions({ fx: cycleFx(o.fx) })],
         ['전투 난이도', DIFFICULTY_NAMES[o.difficulty], () => setOptions({ difficulty: cycleDifficulty(o.difficulty) })],
+        ['미니게임 건너뛰기', o.skipMinigames ? '켬(보통 결과)' : '끔', () => setOptions({ skipMinigames: !o.skipMinigames })],
       ];
       rows.forEach(([label, value, change], i) => {
-        const y = top + 106 + i * 70;
+        const y = top + 100 + i * 66 + (i >= 5 ? 26 : 0);
         dyn.add(addText(scene, GAME_WIDTH / 2 - 300, y, label, { color: COLORS.silver, originY: 0.5 }));
-        dyn.add(addButton(scene, GAME_WIDTH / 2 + 170, y, value, () => (change(), draw()), { width: 240, height: 56, sfx: 'ui.toggle' }));
+        dyn.add(addButton(scene, GAME_WIDTH / 2 + 170, y, value, () => (change(), draw()), { width: 240, height: 54, sfx: 'ui.toggle' }));
       });
       const note =
         o.difficulty === 'story'
@@ -50,9 +51,9 @@ export function openSettings(scene: Phaser.Scene): Promise<void> {
           : o.difficulty === 'hard'
             ? '어려움: 되돌리기 없음'
             : '보통: 턴마다 되돌리기 1번';
-      dyn.add(addText(scene, GAME_WIDTH / 2 + 170, top + 106 + 4 * 70 + 36, note, { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
+      dyn.add(addText(scene, GAME_WIDTH / 2 + 170, top + 100 + 4 * 66 + 32, note, { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
       dyn.add(
-        addText(scene, GAME_WIDTH / 2, top + 480, '장갑을 낀 손으로 삽을 쥐었다.', {
+        addText(scene, GAME_WIDTH / 2, top + 556, '장갑을 낀 손으로 삽을 쥐었다.', {
           px: TEXT_SIZES[o.textSize],
           color: COLORS.text,
           originX: 0.5,

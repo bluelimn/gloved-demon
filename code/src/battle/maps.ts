@@ -215,7 +215,71 @@ const B02: MapDef = {
   },
 };
 
-export const BATTLES: Record<string, MapDef> = { T01, B01, B02 };
+/** T02 「낫지 않는 것」(8장): 도린을 업고 동굴까지. 업은 채로는 손을 못 쓴다 — 내려놓고, 길을 열고, 다시 업는다. */
+const T02: MapDef = {
+  id: 'T02',
+  name: '동굴까지',
+  kind: 'puzzle',
+  place: '8장 · 닷새째 숲길',
+  backdrop: 'bg.forest_camp',
+  bgm: 'sad',
+  objective: '도린을 동굴(탈출 칸)까지 옮긴다. 업은 채로는 손을 쓸 수 없다',
+  rows: [
+    '###..EE', //
+    '#r....r',
+    '~~~~~~~',
+    '.....r.',
+    'RRRLRRR',
+    '.......',
+    '......#',
+  ],
+  units: () => [
+    chail({ x: 2, y: 6 }, ['carry', 'drop', 'push', 'throw', 'raise']),
+    {
+      id: 'dorin',
+      name: '도린',
+      side: 'ally',
+      token: 'dorin',
+      color: '#b99566',
+      pos: { x: 2, y: 6 },
+      hp: 3,
+      move: 0,
+      skills: [],
+      carryable: true,
+      vip: true,
+      carriedBy: 'chail',
+    },
+  ],
+  maxRounds: 8,
+  par: 6,
+  results: { 1: '동굴에 닿았다' },
+  events: { kinds: ['collapse'], chance: 0.3, words: { next: '비탈에서 돌이 굴러떨어진다', warn: '돌이 흔들린다', hit: '낙석!' } },
+  hints: [
+    {
+      text: '업은 채로는 손을 쓸 수 없다. 먼저 「내려놓기」로 도린을 곁에 눕히고, 바위 줄 사이의 통나무를 치우자.',
+      done: (s) => s.terrain.includes('bridge') || propAt(s, { x: 3, y: 4 })?.kind !== 'log',
+    },
+    {
+      text: '길이 열렸다. 도린 곁으로 가서 「업기」 — 그리고 동굴까지.',
+      done: (s) => !!getUnit(s, 'dorin').carriedBy || markAt(s, getUnit(s, 'dorin').pos) === 'exit',
+    },
+  ],
+  progress: (s) => `도린이 버틸 시간 ${Math.max(0, 8 - s.round + 1)}턴`,
+  check: (s, when) => {
+    const dorin = getUnit(s, 'dorin');
+    const carrier = dorin.carriedBy ? getUnit(s, dorin.carriedBy) : null;
+    const at = carrier ? carrier.pos : dorin.pos;
+    if (!dorin.gone && markAt(s, at) === 'exit') {
+      return { win: true, code: 1, title: '동굴에 닿았다', text: '차일은 도린을 등에 업은 채 동굴 안으로 들어섰다. 등 너머로 가는 떨림이 전해졌다.' };
+    }
+    if (when === 'roundEnd' && s.round >= 8) {
+      return { win: false, code: 0, title: '해가 저물었다', text: '도린이 더 버티지 못한다. 처음부터 다시 해 보자.' };
+    }
+    return null;
+  },
+};
+
+export const BATTLES: Record<string, MapDef> = { T01, B01, B02, T02 };
 
 export function isBattleId(id: string): boolean {
   return id in BATTLES;

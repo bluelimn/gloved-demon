@@ -121,6 +121,16 @@ export function markCleared(chapter: string): void {
   flushShelf();
 }
 
+export function markEnding(id: string): void {
+  const s = current();
+  if (!s.endings.includes(id)) s.endings.push(id);
+  flushShelf();
+}
+
+export function hasEnding(id: string): boolean {
+  return current().endings.includes(id);
+}
+
 export function isUnlocked(id: string): boolean {
   return current().unlocked.includes(id);
 }

@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { idx } from '../battle/board';
-import type { BattleState, ItemKind, PropKind, Unit } from '../battle/types';
+import type { BattleState, ItemKind, PropKind } from '../battle/types';
 import { FONT_FAMILY } from '../fonts';
 
 /**
@@ -25,7 +25,7 @@ export function shortName(name: string): string {
 }
 
 /** 아직 초상화가 없는 인물의 둥근 말(256×256): 인물 색 + 짧은 이름 */
-export function tokenPlaceholder(scene: Phaser.Scene, u: Unit): string {
+export function tokenPlaceholder(scene: Phaser.Scene, u: { token: string; name: string; color: string }): string {
   return canvasTexture(scene, `ph.token.${u.token}`, 256, 256, (ctx) => {
     const g = ctx.createRadialGradient(110, 96, 20, 128, 128, 128);
     g.addColorStop(0, u.color);

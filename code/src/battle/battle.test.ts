@@ -200,6 +200,29 @@ describe('시험판 전투판', () => {
     }
   });
 
+  it('T02: 내려놓고 · 통나무를 굴려 다리를 놓고 · 다시 업어 6턴에 동굴까지(낙석이 길을 막지 못한다)', () => {
+    for (const difficulty of ['story', 'normal', 'hard'] as const) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const b = new Battle(BATTLES.T02, { difficulty, seed });
+        b.move('chail', P(3, 5));
+        b.act('chail', 'drop', P(2, 5));
+        b.endTurn();
+        b.act('chail', 'push', P(3, 4));
+        expect(b.s.terrain, '통나무가 물에 굴러 다리가 된다').toContain('bridge');
+        b.endTurn();
+        b.act('chail', 'carry', P(2, 5));
+        b.endTurn();
+        b.move('chail', P(3, 2));
+        b.endTurn();
+        b.move('chail', P(4, 0));
+        b.endTurn();
+        b.move('chail', P(5, 0));
+        expect(b.s.result, `${difficulty} ${seed}\n${renderAscii(b.s)}`).toMatchObject({ win: true, code: 1 });
+        expect(b.s.round).toBe(6);
+      }
+    }
+  });
+
   it('아무렇게나 두어도(수백 판) 규칙이 깨지지 않는다', () => {
     let seedRnd = 12345;
     const rnd = () => ((seedRnd = (seedRnd * 16807) % 2147483647) / 2147483647);

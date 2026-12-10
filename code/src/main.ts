@@ -6,7 +6,13 @@ import { loadFonts } from './fonts';
 import { flushShelf } from './game/bookshelf';
 import { BootScene } from './scenes/BootScene';
 import { BattleScene } from './scenes/BattleScene';
+import { BellScene } from './scenes/BellScene';
 import { ChapterEndScene } from './scenes/ChapterEndScene';
+import { DefenseScene } from './scenes/DefenseScene';
+import { EndingScene } from './scenes/EndingScene';
+import { FlowScene } from './scenes/FlowScene';
+import { JourneyScene } from './scenes/JourneyScene';
+import { QuotaScene } from './scenes/QuotaScene';
 import { NameWallScene } from './scenes/NameWallScene';
 import { SlotScene } from './scenes/SlotScene';
 import { StoryScene } from './scenes/StoryScene';
@@ -48,7 +54,21 @@ async function start(): Promise<void> {
     },
     input: { activePointers: 2 },
     banner: false,
-    scene: [BootScene, TitleScene, NameWallScene, SlotScene, StoryScene, BattleScene, ChapterEndScene],
+    scene: [
+      BootScene,
+      TitleScene,
+      NameWallScene,
+      SlotScene,
+      StoryScene,
+      BattleScene,
+      DefenseScene,
+      QuotaScene,
+      BellScene,
+      JourneyScene,
+      ChapterEndScene,
+      EndingScene,
+      FlowScene,
+    ],
   });
   installViewport(game);
   // 태블릿 브라우저는 첫 터치 전에는 소리를 막는다 — 첫 입력 때 소리를 깨운다.

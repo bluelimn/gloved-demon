@@ -28,6 +28,17 @@ export interface ChoiceRecord {
   major: boolean;
 }
 
+/** 큰 선택 직전의 모습(그 분기점으로 돌아가기용) */
+export interface MajorSnap {
+  chapter: string;
+  ink: string;
+  pending: Beat;
+  view: ViewState;
+  log: LogEntry[];
+  choices: ChoiceRecord[];
+  journeys: Record<string, string[]>;
+}
+
 export interface SaveData {
   v: 1;
   name: string;
@@ -38,6 +49,10 @@ export interface SaveData {
   view: ViewState;
   log: LogEntry[];
   choices: ChoiceRecord[];
+  /** 여정 지도마다 들른 곳 */
+  journeys: Record<string, string[]>;
+  /** 장 → 그 장의 큰 선택 직전 */
+  snaps: Record<string, MajorSnap>;
   playMs: number;
   createdAt: number;
   updatedAt: number;
@@ -61,6 +76,8 @@ export function newSave(name: string, route: RouteId): SaveData {
     view: emptyView(),
     log: [],
     choices: [],
+    journeys: {},
+    snaps: {},
     playMs: 0,
     createdAt: now,
     updatedAt: now,
@@ -88,6 +105,8 @@ export function normalize(raw: unknown): SaveData | null {
     view: { bg: str(view.bg), cg: str(view.cg), bgm: str(view.bgm), left: portrait(view.left), right: portrait(view.right) },
     log: Array.isArray(o.log) ? o.log.slice(-LOG_LIMIT) : [],
     choices: Array.isArray(o.choices) ? o.choices : [],
+    journeys: o.journeys && typeof o.journeys === 'object' ? o.journeys : {},
+    snaps: o.snaps && typeof o.snaps === 'object' ? o.snaps : {},
     playMs: typeof o.playMs === 'number' ? o.playMs : 0,
     createdAt: typeof o.createdAt === 'number' ? o.createdAt : Date.now(),
     updatedAt: typeof o.updatedAt === 'number' ? o.updatedAt : Date.now(),
@@ -106,4 +125,20 @@ export function storeSave(save: SaveData, n = activeSlot()): boolean {
 export function formatPlayTime(ms: number): string {
   const min = Math.floor(ms / 60000);
   return min < 60 ? `${min}분` : `${Math.floor(min / 60)}시간 ${min % 60}분`;
+}
+
+/** 저장본을 그 장의 큰 선택 직전으로 되돌린다(그 뒤의 큰 선택 기록은 지운다). 없으면 false */
+export function rewindTo(save: SaveData, chapter: string): boolean {
+  const snap = save.snaps[chapter];
+  if (!snap) return false;
+  save.chapter = snap.chapter;
+  save.ink = snap.ink;
+  save.pending = snap.pending;
+  save.view = JSON.parse(JSON.stringify(snap.view)) as ViewState;
+  save.log = snap.log.map((e) => ({ ...e }));
+  save.choices = snap.choices.map((r) => ({ ...r, options: [...r.options] }));
+  save.journeys = JSON.parse(JSON.stringify(snap.journeys)) as SaveData['journeys'];
+  const order = Object.keys(save.snaps);
+  for (const k of order.slice(order.indexOf(chapter) + 1)) delete save.snaps[k];
+  return true;
 }

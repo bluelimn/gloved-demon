@@ -42,9 +42,18 @@ export function chapterTitle(id: string): string {
   return CHAPTERS[id]?.title ?? id;
 }
 
-/** 미니게임(설계서 6.9). G1 에서는 자리만 있고, 놀이는 G3 에서 붙는다. results = 0·1·2 결과 이름 */
-export const MINIGAMES: Record<string, { name: string; how: string; results: [string, string, string] }> = {
-  MG01: { name: '할당량', how: '움직이는 눈금이 초록 칸에 올 때 탭해 도랑을 판다', results: ['흙이 사방으로', '그럭저럭', '깔끔하게'] },
-  MG02: { name: '말장난', how: '제한 시간 안에 받아칠 말을 고른다', results: ['싱겁게', '배짱 있게', '멋지게'] },
-  MG03: { name: '두 번째 종', how: '불타는 마을을 달려 기둥을 피한다', results: ['아무도 못 구함', '몇 사람을 구함', '여럿을 구함'] },
+/**
+ * 미니게임(설계서 6.9). scene = 따로 여는 놀이 화면. 말장난(MG02)은 선택지에 붙는 제한 시간(@timed)이라 화면이 없다.
+ * results = 0·1·2 결과 이름. 「미니게임 건너뛰기」를 켜면 1(보통)로 처리한다.
+ */
+export const MINIGAMES: Record<string, { name: string; how: string; scene: string | null; results: [string, string, string] }> = {
+  MG01: { name: '할당량', how: '움직이는 눈금이 초록 칸에 올 때 탭해 도랑을 판다', scene: 'Quota', results: ['흙이 사방으로', '그럭저럭', '깔끔하게'] },
+  MG02: { name: '말장난', how: '제한 시간 안에 받아칠 말을 고른다', scene: null, results: ['싱겁게', '배짱 있게', '멋지게'] },
+  MG03: { name: '두 번째 종', how: '불타는 마을을 달려 기둥을 피하고 사람들을 구한다', scene: 'Bell', results: ['거의 못 구함', '몇 사람을 구함', '여럿을 구함'] },
+};
+
+/** 엔딩(설계서 4.4). chapter = 그 엔딩으로 갈라지는 큰 선택이 있는 장(돌아가기용). hint = 아직 못 본 엔딩의 한 줄 힌트 */
+export const ENDINGS: Record<string, { name: string; kind: string; route: RouteId; chapter: string; hint: string }> = {
+  quota: { name: '할당량', kind: '이른 엔딩', route: 'chail', chapter: 'ch06', hint: '6장. 정령들이 일꾼을 데려가겠다고 했을 때, 다른 대답.' },
+  forest_edge: { name: '숲의 가장자리', kind: '이른 엔딩', route: 'chail', chapter: 'ch10', hint: '10장. 둘만 남은 밤, 무서운 쪽이 더 컸다면.' },
 };

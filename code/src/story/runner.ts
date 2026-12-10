@@ -8,9 +8,10 @@ import { parseSpeaker, type Speaker } from './speakers';
  *  - 「이름: 대사」 = 대사, 그 밖의 줄 = 해설
  *  - 줄 끝의 태그: # bg: 키 · # cg: 키(none 이면 걷기) · # bgm: 곡(none 이면 끄기) · # sfx: 소리 · # face: 표정 · # quote(원작 명대사)
  *  - 「@이름 인자…」 줄 = 게임 명령. @major / @timed 초 는 바로 다음 선택지에 붙고, 나머지는 화면이 처리한다
- *    (@chapter 장 · @chapter_end 장 · @minigame ID 변수 · @battle 전투ID 변수 [이름=변수…] · @leave 인물 · @clear · @shake ·
- *     @flash · @wait ms · @end_trial)
+ *    (@chapter 장 · @chapter_end 장 · @minigame ID 변수 · @battle 전투ID 변수 [이름=변수…] · @defense 디펜스ID 변수 [이름=변수…] ·
+ *     @journey 지도ID 변수 · @ending 엔딩ID · @leave 인물 · @clear · @shake · @flash · @wait ms · @end_trial)
  *    @battle 의 변수에는 이긴 결과 번호(1 이상)가 들어가고, 이름=변수 는 전투에 넘기는 값이다(예: warriors=elders_saved).
+ *    @journey 의 변수에는 지금 노드가 들어 있고, 지도에서 고른 노드로 바뀐다.
  */
 export type Tags = Record<string, string>;
 
@@ -40,7 +41,7 @@ export interface ChoiceBeat {
   choices: ChoiceOption[];
   /** 큰 선택(금빛 테두리, 흐름도에 남음) */
   major: boolean;
-  /** 제한 시간(초) — 말장난(MG02). G3 에서 시계를 붙인다 */
+  /** 제한 시간(초) — 말장난(MG02). 시간이 다 되면 마지막 선택지 */
   timed: number | null;
 }
 
@@ -134,6 +135,13 @@ export class StoryRunner {
 
   saveState(): string {
     return this.story.state.toJson();
+  }
+
+  /** 같은 대본에서 저장해 둔 상태로 되돌린다(대본을 다시 읽지 않아 빠르다). */
+  loadState(state: string): void {
+    this.story.state.LoadJson(state);
+    this.pendingMajor = false;
+    this.pendingTimed = null;
   }
 
   getVar(name: string): unknown {

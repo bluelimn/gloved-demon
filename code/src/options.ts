@@ -12,6 +12,8 @@ export interface Options {
   textSpeed: Level;
   fx: FxLevel;
   difficulty: Difficulty;
+  /** 미니게임을 건너뛰고 「보통」 결과로(설계서 6.9) */
+  skipMinigames: boolean;
 }
 
 export const TEXT_SIZES: Record<Level, number> = { 0: 22, 1: 26, 2: 30 };
@@ -25,7 +27,7 @@ export const DIFFICULTY_NAMES: Record<Difficulty, string> = { story: '이야기'
 const DIFFICULTY_ORDER: Difficulty[] = ['story', 'normal', 'hard'];
 
 const KEY = 'glove-options';
-const DEFAULTS: Options = { textSize: 1, textSpeed: 1, fx: 'full', difficulty: 'normal' };
+const DEFAULTS: Options = { textSize: 1, textSpeed: 1, fx: 'full', difficulty: 'normal', skipMinigames: false };
 let state: Options | null = null;
 
 function storage(): Storage | null {
@@ -46,6 +48,7 @@ function load(): Options {
       textSpeed: level(o.textSpeed, DEFAULTS.textSpeed),
       fx: FX_ORDER.includes(o.fx as FxLevel) ? (o.fx as FxLevel) : DEFAULTS.fx,
       difficulty: DIFFICULTY_ORDER.includes(o.difficulty as Difficulty) ? (o.difficulty as Difficulty) : DEFAULTS.difficulty,
+      skipMinigames: o.skipMinigames === true,
     };
   } catch {
     return { ...DEFAULTS };

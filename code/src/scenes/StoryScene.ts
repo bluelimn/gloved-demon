@@ -3,7 +3,8 @@ import { hasAsset, loadAssets, trimTextures } from '../assets';
 import { isBgmKey, isSfxKey, playBgm, playJingle, playSfx } from '../audio';
 import { BATTLES } from '../battle/maps';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { flushShelf, isRead, isSeen, markCleared, markRead, markSeen } from '../game/bookshelf';
+import { DEFENSES } from '../defense/maps';
+import { flushShelf, isRead, isSeen, markCleared, markEnding, markRead, markSeen } from '../game/bookshelf';
 import { formatPlayTime, LOG_LIMIT, loadSave, storeSave, type SaveData } from '../game/save';
 import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
 import { chapterTitle, CHAPTERS, MINIGAMES, ROUTES } from '../story/routes';
@@ -14,7 +15,8 @@ import { openSettings } from '../ui/settings';
 import { addText } from '../ui/text';
 import { delay, showToast } from '../ui/toast';
 import { fitCamera } from '../viewport';
-import { BATTLE_DONE, type BattleLaunch, type BattleOutcome } from './BattleScene';
+import type { BattleOutcome } from './BattleScene';
+import { SUB_DONE } from './sub';
 import { addBackdrop } from './TitleScene';
 
 const W = GAME_WIDTH;
@@ -72,8 +74,10 @@ export class StoryScene extends Phaser.Scene {
   private tick = 0;
   private pressTimer: Phaser.Time.TimerEvent | null = null;
   private longPressed = false;
-  /** 전투 화면이 끝나기를 기다리는 중이면 그 처리기(장면이 닫히면 떼어 낸다) */
-  private battleHandler: ((o: BattleOutcome | null) => void) | null = null;
+  /** 다른 화면이 끝나기를 기다리는 중이면 그 처리기(장면이 닫히면 떼어 낸다) */
+  private subHandler: ((o: unknown) => void) | null = null;
+  /** 말장난 제한 시간 */
+  private choiceTimer: Phaser.Time.TimerEvent | null = null;
   private readonly onVisibility = () => {
     if (document.hidden && this.alive) {
       this.autosave();
@@ -108,9 +112,10 @@ export class StoryScene extends Phaser.Scene {
     try {
       this.runner = new StoryRunner(route.json, save.ink);
     } catch (e) {
-      // 대본이 바뀌어 옛 저장본을 못 읽으면 루트 처음부터(장 단위 저장은 G3 에서)
+      // 대본이 바뀌어 옛 저장본을 못 읽으면 그 장의 처음부터(장 id = ink 매듭 이름)
       console.error(e);
       this.runner = new StoryRunner(route.json);
+      if (CHAPTERS[save.chapter]) this.runner.story.ChoosePathString(save.chapter);
       this.save.pending = null;
     }
 
@@ -308,31 +313,54 @@ export class StoryScene extends Phaser.Scene {
       }
       case 'minigame': {
         const [id, varName] = cmd.args;
-        const result = await this.minigamePlaceholder(id);
+        const def = MINIGAMES[id];
+        let result = 1;
+        if (def?.scene && !getOptions().skipMinigames) {
+          const out = await this.runSub<{ result: number }>(def.scene, { id, from: 'story' }, cmd);
+          if (!this.alive) return true;
+          result = out?.result ?? 1;
+        }
         if (varName) this.runner.setVar(varName, result);
-        this.pushLog('', `— 미니게임 「${MINIGAMES[id]?.name ?? id}」: ${MINIGAMES[id]?.results[result] ?? result} —`);
+        this.pushLog('', `— 미니게임 「${def?.name ?? id}」: ${def?.results[result] ?? result} —`);
+        this.autosave();
         return false;
       }
-      case 'battle': {
+      case 'battle':
+      case 'defense': {
         const [id, varName, ...rest] = cmd.args;
-        const extra: Record<string, number> = {};
-        for (const kv of rest) {
-          const [k, v] = kv.split('=');
-          if (k && v) extra[k] = Number(this.runner.getVar(v)) || 0;
-        }
-        this.pending = cmd;
-        this.autosave();
-        const outcome = await this.runBattle({ id, extra, from: 'story' });
+        const isBattle = cmd.name === 'battle';
+        const out = await this.runSub<BattleOutcome>(isBattle ? 'Battle' : 'Defense', { id, extra: this.extraArgs(rest), from: 'story' }, cmd);
         if (!this.alive) return true;
-        const code = outcome?.code ?? 1;
+        const code = out?.code ?? 1;
         if (varName) this.runner.setVar(varName, code);
-        const map = BATTLES[id];
-        this.pushLog('', `— 전투 「${map?.name ?? id}」: ${map?.results[code] ?? '끝'}${outcome?.rank ? ` (평가 ${outcome.rank})` : ''} —`);
-        this.pending = null;
-        playBgm(this.save.view.bgm && isBgmKey(this.save.view.bgm) ? this.save.view.bgm : null);
-        this.cameras.main.fadeIn(400, 0, 0, 0);
+        const map = isBattle ? BATTLES[id] : DEFENSES[id];
+        this.pushLog('', `— ${isBattle ? '전투' : '디펜스전'} 「${map?.name ?? id}」: ${map?.results[code] ?? '끝'}${out?.rank ? ` (평가 ${out.rank})` : ''} —`);
         this.autosave();
         return false;
+      }
+      case 'journey': {
+        const [id, varName] = cmd.args;
+        const at = String(this.runner.getVar(varName) ?? '');
+        const visited = (this.save.journeys[id] ??= []);
+        // 떠난 노드도 들른 곳으로 친다(지도에 ✓)
+        if (at && !visited.includes(at)) visited.push(at);
+        const out = await this.runSub<{ node: string }>('Journey', { id, at, visited: [...visited], from: 'story' }, cmd);
+        if (!this.alive) return true;
+        const node = out?.node ?? at;
+        if (!visited.includes(node)) visited.push(node);
+        this.runner.setVar(varName, node);
+        this.autosave();
+        return false;
+      }
+      case 'ending': {
+        const id = cmd.args[0];
+        markEnding(id);
+        this.pending = null;
+        this.autosave();
+        flushShelf();
+        await this.fadeOut(1200);
+        this.scene.start('Ending', { id });
+        return true;
       }
       case 'leave':
         this.leavePortrait(cmd.args[0]);
@@ -546,9 +574,24 @@ export class StoryScene extends Phaser.Scene {
     const startY = Math.max(150, (BOX.y - total) / 2 + 30);
     if (beat.major) {
       root.add(addText(this, W / 2, startY - 58, '큰 선택 — 이 선택은 흐름도에 남는다', { size: 'small', color: COLORS.quote, bold: true, originX: 0.5 }));
+      this.snapshotMajor(beat);
     }
-    if (beat.timed && DEV_MODE) {
-      root.add(addText(this, W / 2, startY - 30, `말장난 — G3 에서 제한 시간 ${beat.timed}초가 붙는다`, { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
+    this.choiceTimer?.remove();
+    this.choiceTimer = null;
+    if (beat.timed && !getOptions().skipMinigames) {
+      // 말장난(MG02): 제한 시간 안에 받아친다. 시간이 다 되면 마지막 선택지(가장 싱거운 말)로 넘어간다.
+      root.add(addText(this, W / 2, startY - 34, `말장난 — ${beat.timed}초 안에 받아쳐라!`, { size: 'small', color: COLORS.quote, bold: true, originX: 0.5, originY: 1 }));
+      const barW = 620;
+      root.add(this.add.rectangle(W / 2, startY - 18, barW, 10, 0x2c241b).setStrokeStyle(1, COLORS.border));
+      const bar = this.add.rectangle(W / 2 - barW / 2, startY - 18, barW, 10, COLORS.accentHex).setOrigin(0, 0.5);
+      root.add(bar);
+      this.tweens.add({ targets: bar, width: 0, duration: beat.timed * 1000, ease: 'Linear' });
+      this.tweens.add({ targets: bar, fillColor: 0xe8826f, delay: beat.timed * 700, duration: beat.timed * 300 });
+      this.choiceTimer = this.time.delayedCall(beat.timed * 1000, () => {
+        if (this.mode !== 'choices' || this.pending !== beat) return;
+        showToast(this, '말문이 막혔다…');
+        this.choose(beat, beat.choices[beat.choices.length - 1], root);
+      });
     }
     beat.choices.forEach((c, i) => {
       const y = startY + i * (h + gap) + h / 2;
@@ -570,6 +613,8 @@ export class StoryScene extends Phaser.Scene {
 
   private choose(beat: ChoiceBeat, c: ChoiceOption, root: Phaser.GameObjects.Container): void {
     if (this.mode !== 'choices') return;
+    this.choiceTimer?.remove();
+    this.choiceTimer = null;
     playSfx(beat.major ? 'choice.major' : 'choice.minor');
     if (beat.major && fxOn()) this.cameras.main.flash(320, 240, 200, 120);
     this.save.choices.push({
@@ -586,6 +631,20 @@ export class StoryScene extends Phaser.Scene {
     this.mode = 'busy';
     this.autosave();
     void this.step();
+  }
+
+  /** 큰 선택 직전을 기억해 둔다 — 이른 엔딩·흐름도에서 이 분기점으로 돌아올 수 있게(설계서 4.1 · 4.5) */
+  private snapshotMajor(beat: ChoiceBeat): void {
+    const s = this.save;
+    s.snaps[s.chapter] = {
+      chapter: s.chapter,
+      ink: this.runner.saveState(),
+      pending: beat,
+      view: JSON.parse(JSON.stringify(s.view)) as SaveData['view'],
+      log: s.log.slice(-40),
+      choices: s.choices.map((r) => ({ ...r, options: [...r.options] })),
+      journeys: JSON.parse(JSON.stringify(s.journeys)) as SaveData['journeys'],
+    };
   }
 
   // ───────── 겹쳐 뜨는 창 ─────────
@@ -613,57 +672,42 @@ export class StoryScene extends Phaser.Scene {
     });
   }
 
-  /** 전투 화면을 열고, 끝날 때까지 이야기 화면은 잠든다(설계서 5장: 이야기 → 전투 → 이야기) */
-  private runBattle(launch: BattleLaunch): Promise<BattleOutcome | null> {
+  /**
+   * 다른 화면(전투·디펜스전·미니게임·여정 지도)을 열고, 끝날 때까지 이야기 화면은 잠든다(설계서 5장).
+   * 그동안 저장본의 pending 은 이 명령이라서, 앱이 꺼졌다 켜지면 그 화면부터 다시 한다.
+   */
+  private runSub<T>(key: string, data: object, cmd: CommandBeat): Promise<T | null> {
+    this.pending = cmd;
+    this.autosave();
     return new Promise((resolve) => {
       const prev = this.mode;
       this.mode = 'overlay';
       this.cancelTimers();
-      const handler = (o: BattleOutcome | null) => {
-        this.battleHandler = null;
+      const handler = (o: T | null) => {
+        this.subHandler = null;
         this.mode = prev === 'overlay' ? 'busy' : prev;
+        this.pending = null;
+        if (this.alive) {
+          playBgm(this.save.view.bgm && isBgmKey(this.save.view.bgm) ? this.save.view.bgm : null);
+          this.cameras.main.fadeIn(400, 0, 0, 0);
+        }
         resolve(o);
       };
-      this.battleHandler = handler;
-      this.game.events.once(BATTLE_DONE, handler);
-      this.scene.launch('Battle', launch);
+      this.subHandler = handler as (o: unknown) => void;
+      this.game.events.once(SUB_DONE, this.subHandler);
+      this.scene.launch(key, data);
       this.scene.sleep();
     });
   }
 
-  /** G1: 미니게임 자리. 시험용 기능이 켜져 있으면 결과를 고를 수 있고, 아니면 「보통」으로 이어진다. */
-  private minigamePlaceholder(id: string): Promise<number> {
-    return new Promise((resolve) => {
-      const def = MINIGAMES[id];
-      const prev = this.mode;
-      this.mode = 'overlay';
-      const root = this.add.container(0, 0).setDepth(30);
-      root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.72).setOrigin(0).setInteractive());
-      root.add(this.add.rectangle(W / 2, H / 2 - 20, 820, 400, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
-      root.add(addText(this, W / 2, H / 2 - 186, `미니게임 「${def?.name ?? id}」`, { size: 'heading', bold: true, color: COLORS.accent, originX: 0.5 }));
-      root.add(addText(this, W / 2, H / 2 - 120, def?.how ?? '', { size: 'small', color: COLORS.silver, originX: 0.5, wrap: 720, align: 'center' }));
-      root.add(
-        addText(this, W / 2, H / 2 - 64, '놀이는 다음 단계(G3)에서 붙는다.\n지금은 결과만 정해 이야기를 잇는다.', {
-          size: 'small',
-          color: COLORS.dim,
-          originX: 0.5,
-          align: 'center',
-          lineSpacing: 6,
-        }),
-      );
-      const done = (r: number) => {
-        root.destroy();
-        this.mode = prev === 'overlay' ? 'busy' : prev;
-        resolve(r);
-      };
-      if (DEV_MODE && def) {
-        def.results.forEach((label, i) =>
-          root.add(addButton(this, W / 2 + (i - 1) * 250, H / 2 + 70, label, () => done(i), { width: 230, height: 56, highlight: i === 1 })),
-        );
-      } else {
-        root.add(addButton(this, W / 2, H / 2 + 70, '계속', () => done(1), { width: 240, height: 56, highlight: true }));
-      }
-    });
+  /** 「이름=변수」 인자들을 대본 변수 값으로 바꾼다(전투에 넘기는 값) */
+  private extraArgs(list: string[]): Record<string, number> {
+    const extra: Record<string, number> = {};
+    for (const kv of list) {
+      const [k, v] = kv.split('=');
+      if (k && v) extra[k] = Number(this.runner.getVar(v)) || 0;
+    }
+    return extra;
   }
 
   private openLog(): void {
@@ -726,11 +770,12 @@ export class StoryScene extends Phaser.Scene {
     const items: Array<[string, () => void]> = [
       ['설정', () => void openSettings(this).then(() => this.body.setFontSize(TEXT_SIZES[getOptions().textSize]))],
       ['저장 · 슬롯', () => this.scene.start('Slots', { mode: 'manage', back: { scene: 'Story' } })],
+      ['흐름도 · 엔딩', () => this.scene.start('Flow', { back: 'Story' })],
       ['타이틀로', () => this.scene.start('Title')],
       ['닫기', () => this.closeOverlay(root)],
     ];
     items.forEach(([label, onTap], i) =>
-      root.add(addButton(this, W / 2, H / 2 - 110 + i * 84, label, onTap, { width: 360, height: 62, size: 'body', highlight: i === items.length - 1 })),
+      root.add(addButton(this, W / 2, H / 2 - 140 + i * 76, label, onTap, { width: 360, height: 60, size: 'body', highlight: i === items.length - 1 })),
     );
   }
 
@@ -749,11 +794,18 @@ export class StoryScene extends Phaser.Scene {
     playBgm('title');
     const root = this.add.container(0, 0).setDepth(30).setAlpha(0);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.85).setOrigin(0).setInteractive());
-    root.add(addText(this, W / 2, H / 2 - 90, '시험판 이야기는 여기까지입니다.', { size: 'heading', bold: true, originX: 0.5 }));
+    root.add(addText(this, W / 2, H / 2 - 90, '1막 「장갑」은 여기까지입니다.', { size: 'heading', bold: true, originX: 0.5 }));
     root.add(
-      addText(this, W / 2, H / 2 - 30, '2장 「손에 익다」부터는 다음 업데이트에서 이어집니다.', { size: 'small', color: COLORS.silver, originX: 0.5 }),
+      addText(this, W / 2, H / 2 - 30, '2막은 다음 업데이트에서 이어집니다. 흐름도에서 큰 선택으로 돌아가 다른 갈래를 볼 수 있다.', {
+        size: 'small',
+        color: COLORS.silver,
+        originX: 0.5,
+        wrap: 900,
+        align: 'center',
+      }),
     );
-    root.add(addButton(this, W / 2, H / 2 + 70, '타이틀로', () => this.scene.start('Title'), { width: 260, height: 60, highlight: true }));
+    root.add(addButton(this, W / 2 - 150, H / 2 + 70, '흐름도 · 엔딩', () => this.scene.start('Flow'), { width: 260, height: 60 }));
+    root.add(addButton(this, W / 2 + 150, H / 2 + 70, '타이틀로', () => this.scene.start('Title'), { width: 260, height: 60, highlight: true }));
     this.tweens.add({ targets: root, alpha: 1, duration: 700 });
   }
 
@@ -796,6 +848,8 @@ export class StoryScene extends Phaser.Scene {
     this.typer = null;
     this.waitTimer?.remove();
     this.waitTimer = null;
+    this.choiceTimer?.remove();
+    this.choiceTimer = null;
   }
 
   private autosave(): void {
@@ -821,8 +875,8 @@ export class StoryScene extends Phaser.Scene {
     this.alive = false;
     this.cancelTimers();
     this.pressTimer?.remove();
-    if (this.battleHandler) this.game.events.off(BATTLE_DONE, this.battleHandler);
-    this.battleHandler = null;
+    if (this.subHandler) this.game.events.off(SUB_DONE, this.subHandler);
+    this.subHandler = null;
     flushShelf();
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.input.off('pointerdown');

@@ -48,7 +48,7 @@ export interface MapDef {
 }
 
 export type UnitSpec = Pick<Unit, 'id' | 'name' | 'side' | 'token' | 'color' | 'pos' | 'hp' | 'move' | 'skills'> &
-  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item'>>;
+  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy'>>;
 
 export interface BattleOptions {
   difficulty: Difficulty;
@@ -135,12 +135,20 @@ export function createState(map: MapDef, opts: BattleOptions): BattleState {
       blind: false,
       item: spec.item ?? null,
       carrying: null,
-      carriedBy: null,
+      carriedBy: spec.carriedBy ?? null,
       moved: false,
       acted: false,
       cd: {},
       gone: null,
     });
+  }
+  // 처음부터 업혀 있는 사람(T02 도린)
+  for (const u of s.units) {
+    if (!u.carriedBy) continue;
+    const carrier = s.units.find((c) => c.id === u.carriedBy);
+    if (!carrier) throw new Error(`${map.id}: ${u.id} 를 업은 ${u.carriedBy} 가 없다`);
+    carrier.carrying = u.id;
+    u.pos = { ...carrier.pos };
   }
   return s;
 }
@@ -199,9 +207,9 @@ export class Battle {
     return getUnit(this.s, id);
   }
 
-  /** 아직 할 일이 남은 아군 */
+  /** 아직 할 일이 남은 아군(움직이지도 기술을 쓰지도 못하는 사람은 빼고) */
   ready(): Unit[] {
-    return allies(this.s).filter((u) => onBoard(u) && !u.acted);
+    return allies(this.s).filter((u) => onBoard(u) && !u.acted && (u.move > 0 || u.skills.length > 0 || !!u.item));
   }
 
   canMove(id: string): boolean {

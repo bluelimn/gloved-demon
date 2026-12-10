@@ -13,6 +13,8 @@ export interface Speaker {
 const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   차일: { id: 'chail', color: '#e0b26a', demon: true },
   소엔: { id: 'soen', color: '#8ec8ea' },
+  // 이름을 듣기 전(3~4장)의 소엔. 소엔보다 뒤에 두어야 speakerNameOf('soen') 이 「소엔」이 된다.
+  정령: { id: 'soen', color: '#8ec8ea' },
   사라이: { id: 'sarai', color: '#b9dcd2' },
   도린: { id: 'dorin', color: '#b99566' },
   페이: { id: 'pei', color: '#8c93d8' },
@@ -21,11 +23,14 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   '군사 원로': { id: 'elder_war', color: '#c48b6a', demon: true },
   아서: { id: 'arthur', color: '#a9b7c9' },
   우두머리: { id: 'hero_captain', color: '#c9a37a' },
+  '사자 문장': { id: 'hero_lion', color: '#d9b45b' },
+  '불꽃 문장': { id: 'hero_flame', color: '#e08a5a' },
+  '세 갈래 창': { id: 'hero_trident', color: '#c9a37a' },
   마왕: { id: 'maou', color: '#b17ad1', demon: true },
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */
-const EXTRAS = ['누군가', '사람들', '전사', '원로', '용사', '병사', '목소리'];
+const EXTRAS = ['누군가', '사람들', '전사', '원로', '용사', '병사', '목소리', '일꾼'];
 
 export function speakerByName(name: string): Speaker | null {
   const c = CAST[name];

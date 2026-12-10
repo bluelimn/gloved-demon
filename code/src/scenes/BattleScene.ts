@@ -18,12 +18,13 @@ import { addText } from '../ui/text';
 import { delay, showToast } from '../ui/toast';
 import { boardTexture, ITEM_ART, itemPlaceholder, PROP_ART, propPlaceholder, tokenPlaceholder } from '../ui/token';
 import { fitCamera } from '../viewport';
+import { returnToStory, type SubFrom } from './sub';
 
 /** 전투 화면을 여는 값. story = 이야기에서 불림(끝나면 이야기로 돌아감), practice = 시험용 「전투 연습」 */
 export interface BattleLaunch {
   id: string;
   extra?: Record<string, number>;
-  from: 'story' | 'practice';
+  from: SubFrom;
   /** 이번 전투에서 진 횟수(다시 하기로 이어진다) */
   losses?: number;
 }
@@ -33,9 +34,6 @@ export interface BattleOutcome {
   code: number;
   rank?: Rank;
 }
-
-/** 전투가 끝나면 game.events 로 알린다(이야기 화면이 기다린다) */
-export const BATTLE_DONE = 'battle-done';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
@@ -492,9 +490,10 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     if (s.nextEvent) {
-      const what = s.nextEvent.kind === 'collapse' ? '지붕이 무너진다' : '불길이 번진다';
-      p.add(addText(this, x + 14, y, `⚠ 이번 턴 끝: ${what}(주황 칸)`, { size: 'tiny', color: '#ffc070', wrap: RIGHT.w - 28 }));
-      y += 26;
+      const what = this.battle.map.events?.words?.next ?? (s.nextEvent.kind === 'collapse' ? '지붕이 무너진다' : '불길이 번진다');
+      const warn = addText(this, x + 14, y, `⚠ 이번 턴 끝: ${what}(주황 칸)`, { size: 'tiny', color: '#ffc070', wrap: RIGHT.w - 28 });
+      p.add(warn);
+      y += Math.max(26, warn.height + 6);
     }
     const crest = Math.round(LUCK.crest[s.difficulty] * 100);
     const luck = `운: 문양의 떨림 ${crest}% · 강타 ${Math.round(LUCK.crit * 100)}% · 적이 빗나감 ${Math.round(LUCK.miss * 100)}%`;
@@ -1247,13 +1246,13 @@ export class BattleScene extends Phaser.Scene {
             g.fillStyle(f.event.kind === 'fire' ? 0xff7a20 : 0x8a7a66, 0.7).fillRect(this.ox + p.x * this.tw, this.oy + p.y * this.th, this.tw, this.th);
           }
           this.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
-          this.float(f.event.tiles[0], f.event.kind === 'collapse' ? '지붕이 무너졌다!' : '불길!', '#ffc070', 'body');
+          this.float(f.event.tiles[0], this.battle.map.events?.words?.hit ?? (f.event.kind === 'collapse' ? '지붕이 무너졌다!' : '불길!'), '#ffc070', 'body');
           await delay(this, 260);
           break;
         }
         case 'warn':
           this.sfx('warn');
-          this.float(f.event.tiles[0], f.event.kind === 'collapse' ? '지붕이 흔들린다' : '불길이 번질 것 같다', '#ffc070');
+          this.float(f.event.tiles[0], this.battle.map.events?.words?.warn ?? (f.event.kind === 'collapse' ? '지붕이 흔들린다' : '불길이 번질 것 같다'), '#ffc070');
           break;
         case 'morale':
           break;
@@ -1385,16 +1384,7 @@ export class BattleScene extends Phaser.Scene {
   private leave(outcome: BattleOutcome | null): void {
     if (!this.alive) return;
     this.alive = false;
-    if (this.launch.from === 'story') {
-      this.cameras.main.fadeOut(300, 0, 0, 0);
-      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-        this.scene.wake('Story');
-        this.game.events.emit(BATTLE_DONE, outcome);
-        this.scene.stop();
-      });
-    } else {
-      this.scene.start('Title');
-    }
+    returnToStory(this, this.launch.from, outcome);
   }
 
   private openMenu(): void {

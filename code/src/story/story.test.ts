@@ -3,77 +3,232 @@ import sources from '../../../img/sources.json';
 import { BGM_KEYS } from '../audio/music';
 import { SFX_KEYS } from '../audio/sfx';
 import { BATTLES } from '../battle/maps';
-import { CHAPTERS, MINIGAMES, ROUTES } from './routes';
+import { DEFENSES } from '../defense/maps';
+import { JOURNEYS, neighbors } from '../journey/maps';
+import { CHAPTERS, ENDINGS, MINIGAMES, ROUTES } from './routes';
 import { parseTags, StoryRunner, type Beat } from './runner';
 import { parseSpeaker } from './speakers';
 
-const declared = new Set(Object.keys(sources));
-
-interface PathResult {
-  beats: Beat[];
-  quotes: Record<string, number>;
-  vars: Record<string, unknown>;
+/** 그림 키: sources.json 의 항목 이름 + 한 장을 나눈 그림(sheet)의 keys */
+const declared = new Set<string>();
+for (const [key, src] of Object.entries(sources as Record<string, { keys?: string[] }>)) {
+  declared.add(key);
+  for (const k of src.keys ?? []) declared.add(k);
 }
 
-/** 모든 갈래(선택지 × 미니게임 결과)를 끝까지 따라간다. */
-function explore(json: string): { paths: PathResult[]; unknownNames: string[] } {
-  const paths: PathResult[] = [];
-  const unknownNames: string[] = [];
-  const walk = (state: string | null, prefix: Beat[], quotes: Record<string, number>, chapter: string, depth: number) => {
-    expect(depth).toBeLessThan(50);
-    const r = new StoryRunner(json, state);
-    const beats = [...prefix];
-    const q = { ...quotes };
-    let ch = chapter;
-    for (let guard = 0; guard < 5000; guard++) {
-      const b = r.next();
-      beats.push(b);
-      if (b.type === 'line' && 'quote' in b.tags) q[ch] = (q[ch] ?? 0) + 1;
-      if (b.type === 'command' && b.name === 'chapter') ch = b.args[0];
-      const branchVar =
-        b.type === 'command' && b.name === 'minigame'
-          ? { name: b.args[1], values: [0, 1, 2] }
-          : b.type === 'command' && b.name === 'battle' && b.args[1]
-            ? { name: b.args[1], values: Object.keys(BATTLES[b.args[0]]?.results ?? { 1: '' }).map(Number) }
-            : null;
-      if (branchVar) {
-        const snap = r.saveState();
-        for (const result of branchVar.values) {
-          const branch = new StoryRunner(json, snap);
-          branch.setVar(branchVar.name, result);
-          walk(branch.saveState(), beats, q, ch, depth + 1);
+type Json = unknown;
+const isObj = (v: Json): v is Record<string, Json> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** `~ x += 1` 처럼 자기 자신을 고치려고 읽는 것은 「읽기」로 치지 않는다. */
+function isSelfUpdate(arr: Json[], i: number, name: string): boolean {
+  for (let j = i + 1; j < arr.length; j++) {
+    const it = arr[j];
+    if (Array.isArray(it) || (typeof it === 'string' && (it.startsWith('^') || it === '\n'))) return false;
+    if (isObj(it)) {
+      if ('VAR=' in it) return it['VAR='] === name;
+      if ('->' in it) return false;
+    }
+  }
+  return false;
+}
+
+function collectReads(node: Json, out: Set<string>): void {
+  if (Array.isArray(node)) {
+    node.forEach((it, i) => {
+      if (isObj(it) && typeof it['VAR?'] === 'string') {
+        if (!isSelfUpdate(node, i, it['VAR?'])) out.add(it['VAR?']);
+      } else if (typeof it === 'string' && it.startsWith('^@')) {
+        // 명령이 읽는 변수: 이름=변수(전투에 넘기는 값), @journey 지도 변수
+        const [cmd, ...args] = it.slice(2).trim().split(/\s+/);
+        for (const a of args) {
+          const m = /^\w+=(\w+)$/.exec(a);
+          if (m) out.add(m[1]);
         }
-        unknownNames.push(...r.unknownNames);
-        return;
+        if (cmd === 'journey' && args[1]) out.add(args[1]);
+      } else collectReads(it, out);
+    });
+  } else if (isObj(node)) {
+    for (const v of Object.values(node)) collectReads(v, out);
+  }
+}
+
+/**
+ * 장마다 「아직 읽힐 변수」. 이미 다 쓴 변수(1장의 할당량 결과 등)는 같은 상태를 합칠 때 무시한다.
+ * 장이 아닌 매듭(엔딩 등)에서 읽는 변수는 언제나 살아 있다고 본다.
+ */
+function liveness(json: string): (chapter: string) => string[] {
+  const root = (JSON.parse(json) as { root: Json[] }).root;
+  const named = root[root.length - 1] as Record<string, Json>;
+  const order = Object.keys(CHAPTERS);
+  const always = new Set<string>();
+  const perChapter = order.map(() => new Set<string>());
+  for (const [knot, body] of Object.entries(named)) {
+    if (knot === 'global decl' || knot === '#f') continue;
+    const reads = new Set<string>();
+    collectReads(body, reads);
+    const at = order.indexOf(knot);
+    for (const v of reads) (at >= 0 ? perChapter[at] : always).add(v);
+  }
+  const cache = new Map<string, string[]>();
+  return (chapter) => {
+    let live = cache.get(chapter);
+    if (!live) {
+      const from = Math.max(0, order.indexOf(chapter));
+      const set = new Set(always);
+      for (let i = from; i < order.length; i++) for (const v of perChapter[i]) set.add(v);
+      live = [...set].sort();
+      cache.set(chapter, live);
+    }
+    return live;
+  };
+}
+
+interface Exploration {
+  /** 닿은 끝: trial(1막 끝) 또는 엔딩 id */
+  outcomes: Set<string>;
+  /** 장마다 명대사 수(갈래별로 따로) — [장, 개수] */
+  quoteCounts: Array<[string, number]>;
+  unknownNames: string[];
+  /** 갈래를 나눈 지점 수(같은 상태는 한 번만) */
+  states: number;
+  /** 들른 여정 노드 「지도:노드」 */
+  journeyNodes: Set<string>;
+  errors: string[];
+}
+
+/**
+ * 모든 갈래(선택지 × 미니게임 결과 × 전투·디펜스전 결과 × 여정 지도 노드)를 끝까지 따라간다.
+ * 같은 자리 · 같은 「아직 읽힐 변수」 · 같은 장의 명대사 수면 같은 상태로 보고 한 번만 따라간다.
+ * (대본 약속: 로직에 방문 횟수를 쓰지 않는다 — main.ink 머리말)
+ */
+function explore(json: string): Exploration {
+  const r = new StoryRunner(json);
+  const liveAt = liveness(json);
+  const out: Exploration = { outcomes: new Set(), quoteCounts: [], unknownNames: [], states: 0, journeyNodes: new Set(), errors: [] };
+  const bgm = new Set<string>([...BGM_KEYS, 'none']);
+  const sfx = new Set<string>(SFX_KEYS);
+  const fail = (msg: string) => out.errors.push(msg);
+  const seen = new Set<string>();
+  // q = 지금 장의 명대사 수(-1 = 장이 이미 닫힘)
+  const stack: Array<{ state: string; ch: string; q: number }> = [{ state: r.saveState(), ch: '', q: -1 }];
+
+  const checkBeat = (b: Beat) => {
+    if (b.type === 'end' || b.type === 'choices') return;
+    const t = b.tags;
+    if (t.bg && !declared.has(t.bg)) fail(`그림 없음: ${t.bg}`);
+    if (t.cg && t.cg !== 'none' && !declared.has(t.cg)) fail(`그림 없음: ${t.cg}`);
+    if (t.bgm && !bgm.has(t.bgm)) fail(`음악 없음: ${t.bgm}`);
+    if (t.sfx && !sfx.has(t.sfx)) fail(`소리 없음: ${t.sfx}`);
+    if (b.type === 'line' && b.speaker?.id) {
+      if (!declared.has(`portrait.${b.speaker.id}.base`)) fail(`초상화 없음: ${b.speaker.id}`);
+      if (t.face && !declared.has(`portrait.${b.speaker.id}.${t.face}`)) fail(`표정 없음: ${b.speaker.id}.${t.face}`);
+    }
+    if (b.type !== 'command') return;
+    const [id, varName] = b.args;
+    switch (b.name) {
+      case 'chapter':
+      case 'chapter_end':
+        if (!CHAPTERS[id]) fail(`장 없음: ${id}`);
+        break;
+      case 'minigame':
+        if (!MINIGAMES[id]) fail(`미니게임 없음: ${id}`);
+        break;
+      case 'battle':
+      case 'defense':
+        if (!(b.name === 'battle' ? BATTLES : DEFENSES)[id]) fail(`${b.name} 없음: ${id}`);
+        for (const kv of b.args.slice(2)) if (!/^\w+=\w+$/.test(kv)) fail(`넘기는 값은 이름=변수: ${kv}`);
+        break;
+      case 'journey':
+        if (!JOURNEYS[id]) fail(`여정 지도 없음: ${id}`);
+        else if (!JOURNEYS[id].nodes[String(r.getVar(varName))]) fail(`${varName} 가 ${id} 의 노드가 아님: ${String(r.getVar(varName))}`);
+        break;
+      case 'ending':
+        if (ENDINGS[id]?.route !== 'chail') fail(`엔딩 없음: ${id}`);
+        break;
+    }
+  };
+
+  /** 이 박자에서 갈라지는 방법들(없으면 null) */
+  const branchesOf = (b: Beat): Array<() => void> | null => {
+    if (b.type === 'choices') return b.choices.map((c) => () => r.choose(c.index));
+    if (b.type !== 'command') return null;
+    const [id, varName] = b.args;
+    const setTo = (values: Array<number | string>) => values.map((v) => () => r.setVar(varName, v));
+    if (b.name === 'minigame' && varName) return setTo([0, 1, 2]);
+    if ((b.name === 'battle' || b.name === 'defense') && varName) {
+      const map = b.name === 'battle' ? BATTLES[id] : DEFENSES[id];
+      return setTo(Object.keys(map?.results ?? { 1: '' }).map(Number));
+    }
+    if (b.name === 'journey') {
+      const map = JOURNEYS[id];
+      // 잠긴 노드(requires)도 고른다 — 대본이 스스로 막아야 한다
+      const next = neighbors(map, String(r.getVar(varName)), []).map((n) => n.id);
+      for (const n of next) out.journeyNodes.add(`${id}:${n}`);
+      return setTo(next);
+    }
+    return null;
+  };
+
+  while (stack.length) {
+    const node = stack.pop()!;
+    r.loadState(node.state);
+    let { ch, q } = node;
+    for (let guard = 0; ; guard++) {
+      if (guard > 3000) {
+        fail(`끝나지 않는 갈래 (${ch})`);
+        break;
       }
-      if (b.type === 'choices') {
-        const snap = r.saveState();
-        for (const c of b.choices) {
-          const branch = new StoryRunner(json, snap);
-          branch.choose(c.index);
-          walk(branch.saveState(), beats, q, ch, depth + 1);
-        }
-        unknownNames.push(...r.unknownNames);
-        return;
+      const b = r.next();
+      checkBeat(b);
+      if (b.type === 'line' && 'quote' in b.tags) q += 1;
+      if (b.type === 'command' && b.name === 'chapter') {
+        ch = b.args[0];
+        q = 0;
+      }
+      if (b.type === 'command' && b.name === 'chapter_end') {
+        out.quoteCounts.push([ch, q]);
+        q = -1;
       }
       if (b.type === 'end') {
-        const vars: Record<string, unknown> = {};
-        for (const v of ['hand', 'king', 'names']) vars[v] = r.getVar(v);
-        paths.push({ beats, quotes: q, vars });
-        unknownNames.push(...r.unknownNames);
-        return;
+        if (q >= 0) out.quoteCounts.push([ch, q]);
+        fail(`@end_trial 이나 @ending 없이 대본이 끝난다 (${ch})`);
+        break;
       }
+      if (b.type === 'command' && (b.name === 'end_trial' || b.name === 'ending')) {
+        out.outcomes.add(b.name === 'ending' ? b.args[0] : 'trial');
+        if (q >= 0) out.quoteCounts.push([ch, q]);
+        const tail = r.next();
+        if (tail.type !== 'end') fail(`${b.name} 다음에 대본이 이어진다 (${ch})`);
+        break;
+      }
+      const branches = branchesOf(b);
+      if (!branches) continue;
+      const pos =
+        b.type === 'choices'
+          ? r.story.currentChoices.map((c) => c.pathStringOnChoice).join(',')
+          : `${r.story.state.callStack.depth}:${r.story.state.currentPathString}`;
+      const key = `${pos}|${ch}|${q}|${liveAt(ch).map((v) => JSON.stringify(r.getVar(v))).join(',')}`;
+      if (seen.has(key)) break;
+      seen.add(key);
+      out.states += 1;
+      const snap = r.saveState();
+      for (const apply of branches) {
+        r.loadState(snap);
+        apply();
+        stack.push({ state: r.saveState(), ch, q });
+      }
+      break;
     }
-    throw new Error('끝나지 않는 갈래');
-  };
-  walk(null, [], {}, '', 0);
-  return { paths, unknownNames };
+  }
+  out.unknownNames = [...new Set(r.unknownNames)];
+  return out;
 }
 
 describe('대본 형식', () => {
   it('「이름: 대사」를 말하는 사람과 대사로 나눈다', () => {
     expect(parseSpeaker('차일: 차일입니다.').speaker?.id).toBe('chail');
     expect(parseSpeaker('누군가: 이게 뭐야.').speaker).toEqual({ name: '누군가', id: null, color: '#bdb4a5' });
+    expect(parseSpeaker('정령: 고마워요.').speaker?.id).toBe('soen');
     expect(parseSpeaker('무기다.').speaker).toBeNull();
     expect(parseSpeaker('그러니까: 아무개').unknownName).toBe('그러니까');
   });
@@ -84,62 +239,56 @@ describe('대본 형식', () => {
 });
 
 describe('차일 루트 대본', () => {
-  const { paths, unknownNames } = explore(ROUTES.chail.json);
+  const ex = explore(ROUTES.chail.json);
 
-  it('모든 갈래가 장 끝과 시험판 끝에 닿는다', () => {
-    expect(paths.length).toBe(9);
-    for (const p of paths) {
-      const cmds = p.beats.filter((b) => b.type === 'command').map((b) => (b as { name: string }).name);
-      expect(cmds).toContain('chapter');
-      expect(cmds).toContain('chapter_end');
-      expect(cmds.at(-1)).toBe('end_trial');
-      expect(p.beats.filter((b) => b.type === 'line').length).toBeGreaterThan(40);
-    }
+  it('모든 갈래가 1막 끝 또는 엔딩에 닿고, 엔딩 목록의 엔딩이 모두 나온다', () => {
+    expect(ex.errors).toEqual([]);
+    const endings = Object.entries(ENDINGS)
+      .filter(([, e]) => e.route === 'chail')
+      .map(([id]) => id);
+    expect([...ex.outcomes].sort()).toEqual(['trial', ...endings].sort());
+    expect(ex.states).toBeGreaterThan(20);
   });
 
   it('모르는 이름으로 말하는 줄이 없다', () => {
-    expect(unknownNames).toEqual([]);
+    expect(ex.unknownNames).toEqual([]);
   });
 
   it('원작 명대사는 장마다 2~5개다(설계서 5.1)', () => {
-    for (const p of paths) {
-      for (const [ch, n] of Object.entries(p.quotes)) {
-        expect(n, ch).toBeGreaterThanOrEqual(2);
-        expect(n, ch).toBeLessThanOrEqual(5);
-      }
+    const chapters = new Set(ex.quoteCounts.map(([ch]) => ch));
+    expect([...chapters].sort()).toEqual(Object.keys(CHAPTERS));
+    for (const [ch, n] of ex.quoteCounts) {
+      expect(n, ch).toBeGreaterThanOrEqual(2);
+      expect(n, ch).toBeLessThanOrEqual(5);
     }
   });
 
-  it('태그와 명령이 가리키는 그림·소리·장·미니게임이 모두 있다', () => {
-    const bgm = new Set<string>([...BGM_KEYS, 'none']);
-    const sfx = new Set<string>(SFX_KEYS);
-    for (const p of paths) {
-      for (const b of p.beats) {
-        if (b.type === 'end' || b.type === 'choices') continue;
-        const t = b.tags;
-        if (t.bg) expect(declared.has(t.bg), t.bg).toBe(true);
-        if (t.cg && t.cg !== 'none') expect(declared.has(t.cg), t.cg).toBe(true);
-        if (t.bgm) expect(bgm.has(t.bgm), t.bgm).toBe(true);
-        if (t.sfx) expect(sfx.has(t.sfx), t.sfx).toBe(true);
-        if (b.type === 'line' && b.speaker?.id) {
-          expect(declared.has(`portrait.${b.speaker.id}.base`), b.speaker.id).toBe(true);
-          if (t.face) expect(declared.has(`portrait.${b.speaker.id}.${t.face}`), `${b.speaker.id}.${t.face}`).toBe(true);
-        }
-        if (b.type === 'command') {
-          if (b.name === 'chapter' || b.name === 'chapter_end') expect(CHAPTERS[b.args[0]], b.args[0]).toBeTruthy();
-          if (b.name === 'minigame') expect(MINIGAMES[b.args[0]], b.args[0]).toBeTruthy();
-          if (b.name === 'battle') {
-            expect(BATTLES[b.args[0]], b.args[0]).toBeTruthy();
-            for (const kv of b.args.slice(2)) expect(kv, '전투에 넘기는 값은 이름=변수').toMatch(/^\w+=\w+$/);
-          }
-        }
+  it('여정 지도의 노드를 모두 대본이 받는다', () => {
+    for (const map of Object.values(JOURNEYS)) {
+      for (const node of Object.keys(map.nodes)) {
+        if (node === map.start) continue;
+        expect(ex.journeyNodes.has(`${map.id}:${node}`), `${map.id}:${node}`).toBe(true);
       }
     }
   });
 
   it('카르단에게 원작대로 받아치면 「이름」이 오른다', () => {
-    const named = paths.filter((p) => p.vars.names === 1).length;
-    expect(named).toBe(3);
+    const r = new StoryRunner(ROUTES.chail.json);
+    let b = r.next();
+    while (b.type !== 'choices') b = r.next();
+    expect(b.timed).toBeGreaterThan(0);
+    const snap = r.saveState();
+    const namesAfter = (index: number) => {
+      r.loadState(snap);
+      r.choose(index);
+      for (let i = 0; i < 200; i++) {
+        const n = r.next();
+        if (n.type === 'command' && n.name === 'minigame') break;
+      }
+      return r.getVar('names');
+    };
+    expect(namesAfter(0)).toBe(1);
+    expect(namesAfter(2)).toBe(0);
   });
 });
 
