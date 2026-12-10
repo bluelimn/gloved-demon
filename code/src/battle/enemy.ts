@@ -1,0 +1,264 @@
+import {
+  ALL_DIRS,
+  allies,
+  dist,
+  enemies,
+  floorDistance,
+  getUnit,
+  idx,
+  inBounds,
+  isOpen,
+  markAt,
+  onBoard,
+  posKey,
+  propAt,
+  reach,
+  roll,
+  same,
+  sides,
+  step,
+  terrainAt,
+  unitAt,
+} from './board';
+import { Ctx, damage, damageProp, LUCK } from './rules';
+import { PROPS, type AttackShape, type BattleState, type BoardEvent, type BoardEventKind, type Dir, type Intent, type ItemKind, type Pos, type Unit } from './types';
+
+/** 공격 모양이 덮는 칸(벽과 판 밖은 뺀다). line 은 가까운 칸부터. */
+export function shapeTiles(s: BattleState, from: Pos, d: Dir, shape: AttackShape): Pos[] {
+  const ok = (p: Pos) => inBounds(s, p) && terrainAt(s, p) !== 'wall';
+  const front = step(from, d);
+  switch (shape) {
+    case 'melee':
+      return ok(front) ? [front] : [];
+    case 'sweep':
+      return [front, ...sides(d).map((sd) => step(front, sd))].filter(ok);
+    case 'lunge':
+    case 'line': {
+      const out: Pos[] = [];
+      for (let k = 1; k <= (shape === 'lunge' ? 2 : 3); k++) {
+        const p = step(from, d, k);
+        if (!ok(p)) break;
+        out.push(p);
+      }
+      return out;
+    }
+  }
+}
+
+/** line 공격은 처음 맞는 것(인물·사물)에서 멈춘다 */
+function lineReaches(s: BattleState, tiles: Pos[], target: Pos, self: Unit): boolean {
+  for (const p of tiles) {
+    if (same(p, target)) return true;
+    if (propAt(s, p)) return false;
+    const u = unitAt(s, p);
+    if (u && u.id !== self.id) return false;
+  }
+  return false;
+}
+
+function hits(s: BattleState, e: Unit, tiles: Pos[], target: Pos): boolean {
+  if (e.ai?.shape === 'line') return lineReaches(s, tiles, target, e);
+  return tiles.some((p) => same(p, target));
+}
+
+/** 노릴 아군: ai.targets 순서대로, 그다음 가까운 순. 업힌 사람은 업은 사람을 노린다. */
+function targetOrder(s: BattleState, e: Unit): Unit[] {
+  const list: Unit[] = [];
+  const add = (u: Unit | undefined) => {
+    if (!u || u.gone) return;
+    const real = u.carriedBy ? getUnit(s, u.carriedBy) : u;
+    if (!list.includes(real)) list.push(real);
+  };
+  for (const id of e.ai?.targets ?? []) add(s.units.find((u) => u.id === id));
+  const rest = allies(s)
+    .map((u) => (u.carriedBy ? getUnit(s, u.carriedBy) : u))
+    .sort((a, b) => floorDistance(s, e.pos, a.pos) - floorDistance(s, e.pos, b.pos) || dist(e.pos, a.pos) - dist(e.pos, b.pos));
+  rest.forEach(add);
+  return list;
+}
+
+/**
+ * 적 한 명의 계획: 노리는 아군을 칠 수 있는 칸 중 가장 덜 걷는 곳으로 가서 예고한다.
+ * 같은 편이 맞는 자리(이미 예고된 칸 포함)는 피하고, 닿지 않으면 가장 가까이 다가가기만 한다.
+ */
+function planOne(c: Ctx, e: Unit, danger: Set<string>): Intent | null {
+  const s = c.s;
+  const ai = e.ai!;
+  const canMove = !e.rooted;
+  const spots = canMove ? reach(s, e, e.move) : new Map([[posKey(e.pos), [e.pos]]]);
+  const order = targetOrder(s, e);
+  for (const target of order) {
+    let best: { path: Pos[]; d: Dir; tiles: Pos[]; score: number } | null = null;
+    for (const path of spots.values()) {
+      const at = path[path.length - 1];
+      for (const d of ALL_DIRS) {
+        const tiles = shapeTiles(s, at, d, ai.shape);
+        if (!hits(s, e, tiles, target.pos)) continue;
+        const friendly = tiles.some((p) => {
+          const u = unitAt(s, p);
+          return u && u.side === 'enemy' && u.id !== e.id;
+        });
+        if (friendly) continue;
+        const allyHits = tiles.filter((p) => unitAt(s, p)?.side === 'ally').length;
+        const score = (path.length - 1) * 10 + (danger.has(posKey(at)) ? 40 : 0) - allyHits * 3 + idx(s, at) * 0.001;
+        if (!best || score < best.score) best = { path, d, tiles, score };
+      }
+    }
+    if (best) {
+      moveAlong(c, e, best.path);
+      const tiles = shapeTiles(s, e.pos, best.d, ai.shape);
+      return { by: e.id, shape: ai.shape, dir: best.d, tiles, dmg: Math.max(1, ai.dmg + LUCK.enemyDmg[s.difficulty]), target: target.id };
+    }
+  }
+  const goal = order[0];
+  if (goal && canMove) {
+    let bestPath: Pos[] | null = null;
+    let bestScore = Infinity;
+    for (const path of spots.values()) {
+      const at = path[path.length - 1];
+      const score = floorDistance(s, at, goal.pos) * 10 + (path.length - 1) + (danger.has(posKey(at)) ? 40 : 0) + idx(s, at) * 0.001;
+      if (score < bestScore) {
+        bestScore = score;
+        bestPath = path;
+      }
+    }
+    if (bestPath) moveAlong(c, e, bestPath);
+  }
+  return null;
+}
+
+function moveAlong(c: Ctx, e: Unit, path: Pos[]): void {
+  if (path.length < 2) return;
+  e.pos = { ...path[path.length - 1] };
+  c.emit({ t: 'move', id: e.id, path: path.map((p) => ({ ...p })) });
+}
+
+/** 턴 처음: 적이 움직이고 다음 공격을 예고한다 */
+export function planEnemies(c: Ctx): void {
+  const s = c.s;
+  s.intents = [];
+  const danger = new Set<string>();
+  for (const e of enemies(s)) {
+    if (!onBoard(e)) continue;
+    if (e.bound > 0) {
+      e.bound -= 1;
+      c.emit({ t: 'text', at: { ...e.pos }, text: '묶여 있다' });
+      continue;
+    }
+    const intent = planOne(c, e, danger);
+    e.rooted = false;
+    if (intent) {
+      s.intents.push(intent);
+      for (const p of intent.tiles) danger.add(posKey(p));
+    }
+  }
+  c.emit({ t: 'plan', intents: s.intents.map((i) => ({ ...i, tiles: i.tiles.map((p) => ({ ...p })) })) });
+}
+
+/** 아군 턴이 끝나면: 예고된 공격을 차례로 실행하고, 넘어진 적은 일어난다 */
+export function executeEnemies(c: Ctx): void {
+  const s = c.s;
+  for (const intent of [...s.intents]) {
+    const e = s.units.find((u) => u.id === intent.by);
+    if (!e || e.gone) continue;
+    if (e.down) {
+      c.emit({ t: 'cancel', id: e.id, why: '넘어져서 헛손질' });
+      continue;
+    }
+    if (e.bound > 0) {
+      c.emit({ t: 'cancel', id: e.id, why: '묶여서 못 움직인다' });
+      continue;
+    }
+    c.emit({ t: 'attack', id: e.id, intent: { ...intent, tiles: intent.tiles.map((p) => ({ ...p })) } });
+    const missP = LUCK.miss + (e.blind ? LUCK.blindMiss : 0);
+    for (const p of intent.tiles) {
+      if (!inBounds(s, p) || terrainAt(s, p) === 'wall') break;
+      const o = propAt(s, p);
+      if (o) {
+        damageProp(c, o, intent.dmg);
+        if (intent.shape === 'line') break;
+        continue;
+      }
+      const u = unitAt(s, p);
+      if (!u || u.id === e.id) continue;
+      if (roll(s.seed, s.round, e.id, 'miss', u.id) < missP) c.emit({ t: 'miss', id: u.id });
+      else {
+        const crit = roll(s.seed, s.round, e.id, 'crit', u.id) < LUCK.enemyCrit[s.difficulty];
+        damage(c, u, intent.dmg + (crit ? 1 : 0));
+        if (crit) c.emit({ t: 'text', at: { ...p }, text: '강타!', color: '#e8826f' });
+      }
+      if (intent.shape === 'line') break;
+    }
+    e.blind = false;
+  }
+  s.intents = [];
+  for (const e of enemies(s)) {
+    if (e.down) {
+      e.down = false;
+      c.emit({ t: 'standup', id: e.id });
+    }
+    e.blind = false;
+  }
+}
+
+export interface EventRule {
+  kinds: BoardEventKind[];
+  /** 턴마다 일어날 확률 */
+  chance: number;
+}
+
+/** 판 사건을 하나 정해 예고한다(다음 턴 끝에 일어난다). 「이야기」 난이도에서는 없다. */
+export function rollEvent(s: BattleState, rule: EventRule | undefined): BoardEvent | null {
+  if (!rule || !LUCK.events[s.difficulty]) return null;
+  if (roll(s.seed, s.round, 'event') >= rule.chance) return null;
+  const kind = rule.kinds[Math.floor(roll(s.seed, s.round, 'event-kind') * rule.kinds.length)];
+  const want = kind === 'collapse' ? 'roof' : 'tent';
+  const marked: Pos[] = [];
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (markAt(s, { x, y }) === want) marked.push({ x, y });
+  if (!marked.length) return null;
+  const first = marked[Math.floor(roll(s.seed, s.round, 'event-at') * marked.length)];
+  const tiles = [first];
+  const near = ALL_DIRS.map((d) => step(first, d)).filter((p) => inBounds(s, p) && terrainAt(s, p) !== 'wall' && !propAt(s, p));
+  if (near.length) tiles.push(near[Math.floor(roll(s.seed, s.round, 'event-near') * near.length)]);
+  return { kind, tiles };
+}
+
+/** 예고된 판 사건이 일어난다: 그 칸에 있는 누구든 1 피해. 무너진 지붕은 잔해를 남긴다. */
+export function applyEvent(c: Ctx, ev: BoardEvent): void {
+  const s = c.s;
+  c.emit({ t: 'event', event: ev });
+  for (const p of ev.tiles) {
+    const u = unitAt(s, p);
+    if (u) damage(c, u, 1);
+    const o = propAt(s, p);
+    if (o && ev.kind === 'fire') damageProp(c, o, 1);
+    if (ev.kind === 'collapse' && !u && !propAt(s, p) && terrainAt(s, p) !== 'water' && terrainAt(s, p) !== 'pit') {
+      const id = s.nextPropId++;
+      s.props.push({ id, kind: 'debris', pos: { ...p }, hp: PROPS.debris.hp, raised: false });
+      c.emit({ t: 'spawnProp', prop: id, at: { ...p } });
+    }
+  }
+}
+
+export interface ItemRule {
+  chance: number;
+  pool: ItemKind[];
+}
+
+/** 손에 닿는 것: 판 위 빈칸에 도구가 하나 나타난다(판에 둘까지). */
+export function spawnItem(c: Ctx, rule: ItemRule | undefined): void {
+  const s = c.s;
+  if (!rule || s.items.length >= 2) return;
+  if (roll(s.seed, s.round, 'item') >= rule.chance) return;
+  const spots: Pos[] = [];
+  for (let y = 0; y < s.h; y++)
+    for (let x = 0; x < s.w; x++) {
+      const p = { x, y };
+      if (isOpen(s, p) && !markAt(s, p) && !s.items.some((i) => same(i.pos, p)) && terrainAt(s, p) !== 'bridge') spots.push(p);
+    }
+  if (!spots.length) return;
+  const at = spots[Math.floor(roll(s.seed, s.round, 'item-at') * spots.length)];
+  const kind = rule.pool[Math.floor(roll(s.seed, s.round, 'item-kind') * rule.pool.length)];
+  s.items.push({ kind, pos: at });
+  c.emit({ t: 'spawn', item: kind, at });
+}

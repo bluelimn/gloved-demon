@@ -1,0 +1,1473 @@
+import * as Phaser from 'phaser';
+import { hasAsset, loadAssets } from '../assets';
+import { isBgmKey, playBgm, playSfx, type SfxKey } from '../audio';
+import { Battle } from '../battle/battle';
+import { onBoard, posKey, propAt, same, unitAt } from '../battle/board';
+import { BATTLES } from '../battle/maps';
+import { LUCK } from '../battle/rules';
+import { SKILLS, type Target } from '../battle/skills';
+import { ITEMS, PROPS, type AttackShape, type Fx, type Pos, type Rank, type SkillId, type Unit } from '../battle/types';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { recordBattle } from '../game/bookshelf';
+import { DIFFICULTY_NAMES, fxOn, getOptions, setOptions } from '../options';
+import { addButton } from '../ui/button';
+import { josa } from '../ui/josa';
+import { backdropPlaceholder } from '../ui/placeholder';
+import { openSettings } from '../ui/settings';
+import { addText } from '../ui/text';
+import { delay, showToast } from '../ui/toast';
+import { boardTexture, ITEM_ART, itemPlaceholder, PROP_ART, propPlaceholder, tokenPlaceholder } from '../ui/token';
+import { fitCamera } from '../viewport';
+
+/** 전투 화면을 여는 값. story = 이야기에서 불림(끝나면 이야기로 돌아감), practice = 시험용 「전투 연습」 */
+export interface BattleLaunch {
+  id: string;
+  extra?: Record<string, number>;
+  from: 'story' | 'practice';
+  /** 이번 전투에서 진 횟수(다시 하기로 이어진다) */
+  losses?: number;
+}
+
+export interface BattleOutcome {
+  id: string;
+  code: number;
+  rank?: Rank;
+}
+
+/** 전투가 끝나면 game.events 로 알린다(이야기 화면이 기다린다) */
+export const BATTLE_DONE = 'battle-done';
+
+const W = GAME_WIDTH;
+const H = GAME_HEIGHT;
+const AREA = { x: 314, y: 108, w: 652, h: 520 };
+const LEFT = { x: 14, y: 96, w: 288 };
+const RIGHT = { x: 978, y: 96, w: 288 };
+const BAR_Y = 694;
+const BAR_W = 1240;
+const THICK = 16;
+const LONG_PRESS_MS = 450;
+
+const SHAPE_NAMES: Record<AttackShape, string> = {
+  melee: '내려치기(앞 1칸)',
+  lunge: '꿰찌르기(앞 2칸을 꿰뚫음)',
+  line: '불길(한 줄 3칸, 처음 맞는 것까지)',
+  sweep: '휩쓸기(앞 칸과 그 양옆)',
+};
+
+type Mode = 'busy' | 'idle' | 'unit' | 'target' | 'target2' | 'confirm' | 'done';
+
+interface UnitView {
+  root: Phaser.GameObjects.Container;
+  token: Phaser.GameObjects.Image;
+  ring: Phaser.GameObjects.Arc;
+  hp: Phaser.GameObjects.Graphics;
+  status: Phaser.GameObjects.Text;
+}
+
+/**
+ * 격자 전투 화면(설계서 6장 · 7장). 엔진(Battle)이 규칙을 맡고, 이 화면은 탭을 받아 엔진에 넘기고 돌려받은 Fx 를 그린다.
+ * 조작(탭만): 말 탭 → 파란 칸 탭(이동) → 아래 기술 단추 → 대상 칸 탭 → 미리보기 → 「확정」. 길게 누르면 정보.
+ */
+export class BattleScene extends Phaser.Scene {
+  private launch!: BattleLaunch;
+  private battle!: Battle;
+  private tw = 80;
+  private th = 64;
+  private ox = 0;
+  private oy = 0;
+  private r = 28;
+  private boardImg: Phaser.GameObjects.Image | null = null;
+  private terrainSig = '';
+  private gDanger!: Phaser.GameObjects.Graphics;
+  private gOver!: Phaser.GameObjects.Graphics;
+  private preview!: Phaser.GameObjects.Container;
+  private world!: Phaser.GameObjects.Container;
+  private unitViews = new Map<string, UnitView>();
+  private propViews = new Map<number, Phaser.GameObjects.Image>();
+  private itemViews = new Map<string, Phaser.GameObjects.Image>();
+  private bar!: Phaser.GameObjects.Container;
+  private leftPanel!: Phaser.GameObjects.Container;
+  private rightPanel!: Phaser.GameObjects.Container;
+  private hintBox!: Phaser.GameObjects.Container;
+  private endBtn: Phaser.GameObjects.Container | null = null;
+  private endPulse: Phaser.Tweens.Tween | null = null;
+
+  private mode: Mode = 'busy';
+  private selected: string | null = null;
+  private inspected: string | null = null;
+  private skill: SkillId | null = null;
+  private targets: Target[] = [];
+  private pickAt: Pos | null = null;
+  private pickTo: Pos | null = null;
+  private pressTimer: Phaser.Time.TimerEvent | null = null;
+  private longPressed = false;
+  private alive = false;
+
+  constructor() {
+    super('Battle');
+  }
+
+  create(data: BattleLaunch): void {
+    fitCamera(this);
+    this.cameras.main.setBackgroundColor('#000000');
+    this.launch = { ...data, losses: data.losses ?? 0 };
+    this.alive = true;
+    this.mode = 'busy';
+    this.selected = null;
+    this.inspected = null;
+    this.skill = null;
+    this.unitViews = new Map();
+    this.propViews = new Map();
+    this.itemViews = new Map();
+    this.boardImg = null;
+    this.terrainSig = '';
+    this.endBtn = null;
+    this.endPulse = null;
+    const map = BATTLES[data.id];
+    if (!map) {
+      showToast(this, `모르는 전투: ${data.id}`);
+      this.time.delayedCall(800, () => this.leave(null));
+      return;
+    }
+    const seed = (Math.random() * 0x7fffffff) >>> 0;
+    this.battle = new Battle(map, { difficulty: getOptions().difficulty, seed, extra: data.extra });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.shutdown());
+
+    const keys = [
+      map.backdrop,
+      'portrait.chail.base',
+      ...this.battle.s.units.map((u) => `token.${u.token}`),
+      ...Object.values(PROP_ART).map((a) => a?.key),
+      ...Object.values(ITEM_ART),
+    ];
+    void loadAssets(this, keys).then(() => {
+      if (!this.alive) return;
+      this.build();
+      void this.open();
+    });
+  }
+
+  // ───────── 화면 짓기 ─────────
+
+  private build(): void {
+    const map = this.battle.map;
+    const s = this.battle.s;
+    const back = this.textures.exists(map.backdrop) ? map.backdrop : backdropPlaceholder(this);
+    const bg = this.add.image(W / 2, H / 2, back).setDepth(0);
+    bg.setScale(Math.max(W / bg.width, H / bg.height));
+    this.add.rectangle(0, 0, W, H, 0x0b0907, 0.72).setOrigin(0).setDepth(1);
+
+    this.tw = Math.floor(Math.min(AREA.w / s.w, AREA.h / s.h / 0.8));
+    this.th = Math.round(this.tw * 0.8);
+    this.r = Math.round(Math.min(this.tw, this.th) * 0.42);
+    const bw = s.w * this.tw;
+    const bh = s.h * this.th;
+    this.ox = Math.round(AREA.x + (AREA.w - bw) / 2);
+    this.oy = Math.round(AREA.y + (AREA.h - bh - THICK) / 2);
+    this.add.rectangle(this.ox + 10, this.oy + 14, bw, bh + THICK, 0x000000, 0.45).setOrigin(0).setDepth(1.5);
+    this.drawBoard();
+
+    this.gDanger = this.add.graphics().setDepth(3);
+    this.gOver = this.add.graphics().setDepth(4);
+    this.world = this.add.container(0, 0).setDepth(5);
+    this.preview = this.add.container(0, 0).setDepth(8);
+
+    const zone = this.add.zone(this.ox, this.oy, bw, bh).setOrigin(0).setInteractive().setDepth(2.5);
+    zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.longPressed = false;
+      this.pressTimer?.remove();
+      const tile = this.tileAt(p);
+      this.pressTimer = this.time.delayedCall(LONG_PRESS_MS, () => {
+        this.longPressed = true;
+        if (tile) this.inspect(tile);
+      });
+    });
+    zone.on('pointerup', (p: Phaser.Input.Pointer) => {
+      this.pressTimer?.remove();
+      this.pressTimer = null;
+      if (this.longPressed) return;
+      const tile = this.tileAt(p);
+      if (tile) this.onTap(tile);
+    });
+
+    addText(this, 24, 18, map.name, { size: 'heading', bold: true, color: COLORS.accent }).setDepth(10);
+    addText(this, 26, 62, map.place, { size: 'tiny', color: COLORS.silver }).setDepth(10);
+    this.hintBox = this.add.container(0, 0).setDepth(9);
+    this.leftPanel = this.add.container(0, 0).setDepth(10);
+    this.rightPanel = this.add.container(0, 0).setDepth(10);
+    this.bar = this.add.container(0, 0).setDepth(10);
+    playBgm(isBgmKey(map.bgm) ? map.bgm : 'battle');
+  }
+
+  private drawBoard(): void {
+    const s = this.battle.s;
+    const sig = s.terrain.join(',');
+    if (sig === this.terrainSig && this.boardImg) return;
+    this.terrainSig = sig;
+    const key = boardTexture(this, s, this.tw, this.th, THICK);
+    this.boardImg?.destroy();
+    this.boardImg = this.add.image(this.ox, this.oy, key).setOrigin(0).setDepth(2);
+  }
+
+  private async open(): Promise<void> {
+    this.cameras.main.fadeIn(400, 0, 0, 0);
+    this.sync();
+    await this.playFx(this.battle.opening);
+    if (!this.alive) return;
+    await this.banner(this.battle.map.kind === 'tutorial' ? '연습 시작' : '전투 시작', COLORS.accent);
+    this.toIdle(true);
+  }
+
+  // ───────── 좌표 ─────────
+
+  private center(p: Pos): { x: number; y: number } {
+    return { x: this.ox + p.x * this.tw + this.tw / 2, y: this.oy + p.y * this.th + this.th / 2 };
+  }
+
+  private tileAt(p: Phaser.Input.Pointer): Pos | null {
+    const x = Math.floor((p.worldX - this.ox) / this.tw);
+    const y = Math.floor((p.worldY - this.oy) / this.th);
+    const s = this.battle.s;
+    return x >= 0 && y >= 0 && x < s.w && y < s.h ? { x, y } : null;
+  }
+
+  private tokenY(p: Pos): number {
+    return this.center(p).y - this.th * 0.1;
+  }
+
+  // ───────── 상태 → 화면 ─────────
+
+  private makeUnitView(u: Unit): UnitView {
+    const key = `token.${u.token}`;
+    const tex = hasAsset(key) && this.textures.exists(key) ? key : tokenPlaceholder(this, u);
+    const r = this.r;
+    const shadow = this.add.ellipse(0, r * 0.82, r * 1.9, r * 0.6, 0x000000, 0.45);
+    const ring = this.add.circle(0, 0, r + 3, 0x000000, 0).setStrokeStyle(4, u.side === 'ally' ? 0x8ec8ea : 0xe8826f);
+    const token = this.add.image(0, 0, tex).setDisplaySize(r * 2, r * 2);
+    const hp = this.add.graphics();
+    const status = addText(this, 0, -r - 6, '', { size: 'tiny', color: COLORS.quote, originX: 0.5, originY: 1, bold: true });
+    const root = this.add.container(0, 0, [shadow, ring, token, hp, status]);
+    this.world.add(root);
+    return { root, token, ring, hp, status };
+  }
+
+  /** 엔진 상태를 그대로 화면에 맞춘다(움직임 연출이 끝난 뒤마다) */
+  private sync(): void {
+    const s = this.battle.s;
+    this.drawBoard();
+    const liveProps = new Set(s.props.map((o) => o.id));
+    for (const [id, img] of this.propViews) {
+      if (!liveProps.has(id)) {
+        img.destroy();
+        this.propViews.delete(id);
+      }
+    }
+    for (const o of s.props) {
+      let img = this.propViews.get(o.id);
+      if (!img) {
+        const art = PROP_ART[o.kind];
+        const tex = art && this.textures.exists(art.key) ? art.key : propPlaceholder(this, o.kind);
+        img = this.add.image(0, 0, tex);
+        const k = (art && this.textures.exists(art.key) ? art.scale : 0.9) * Math.min(this.tw / img.width, (this.th * 1.15) / img.height);
+        img.setScale(k);
+        this.world.add(img);
+        this.propViews.set(o.id, img);
+      }
+      const c = this.center(o.pos);
+      img.setPosition(c.x, c.y - (o.raised ? 6 : 0)).setAlpha(1);
+      img.setTint(o.raised ? 0xfff0d0 : 0xffffff);
+    }
+
+    const liveItems = new Set(s.items.map((i) => posKey(i.pos)));
+    for (const [k, img] of this.itemViews) {
+      if (!liveItems.has(k)) {
+        img.destroy();
+        this.itemViews.delete(k);
+      }
+    }
+    for (const it of s.items) {
+      const k = posKey(it.pos);
+      if (this.itemViews.has(k)) continue;
+      const art = ITEM_ART[it.kind];
+      const tex = art && this.textures.exists(art) ? art : itemPlaceholder(this, it.kind);
+      const c = this.center(it.pos);
+      const img = this.add.image(c.x, c.y, tex);
+      img.setScale((this.th * 0.62) / Math.max(img.width, img.height));
+      this.world.add(img);
+      this.itemViews.set(k, img);
+      if (fxOn()) this.tweens.add({ targets: img, y: c.y - 5, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+
+    for (const u of s.units) {
+      let v = this.unitViews.get(u.id);
+      if (!v) {
+        v = this.makeUnitView(u);
+        this.unitViews.set(u.id, v);
+      }
+      this.syncUnit(u, v);
+    }
+    this.world.sort('y');
+    this.drawDanger();
+    this.drawOverlay();
+    this.refreshPanels();
+  }
+
+  private syncUnit(u: Unit, v: UnitView): void {
+    if (u.gone) {
+      v.root.setVisible(false);
+      return;
+    }
+    v.root.setVisible(true);
+    if (u.carriedBy) {
+      const carrier = this.battle.unit(u.carriedBy);
+      const c = this.center(carrier.pos);
+      v.root.setPosition(c.x + this.r * 0.7, this.tokenY(carrier.pos) - this.r * 0.75).setScale(0.55);
+    } else {
+      const c = this.center(u.pos);
+      v.root.setPosition(c.x, this.tokenY(u.pos)).setScale(1);
+    }
+    v.token.setAngle(u.down ? 80 : 0);
+    const dim = u.side === 'ally' && u.acted && this.battle.s.phase === 'player';
+    v.token.setTint(u.down ? 0x9a8f86 : dim ? 0x8a8480 : 0xffffff);
+    v.ring.setStrokeStyle(u.id === this.selected ? 5 : 4, u.id === this.selected ? 0xffffff : u.side === 'ally' ? (dim ? 0x4f6a7a : 0x8ec8ea) : 0xe8826f);
+    const tags: string[] = [];
+    if (u.down) tags.push('넘어짐');
+    if (u.bound) tags.push('묶임');
+    if (u.rooted) tags.push('뿌리');
+    if (u.blind) tags.push('눈가림');
+    if (u.item) tags.push(ITEMS[u.item].name);
+    v.status.setText(tags.join(' · '));
+    const g = v.hp;
+    g.clear();
+    const bw = this.r * 1.7;
+    const y = this.r + 6;
+    g.fillStyle(0x000000, 0.65).fillRect(-bw / 2 - 2, y - 2, bw + 4, u.maxMorale ? 14 : 9);
+    g.fillStyle(u.side === 'ally' ? 0x7fd08a : 0xe0705a, 1).fillRect(-bw / 2, y, (bw * u.hp) / u.maxHp, 5);
+    if (u.maxMorale) g.fillStyle(0x8fb6ff, 1).fillRect(-bw / 2, y + 7, (bw * (u.morale ?? 0)) / u.maxMorale, 4);
+  }
+
+  /** 적의 예고(붉은 칸 + 화살표 + 피해)와 다음 판 사건(주황 칸) */
+  private drawDanger(): void {
+    const g = this.gDanger;
+    g.clear();
+    const s = this.battle.s;
+    for (const ev of s.nextEvent ? [s.nextEvent] : []) {
+      for (const p of ev.tiles) {
+        const x = this.ox + p.x * this.tw;
+        const y = this.oy + p.y * this.th;
+        g.fillStyle(0xf0a040, 0.28).fillRect(x + 3, y + 3, this.tw - 6, this.th - 6);
+        g.lineStyle(2, 0xf0a040, 0.9).strokeRect(x + 3, y + 3, this.tw - 6, this.th - 6);
+      }
+    }
+    for (const i of s.intents) {
+      const e = s.units.find((u) => u.id === i.by);
+      if (!e || e.gone) continue;
+      const off = e.down || e.bound > 0;
+      const focus = this.inspected === e.id;
+      for (const p of i.tiles) {
+        const x = this.ox + p.x * this.tw;
+        const y = this.oy + p.y * this.th;
+        g.fillStyle(off ? 0x777777 : 0xd2402c, off ? 0.16 : focus ? 0.45 : 0.3).fillRect(x + 2, y + 2, this.tw - 4, this.th - 4);
+        g.lineStyle(focus ? 3 : 2, off ? 0x999999 : 0xff6a50, 0.9).strokeRect(x + 2, y + 2, this.tw - 4, this.th - 4);
+      }
+      const from = { x: this.center(e.pos).x, y: this.tokenY(e.pos) };
+      const first = i.tiles[0];
+      if (!first) continue;
+      const to = this.center(first);
+      g.lineStyle(3, off ? 0x999999 : 0xff8a70, 0.85).lineBetween(from.x, from.y, to.x, to.y);
+      const ang = Math.atan2(to.y - from.y, to.x - from.x);
+      g.fillStyle(off ? 0x999999 : 0xff8a70, 0.95).fillTriangle(
+        to.x,
+        to.y,
+        to.x - Math.cos(ang - 0.45) * 14,
+        to.y - Math.sin(ang - 0.45) * 14,
+        to.x - Math.cos(ang + 0.45) * 14,
+        to.y - Math.sin(ang + 0.45) * 14,
+      );
+    }
+  }
+
+  /** 고른 인물이 갈 칸(파랑)과 기술 대상(노랑) */
+  private drawOverlay(): void {
+    const g = this.gOver;
+    g.clear();
+    this.preview.removeAll(true);
+    this.addDangerNumbers();
+    const fill = (p: Pos, color: number, alpha: number, stroke = true) => {
+      const x = this.ox + p.x * this.tw;
+      const y = this.oy + p.y * this.th;
+      g.fillStyle(color, alpha).fillRect(x + 4, y + 4, this.tw - 8, this.th - 8);
+      if (stroke) g.lineStyle(2, color, 0.95).strokeRect(x + 4, y + 4, this.tw - 8, this.th - 8);
+    };
+    if (this.selected && (this.mode === 'unit' || this.mode === 'idle')) {
+      for (const path of this.battle.moves(this.selected).values()) fill(path[path.length - 1], 0x4aa3e0, 0.3);
+    }
+    if (this.mode === 'target' || this.mode === 'confirm' || this.mode === 'target2') {
+      for (const t of this.targets) fill(t.at, 0xf0c56c, this.pickAt && same(this.pickAt, t.at) ? 0.45 : 0.24);
+    }
+    if ((this.mode === 'target2' || (this.mode === 'confirm' && this.pickTo)) && this.pickAt) {
+      const t = this.targets.find((x) => same(x.at, this.pickAt!));
+      for (const p of t?.to ?? []) fill(p, 0xffe9a8, this.pickTo && same(this.pickTo, p) ? 0.5 : 0.22);
+    }
+    if (this.selected) {
+      const u = this.battle.unit(this.selected);
+      if (onBoard(u)) {
+        const x = this.ox + u.pos.x * this.tw;
+        const y = this.oy + u.pos.y * this.th;
+        g.lineStyle(3, 0xffffff, 0.9).strokeRect(x + 1, y + 1, this.tw - 2, this.th - 2);
+      }
+    }
+  }
+
+  private addDangerNumbers(): void {
+    const s = this.battle.s;
+    for (const i of s.intents) {
+      const e = s.units.find((u) => u.id === i.by);
+      if (!e || e.gone || e.down || e.bound > 0) continue;
+      for (const p of i.tiles) {
+        const x = this.ox + (p.x + 1) * this.tw - 6;
+        const y = this.oy + p.y * this.th + 4;
+        this.preview.add(addText(this, x, y, `${i.dmg}`, { size: 'tiny', bold: true, color: '#ffd0c4', originX: 1 }));
+      }
+    }
+    if (s.nextEvent) {
+      for (const p of s.nextEvent.tiles) {
+        const c = this.center(p);
+        this.preview.add(addText(this, c.x, c.y, '!', { size: 'heading', bold: true, color: '#ffc070', originX: 0.5, originY: 0.5 }).setAlpha(0.8));
+      }
+    }
+  }
+
+  // ───────── 오른쪽 · 왼쪽 판 ─────────
+
+  private refreshPanels(): void {
+    this.refreshRight();
+    this.refreshLeft();
+    this.refreshBar();
+    this.refreshHint();
+  }
+
+  private refreshHint(): void {
+    this.hintBox.removeAll(true);
+    const hint = this.battle.hint();
+    if (!hint || this.battle.done) return;
+    const t = addText(this, AREA.x + AREA.w / 2, 66, hint, { size: 'small', color: COLORS.quote, originX: 0.5, originY: 0.5, wrap: AREA.w + 40, align: 'center' });
+    const bg = this.add.rectangle(t.x, t.y, Math.max(t.width + 36, 300), t.height + 16, 0x1d1710, 0.92).setStrokeStyle(2, COLORS.accentHex);
+    this.hintBox.add([bg, t]);
+  }
+
+  private refreshRight(): void {
+    const p = this.rightPanel;
+    p.removeAll(true);
+    const s = this.battle.s;
+    const map = this.battle.map;
+    const x = RIGHT.x;
+    let y = RIGHT.y;
+    p.add(this.add.rectangle(x, y - 6, RIGHT.w, 486, COLORS.panel, 0.88).setOrigin(0).setStrokeStyle(1, COLORS.border));
+    p.add(addText(this, x + 14, y + 4, '목표', { size: 'tiny', color: COLORS.accent, bold: true }));
+    const obj = addText(this, x + 14, y + 26, map.objective, { size: 'small', wrap: RIGHT.w - 28, lineSpacing: 4 });
+    p.add(obj);
+    y += 34 + obj.height;
+    const prog = this.battle.progress();
+    if (prog) {
+      const t = addText(this, x + 14, y, prog, { size: 'tiny', color: COLORS.good, wrap: RIGHT.w - 28 });
+      p.add(t);
+      y += t.height + 10;
+    }
+    const roundText = map.maxRounds ? `턴 ${Math.min(s.round, map.maxRounds)} / ${map.maxRounds}` : `턴 ${s.round}`;
+    p.add(addText(this, x + 14, y, roundText, { size: 'body', bold: true }));
+    p.add(addText(this, x + RIGHT.w - 14, y + 6, `난이도 ${DIFFICULTY_NAMES[s.difficulty]}`, { size: 'tiny', color: COLORS.silver, originX: 1 }));
+    y += 42;
+    if (s.kind === 'breakthrough') {
+      p.add(addText(this, x + 14, y, '기세', { size: 'tiny', color: COLORS.accent, bold: true }));
+      const seg = (RIGHT.w - 80) / LUCK.momentumMax;
+      for (let i = 0; i < LUCK.momentumMax; i++) {
+        const on = i < s.momentum;
+        p.add(this.add.rectangle(x + 60 + i * seg, y + 10, seg - 4, 14, on ? 0xf0c56c : 0x3a3128).setOrigin(0, 0.5));
+      }
+      y += 26;
+      if (s.momentum >= LUCK.momentumMax) {
+        p.add(addText(this, x + 14, y, '필살기 「헤라클레스의 일손」을 쓸 수 있다', { size: 'tiny', color: COLORS.quote, wrap: RIGHT.w - 28 }));
+        y += 24;
+      }
+    }
+    if (s.nextEvent) {
+      const what = s.nextEvent.kind === 'collapse' ? '지붕이 무너진다' : '불길이 번진다';
+      p.add(addText(this, x + 14, y, `⚠ 이번 턴 끝: ${what}(주황 칸)`, { size: 'tiny', color: '#ffc070', wrap: RIGHT.w - 28 }));
+      y += 26;
+    }
+    const crest = Math.round(LUCK.crest[s.difficulty] * 100);
+    const luck = `운: 문양의 떨림 ${crest}% · 강타 ${Math.round(LUCK.crit * 100)}% · 적이 빗나감 ${Math.round(LUCK.miss * 100)}%`;
+    p.add(addText(this, x + 14, y, luck, { size: 'tiny', color: COLORS.dim, wrap: RIGHT.w - 28 }));
+
+    const by = RIGHT.y + 330;
+    const undoLabel = s.undoLeft >= 99 ? '되돌리기' : `되돌리기 (${s.undoLeft})`;
+    p.add(
+      addButton(this, x + RIGHT.w / 2, by, undoLabel, () => this.undo(), {
+        width: RIGHT.w - 28,
+        height: 56,
+        disabled: !this.battle.canUndo() || this.mode === 'busy' || this.mode === 'done',
+        onDisabledTap: () => showToast(this, s.undoLeft <= 0 ? '이번 턴에는 더 되돌릴 수 없다' : '되돌릴 것이 없다'),
+      }),
+    );
+    const noneLeft = this.battle.ready().length === 0;
+    this.endBtn = addButton(this, x + RIGHT.w / 2, by + 72, '턴 끝', () => void this.endTurn(), {
+      width: RIGHT.w - 28,
+      height: 64,
+      size: 'body',
+      highlight: noneLeft,
+      major: noneLeft,
+      disabled: this.mode === 'busy' || this.mode === 'done',
+    });
+    p.add(this.endBtn);
+    this.endPulse?.stop();
+    this.endPulse = null;
+    if (noneLeft && this.mode !== 'busy' && this.mode !== 'done') {
+      this.endPulse = this.tweens.add({ targets: this.endBtn, scale: 1.04, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    p.add(addButton(this, x + RIGHT.w / 2, by + 140, '메뉴', () => this.openMenu(), { width: RIGHT.w - 28, height: 48, size: 'small' }));
+  }
+
+  private refreshLeft(): void {
+    const p = this.leftPanel;
+    p.removeAll(true);
+    const x = LEFT.x;
+    const y = LEFT.y;
+    p.add(this.add.rectangle(x, y - 6, LEFT.w, 486, COLORS.panel, 0.88).setOrigin(0).setStrokeStyle(1, COLORS.border));
+    const id = this.inspected ?? this.selected;
+    if (!id) {
+      const ready = this.battle.ready();
+      const msg = this.battle.done
+        ? ''
+        : ready.length
+          ? `움직일 수 있는 아군: ${ready.map((u) => u.name).join(', ')}\n\n말을 탭하면 갈 칸이 파랗게 보인다.\n적이나 칸을 길게 누르면 정보가 나온다.\n\n붉은 칸 = 적이 이번 턴 끝에 칠 곳.\n적을 넘어뜨리면 그 공격은 취소된다.`
+          : '모두 행동했다. 「턴 끝」을 누르면 적이 예고대로 움직인다.';
+      p.add(addText(this, x + 14, y + 8, msg, { size: 'small', color: COLORS.silver, wrap: LEFT.w - 28, lineSpacing: 6 }));
+      return;
+    }
+    const u = this.battle.unit(id);
+    const tex = `token.${u.token}`;
+    p.add(this.add.image(x + 54, y + 50, hasAsset(tex) && this.textures.exists(tex) ? tex : tokenPlaceholder(this, u)).setDisplaySize(80, 80));
+    p.add(addText(this, x + 104, y + 18, u.name, { size: 'body', bold: true, color: u.side === 'ally' ? COLORS.text : COLORS.bad }));
+    let stat = `체력 ${u.hp} / ${u.maxHp}`;
+    if (u.maxMorale) stat += ` · 버팀 ${u.morale} / ${u.maxMorale}`;
+    p.add(addText(this, x + 104, y + 56, stat, { size: 'tiny', color: COLORS.silver }));
+    let ty = y + 104;
+    const line = (text: string, color: string = COLORS.text, size: 'tiny' | 'small' = 'small') => {
+      const t = addText(this, x + 14, ty, text, { size, color, wrap: LEFT.w - 28, lineSpacing: 4 });
+      p.add(t);
+      ty += t.height + 10;
+    };
+    if (u.side === 'enemy') {
+      const i = this.battle.s.intents.find((it) => it.by === u.id);
+      if (i) {
+        const target = i.target ? this.battle.unit(i.target).name : '누군가';
+        line(`${josa(target, '을')} 노린다 — ${SHAPE_NAMES[i.shape]}, 피해 ${i.dmg}`, COLORS.bad);
+        if (u.down || u.bound) line('넘어졌거나 묶여서 이번 공격은 취소된다.', COLORS.good, 'tiny');
+      } else line(u.bound ? '묶여서 이번 턴은 아무것도 못 한다.' : '이번 턴에는 공격하지 않는다(다가오기만).', COLORS.silver);
+      if (u.ai) line(`공격: ${SHAPE_NAMES[u.ai.shape]}`, COLORS.dim, 'tiny');
+      if (u.maxMorale) line('버팀이 0이 되면 물러난다. 맞거나 넘어지거나 묶이면 준다.', COLORS.dim, 'tiny');
+      return;
+    }
+    if (this.skill) {
+      const meta = SKILLS[this.skill];
+      line(meta.name, COLORS.accent);
+      line(meta.desc, COLORS.text, 'tiny');
+      if (meta.glove) line(`문양의 떨림 ${Math.round(LUCK.crest[this.battle.s.difficulty] * 100)}%: 효과가 커진다(더 멀리 · 피해 +1 · 넘어짐 확정)`, COLORS.quote, 'tiny');
+      if (this.mode === 'confirm') line('미리보기는 운을 뺀 결과다. 「확정」을 누르거나 같은 칸을 한 번 더 탭.', COLORS.dim, 'tiny');
+      return;
+    }
+    if (u.acted) line('이번 턴에는 이미 행동했다.', COLORS.dim);
+    else if (u.moved) line('이동했다. 아래에서 기술을 고르거나 「대기」.', COLORS.silver);
+    else line('파란 칸을 탭해 움직이거나, 아래에서 바로 기술을 고른다.', COLORS.silver);
+    if (u.carrying) line(`${josa(this.battle.unit(u.carrying).name, '을')} 업고 있다.`, COLORS.quote, 'tiny');
+  }
+
+  private refreshBar(): void {
+    const b = this.bar;
+    b.removeAll(true);
+    if (this.mode === 'busy' || this.mode === 'done') return;
+    const cx = W / 2;
+    if (this.mode === 'target' || this.mode === 'target2') {
+      const meta = SKILLS[this.skill!];
+      const what = this.mode === 'target2' ? (meta.second ?? '칸') : '대상';
+      b.add(addText(this, cx - 120, BAR_Y, `${meta.name}: ${josa(what, '을')} 고르세요(노란 칸)`, { size: 'small', color: COLORS.quote, originX: 0.5, originY: 0.5 }));
+      b.add(addButton(this, cx + 260, BAR_Y, '취소', () => this.cancelSkill(), { width: 180, height: 76, sfx: 'ui.back' }));
+      return;
+    }
+    if (this.mode === 'confirm') {
+      b.add(addButton(this, cx - 120, BAR_Y, '확정', () => void this.confirm(), { width: 280, height: 84, size: 'body', highlight: true, major: true }));
+      b.add(addButton(this, cx + 120, BAR_Y, '취소', () => this.cancelSkill(), { width: 180, height: 76, sfx: 'ui.back' }));
+      return;
+    }
+    if (!this.selected) return;
+    const u = this.battle.unit(this.selected);
+    const views = this.battle.skills(u.id);
+    const items: Array<{ label: string; ok: boolean; why?: string; tap: () => void; hi?: boolean }> = views.map((v) => ({
+      label: v.meta.name,
+      ok: v.check.ok,
+      why: v.check.why,
+      tap: () => this.pickSkill(v.id),
+      hi: v.id === 'ult' && v.check.ok,
+    }));
+    if (!u.acted) items.push({ label: '대기', ok: true, tap: () => this.waitUnit() });
+    const n = items.length;
+    const gap = 8;
+    const bw = Math.min(180, (BAR_W - gap * (n - 1)) / n);
+    const total = n * bw + (n - 1) * gap;
+    items.forEach((it, i) => {
+      const x = cx - total / 2 + bw / 2 + i * (bw + gap);
+      b.add(
+        addButton(this, x, BAR_Y, it.label, it.tap, {
+          width: bw,
+          height: 84,
+          size: it.label.length > 7 ? 'tiny' : 'small',
+          disabled: !it.ok,
+          highlight: it.hi,
+          major: it.hi,
+          onDisabledTap: () => showToast(this, it.why ?? '지금은 못 한다'),
+        }),
+      );
+    });
+  }
+
+  // ───────── 탭 ─────────
+
+  private onTap(p: Pos): void {
+    if (this.mode === 'busy' || this.mode === 'done') return;
+    const s = this.battle.s;
+    if (this.mode === 'target' || this.mode === 'target2' || this.mode === 'confirm') {
+      this.onTargetTap(p);
+      return;
+    }
+    const u = unitAt(s, p);
+    if (this.selected && this.mode === 'unit') {
+      const path = this.battle.moves(this.selected).get(posKey(p));
+      if (path && !u) {
+        void this.doMove(this.selected, p);
+        return;
+      }
+    }
+    if (u && u.side === 'ally' && !u.acted) {
+      this.select(u.id);
+      return;
+    }
+    if (u) {
+      this.inspect(p);
+      return;
+    }
+    this.selected = null;
+    this.inspected = null;
+    this.mode = 'idle';
+    this.sync();
+  }
+
+  private onTargetTap(p: Pos): void {
+    const firstHit = this.targets.find((t) => same(t.at, p));
+    if (this.mode === 'confirm') {
+      const final = this.pickTo ?? this.pickAt;
+      if (final && same(final, p)) {
+        void this.confirm();
+        return;
+      }
+    }
+    if (this.mode === 'target2' || (this.mode === 'confirm' && this.pickTo)) {
+      const t = this.targets.find((x) => same(x.at, this.pickAt!));
+      if (t?.to?.some((q) => same(q, p))) {
+        this.pickTo = p;
+        this.showPreview();
+        return;
+      }
+    }
+    if (firstHit) {
+      this.pickAt = p;
+      this.pickTo = null;
+      if (firstHit.to) {
+        this.mode = 'target2';
+        playSfx('ui.tap');
+        this.sync();
+      } else this.showPreview();
+      return;
+    }
+    this.cancelSkill();
+  }
+
+  private select(id: string): void {
+    this.selected = id;
+    this.inspected = null;
+    this.skill = null;
+    this.mode = 'unit';
+    playSfx('ui.tap');
+    const v = this.unitViews.get(id);
+    if (v && fxOn()) this.tweens.add({ targets: v.token, scale: v.token.scale * 1.12, duration: 90, yoyo: true });
+    this.sync();
+  }
+
+  private inspect(p: Pos): void {
+    const s = this.battle.s;
+    const u = unitAt(s, p);
+    if (u) {
+      this.inspected = u.id;
+      this.sync();
+      return;
+    }
+    const o = propAt(s, p);
+    const item = s.items.find((i) => same(i.pos, p));
+    const mark = this.battle.markAt(p);
+    const what = o
+      ? `${PROPS[o.kind].name}${o.raised ? '(세운 막이)' : ''}: 버팀 ${o.hp}. ${PROPS[o.kind].rolls ? '밀면 굴러간다.' : PROPS[o.kind].lift ? '들어서 던지거나 세울 수 있다.' : '움직이기 어렵다.'}`
+      : item
+        ? `${ITEMS[item.kind].name}: 이 칸에 서면 줍는다. ${SKILLS[ITEMS[item.kind].skill].desc}`
+        : mark === 'exit'
+          ? '탈출 칸: 소엔이 여기에 들어서면 빠져나간다.'
+          : mark === 'target'
+            ? '할당 자리: 여기에 통나무를 옮긴다.'
+            : null;
+    if (what) showToast(this, what, 3200);
+  }
+
+  private async doMove(id: string, to: Pos): Promise<void> {
+    this.mode = 'busy';
+    this.refreshBar();
+    const fx = this.battle.move(id, to);
+    await this.playFx(fx);
+    if (!this.alive) return;
+    this.sync();
+    if (this.battle.done) return this.showResult();
+    this.mode = 'unit';
+    this.sync();
+  }
+
+  private pickSkill(id: SkillId): void {
+    if (!this.selected) return;
+    this.skill = id;
+    this.targets = this.battle.targets(this.selected, id);
+    this.pickAt = null;
+    this.pickTo = null;
+    this.mode = 'target';
+    playSfx('ui.tap');
+    // 대상이 하나뿐이고 두 번째 칸이 없으면 바로 미리보기
+    if (this.targets.length === 1 && !this.targets[0].to) {
+      this.pickAt = this.targets[0].at;
+      this.showPreview();
+      return;
+    }
+    this.sync();
+  }
+
+  private cancelSkill(): void {
+    this.skill = null;
+    this.targets = [];
+    this.pickAt = null;
+    this.pickTo = null;
+    this.mode = this.selected ? 'unit' : 'idle';
+    this.sync();
+  }
+
+  private waitUnit(): void {
+    if (!this.selected) return;
+    this.battle.wait(this.selected);
+    playSfx('ui.toggle');
+    this.toIdle(false);
+  }
+
+  private undo(): void {
+    if (this.mode === 'busy' || this.mode === 'done') return;
+    if (!this.battle.undo()) return;
+    playSfx('ui.back');
+    this.selected = null;
+    this.skill = null;
+    this.inspected = null;
+    this.mode = 'idle';
+    this.rebuildViews();
+    showToast(this, '마지막 행동을 되돌렸다');
+  }
+
+  /** 되돌리기 뒤에는 말과 사물을 새로 세운다(사라졌던 것이 돌아올 수 있으므로) */
+  private rebuildViews(): void {
+    for (const v of this.unitViews.values()) v.root.destroy();
+    for (const v of this.propViews.values()) v.destroy();
+    for (const v of this.itemViews.values()) v.destroy();
+    this.unitViews.clear();
+    this.propViews.clear();
+    this.itemViews.clear();
+    this.sync();
+  }
+
+  /** 다음에 움직일 아군을 고르고 손을 기다린다 */
+  private toIdle(autoSelect: boolean): void {
+    this.skill = null;
+    this.targets = [];
+    this.pickAt = null;
+    this.pickTo = null;
+    this.inspected = null;
+    const ready = this.battle.ready();
+    if (autoSelect || (this.selected && this.battle.unit(this.selected).acted)) this.selected = ready[0]?.id ?? null;
+    this.mode = this.selected ? 'unit' : 'idle';
+    this.sync();
+  }
+
+  // ───────── 미리보기 · 확정 ─────────
+
+  private showPreview(): void {
+    if (!this.selected || !this.skill || !this.pickAt) return;
+    const t = this.targets.find((x) => same(x.at, this.pickAt!));
+    if (t?.to && !this.pickTo) {
+      this.mode = 'target2';
+      this.sync();
+      return;
+    }
+    this.mode = 'confirm';
+    playSfx('ui.tap');
+    this.sync();
+    const fx = this.battle.preview(this.selected, this.skill, this.pickAt, this.pickTo ?? undefined);
+    this.drawPreview(fx);
+  }
+
+  private drawPreview(fx: Fx[]): void {
+    const s = this.battle.s;
+    const pos = new Map<string, Pos>(s.units.map((u) => [u.id, { ...u.pos }]));
+    const stack = new Map<string, number>();
+    let last: Pos = this.pickAt ?? { x: 0, y: 0 };
+    const at = (id: string): Pos => {
+      last = pos.get(id) ?? last;
+      return last;
+    };
+    const label = (p: Pos, text: string, color: string) => {
+      const k = posKey(p);
+      const n = stack.get(k) ?? 0;
+      stack.set(k, n + 1);
+      const c = this.center(p);
+      const t = addText(this, c.x, c.y - this.th * 0.55 - n * 22, text, { size: 'tiny', bold: true, color, originX: 0.5, originY: 0.5 });
+      const bg = this.add.rectangle(t.x, t.y, t.width + 12, t.height + 4, 0x000000, 0.7);
+      this.preview.add([bg, t]);
+    };
+    const arrow = (a: Pos, b: Pos, color: number) => {
+      const g = this.add.graphics();
+      const p1 = this.center(a);
+      const p2 = this.center(b);
+      g.lineStyle(4, color, 0.9).lineBetween(p1.x, p1.y, p2.x, p2.y);
+      g.fillStyle(color, 0.9).fillCircle(p2.x, p2.y, 7);
+      this.preview.add(g);
+    };
+    for (const f of fx) {
+      switch (f.t) {
+        case 'push':
+          arrow(f.from, f.to, 0xffffff);
+          pos.set(f.id, f.to);
+          last = f.to;
+          break;
+        case 'pushProp':
+        case 'place':
+          arrow(f.from, f.to, 0xf0d9a8);
+          last = f.to;
+          break;
+        case 'throw':
+          arrow(f.from, f.to, 0xf0c56c);
+          last = f.to;
+          break;
+        case 'hit':
+          label(at(f.id), `-${f.dmg}`, '#ff9c8a');
+          break;
+        case 'down':
+          label(at(f.id), '넘어짐 · 공격 취소', '#ffd27a');
+          break;
+        case 'fall':
+          label(f.at, '빠짐!', '#9fd0ff');
+          break;
+        case 'bridge':
+          label(f.at, '다리가 된다', '#f0d9a8');
+          break;
+        case 'sink':
+          label(f.at, '가라앉음', '#9fd0ff');
+          break;
+        case 'breakProp':
+          label(f.at, '부서짐', '#c8b8a0');
+          break;
+        case 'chain':
+          label(last, `연쇄 ×${f.n}`, '#ffe08a');
+          break;
+        case 'gone':
+          label(at(f.id), f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? '탈출' : '쓰러짐', '#9fd68a');
+          break;
+        case 'bind':
+          label(at(f.id), '묶임', '#b9dcd2');
+          break;
+        case 'root':
+          label(at(f.id), '뿌리: 다음 턴 못 움직임', '#c9b07a');
+          break;
+        case 'blind':
+          label(at(f.id), '눈가림: 빗나감 +50%', '#b0b4f0');
+          break;
+        case 'heal':
+          label(at(f.id), '+1', '#9fd68a');
+          break;
+        case 'cancel':
+          label(at(f.id), '공격 취소', '#ffd27a');
+          break;
+        case 'carry':
+          label(at(f.by), '업는다', '#9fd68a');
+          break;
+        case 'drop':
+          label(f.at, '내려놓는다', '#9fd68a');
+          break;
+        case 'spawnProp':
+          label(f.at, '덤불', '#9fd68a');
+          break;
+        case 'ult': {
+          const g = this.add.graphics();
+          for (const p of f.tiles) {
+            const x = this.ox + p.x * this.tw;
+            const y = this.oy + p.y * this.th;
+            g.fillStyle(0xf0c56c, 0.35).fillRect(x + 2, y + 2, this.tw - 4, this.th - 4);
+          }
+          this.preview.add(g);
+          break;
+        }
+        default:
+          break;
+      }
+    }
+    if (!fx.length) label(this.pickAt!, '아무 일도 없다', '#c8c0b0');
+  }
+
+  private async confirm(): Promise<void> {
+    if (this.mode !== 'confirm' || !this.selected || !this.skill || !this.pickAt) return;
+    const id = this.selected;
+    const skill = this.skill;
+    const at = this.pickAt;
+    const to = this.pickTo ?? undefined;
+    this.mode = 'busy';
+    this.preview.removeAll(true);
+    this.gOver.clear();
+    this.refreshBar();
+    let fx: Fx[];
+    try {
+      fx = this.battle.act(id, skill, at, to);
+    } catch (e) {
+      console.error(e);
+      showToast(this, '지금은 쓸 수 없다');
+      this.cancelSkill();
+      return;
+    }
+    await this.playFx(fx);
+    if (!this.alive) return;
+    if (this.battle.done) {
+      this.sync();
+      return this.showResult();
+    }
+    this.toIdle(false);
+  }
+
+  private async endTurn(): Promise<void> {
+    if (this.mode === 'busy' || this.mode === 'done') return;
+    this.mode = 'busy';
+    this.selected = null;
+    this.inspected = null;
+    this.skill = null;
+    this.preview.removeAll(true);
+    this.gOver.clear();
+    this.refreshPanels();
+    playSfx('ui.page');
+    const fx = this.battle.endTurn();
+    await this.playFx(fx);
+    if (!this.alive) return;
+    this.sync();
+    if (this.battle.done) return this.showResult();
+    this.toIdle(true);
+  }
+
+  // ───────── 움직임 연출 ─────────
+
+  private tween(targets: object, props: Record<string, unknown>, duration: number, ease = 'Sine.easeOut'): Promise<void> {
+    return new Promise((resolve) => this.tweens.add({ targets, ...props, duration, ease, onComplete: () => resolve() }));
+  }
+
+  private float(p: Pos, text: string, color: string, size: 'small' | 'body' | 'heading' = 'small'): void {
+    const c = this.center(p);
+    this.floatXY(c.x, c.y - this.th * 0.4, text, color, size);
+  }
+
+  private floatXY(x: number, y: number, text: string, color: string, size: 'small' | 'body' | 'heading' = 'small'): void {
+    const t = addText(this, x, y, text, { size, bold: true, color, originX: 0.5, originY: 0.5 }).setDepth(12);
+    this.tweens.add({ targets: t, y: t.y - 42, alpha: 0, delay: 380, duration: 700, onComplete: () => t.destroy() });
+  }
+
+  private sfx(key: SfxKey, pitch = 1): void {
+    playSfx(key, { pitch });
+  }
+
+  private shake(ms: number, power: number): void {
+    if (fxOn()) this.cameras.main.shake(ms, power);
+  }
+
+  private unitPos(id: string): Pos {
+    return this.battle.unit(id).pos;
+  }
+
+  /** 엔진이 돌려준 일을 차례로 그린다. 끝나면 sync 가 화면을 상태에 정확히 맞춘다. */
+  private async playFx(list: Fx[]): Promise<void> {
+    const fast = list.length > 30;
+    for (const f of list) {
+      if (!this.alive) return;
+      switch (f.t) {
+        case 'move': {
+          const v = this.unitViews.get(f.id);
+          if (!v || f.path.length < 2) break;
+          const start = this.center(f.path[0]);
+          v.root.setPosition(start.x, this.tokenY(f.path[0]));
+          for (const p of f.path.slice(1)) {
+            this.sfx('step');
+            await this.tween(v.root, { x: this.center(p).x, y: this.tokenY(p) }, fast ? 50 : 85, 'Linear');
+          }
+          const carried = this.battle.s.units.find((u) => u.carriedBy === f.id);
+          if (carried) this.syncUnit(carried, this.unitViews.get(carried.id)!);
+          break;
+        }
+        case 'push': {
+          const v = this.unitViews.get(f.id);
+          if (!v) break;
+          v.root.setPosition(this.center(f.from).x, this.tokenY(f.from));
+          this.sfx('whoosh');
+          const steps = Math.abs(f.to.x - f.from.x) + Math.abs(f.to.y - f.from.y);
+          await this.tween(v.root, { x: this.center(f.to).x, y: this.tokenY(f.to) }, 90 * steps, 'Cubic.easeOut');
+          break;
+        }
+        case 'pushProp': {
+          const img = this.propViews.get(f.prop);
+          if (!img) break;
+          const steps = Math.abs(f.to.x - f.from.x) + Math.abs(f.to.y - f.from.y);
+          this.sfx(f.roll ? 'dig' : 'whoosh');
+          const c = this.center(f.to);
+          const spin = f.roll ? { angle: img.angle + (f.to.x >= f.from.x && f.to.y >= f.from.y ? 360 : -360) * Math.min(2, steps / 2) } : {};
+          await this.tween(img, { x: c.x, y: c.y, ...spin }, (f.roll ? 110 : 90) * steps, 'Cubic.easeOut');
+          img.setAngle(0);
+          break;
+        }
+        case 'throw': {
+          const img = this.propViews.get(f.prop);
+          if (!img) break;
+          this.sfx('glove');
+          const a = this.center(f.from);
+          const b = this.center(f.to);
+          const t = { k: 0 };
+          await new Promise<void>((resolve) =>
+            this.tweens.add({
+              targets: t,
+              k: 1,
+              duration: 320,
+              ease: 'Sine.easeIn',
+              onUpdate: () => img.setPosition(a.x + (b.x - a.x) * t.k, a.y + (b.y - a.y) * t.k - Math.sin(t.k * Math.PI) * 70),
+              onComplete: () => resolve(),
+            }),
+          );
+          this.sfx('thud');
+          this.shake(90, 0.004);
+          break;
+        }
+        case 'place': {
+          const img = this.propViews.get(f.prop);
+          if (!img) break;
+          const c = this.center(f.to);
+          await this.tween(img, { x: c.x, y: c.y }, 170);
+          break;
+        }
+        case 'bump':
+          this.sfx('thud');
+          this.shake(80, 0.004);
+          break;
+        case 'hit': {
+          const v = this.unitViews.get(f.id);
+          const u = this.battle.unit(f.id);
+          this.sfx(f.crit ? 'crit' : 'hit');
+          const text = f.crit ? `강타! -${f.dmg}` : `-${f.dmg}`;
+          const color = u.side === 'ally' ? '#ff8a7a' : '#ffe08a';
+          if (v) {
+            v.token.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+            this.time.delayedCall(70, () => v.token.clearTint().setTintMode(Phaser.TintModes.MULTIPLY));
+            this.floatXY(v.root.x, v.root.y - this.r, text, color, f.crit ? 'body' : 'small');
+          } else this.float(u.pos, text, color, f.crit ? 'body' : 'small');
+          this.shake(f.crit ? 140 : 70, f.crit ? 0.008 : 0.004);
+          await delay(this, fast ? 40 : 90);
+          break;
+        }
+        case 'hitProp':
+          break;
+        case 'breakProp': {
+          const img = this.propViews.get(f.prop);
+          if (img) {
+            this.propViews.delete(f.prop);
+            this.tweens.add({ targets: img, alpha: 0, scale: img.scale * 0.6, angle: 25, duration: 260, onComplete: () => img.destroy() });
+          }
+          break;
+        }
+        case 'miss':
+          this.sfx('miss');
+          this.float(this.unitPos(f.id), '빗나감', '#cfd8e0');
+          await delay(this, 120);
+          break;
+        case 'down': {
+          const v = this.unitViews.get(f.id);
+          this.sfx('thud', 0.8);
+          if (v) await this.tween(v.token, { angle: 80 }, 150, 'Back.easeOut');
+          this.float(this.unitPos(f.id), '넘어짐', '#ffd27a');
+          break;
+        }
+        case 'standup': {
+          const v = this.unitViews.get(f.id);
+          if (v) this.tweens.add({ targets: v.token, angle: 0, duration: 200 });
+          break;
+        }
+        case 'bind':
+          this.sfx('crest', 0.7);
+          this.float(this.unitPos(f.id), '묶임', '#b9dcd2');
+          await delay(this, 120);
+          break;
+        case 'root':
+          this.sfx('dig', 0.8);
+          this.float(this.unitPos(f.id), '뿌리', '#c9b07a');
+          await delay(this, 100);
+          break;
+        case 'blind':
+          this.sfx('whoosh', 1.4);
+          this.float(this.unitPos(f.id), '그림자 새', '#b0b4f0');
+          await delay(this, 100);
+          break;
+        case 'fall': {
+          const v = this.unitViews.get(f.id);
+          this.sfx('splash');
+          if (v) await this.tween(v.root, { scale: 0.2, alpha: 0 }, 320, 'Cubic.easeIn');
+          this.float(f.at, '풍덩!', '#9fd0ff', 'body');
+          break;
+        }
+        case 'sink': {
+          const img = this.propViews.get(f.prop);
+          this.sfx('splash', 1.3);
+          if (img) {
+            this.propViews.delete(f.prop);
+            await this.tween(img, { scale: img.scale * 0.3, alpha: 0 }, 260);
+            img.destroy();
+          }
+          break;
+        }
+        case 'bridge': {
+          const img = this.propViews.get(f.prop);
+          this.sfx('thud', 1.2);
+          if (img) {
+            this.propViews.delete(f.prop);
+            img.destroy();
+          }
+          this.drawBoard();
+          this.float(f.at, '다리!', '#f0d9a8');
+          break;
+        }
+        case 'chain': {
+          this.sfx('chain', 1 + (f.n - 2) * 0.25);
+          const t = addText(this, AREA.x + AREA.w / 2, AREA.y + 40, `연쇄 ×${f.n}`, { size: 'title', bold: true, color: COLORS.quote, originX: 0.5, originY: 0.5 }).setDepth(14);
+          t.setScale(0.6);
+          this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
+          this.tweens.add({ targets: t, alpha: 0, delay: 600, duration: 400, onComplete: () => t.destroy() });
+          this.shake(120, 0.006);
+          await delay(this, 140);
+          break;
+        }
+        case 'crest': {
+          this.sfx('crest');
+          const v = this.unitViews.get(f.id);
+          if (v) {
+            const ring = this.add.circle(v.root.x, v.root.y, this.r, 0xf0c56c, 0).setStrokeStyle(5, 0xf0c56c).setDepth(13);
+            this.tweens.add({ targets: ring, scale: 2.4, alpha: 0, duration: 520, onComplete: () => ring.destroy() });
+          }
+          this.float(this.unitPos(f.id), '문양의 떨림!', COLORS.quote, 'body');
+          await delay(this, 260);
+          break;
+        }
+        case 'gone': {
+          const v = this.unitViews.get(f.id);
+          const u = this.battle.unit(f.id);
+          const word = f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? '탈출!' : f.why === 'fell' ? '' : '쓰러짐';
+          if (word) this.float(u.pos, word, f.why === 'ko' ? '#ff8a7a' : '#9fd68a', 'body');
+          if (v && f.why !== 'fell') await this.tween(v.root, { alpha: 0, y: v.root.y - 20 }, 360);
+          if (v) v.root.setVisible(false).setAlpha(1);
+          break;
+        }
+        case 'heal':
+          this.sfx('pickup', 0.8);
+          this.float(this.unitPos(f.id), `+${f.amount}`, '#9fd68a');
+          break;
+        case 'pickup': {
+          this.sfx('pickup');
+          const img = this.itemViews.get(posKey(f.at));
+          if (img) {
+            this.itemViews.delete(posKey(f.at));
+            this.tweens.killTweensOf(img);
+            this.tweens.add({ targets: img, y: img.y - 30, alpha: 0, duration: 300, onComplete: () => img.destroy() });
+          }
+          this.float(f.at, `${ITEMS[f.item].name}을 주웠다`, '#ffe08a');
+          break;
+        }
+        case 'spawn':
+          this.sfx('pickup', 1.3);
+          this.sync();
+          this.float(f.at, `손에 닿는 것: ${ITEMS[f.item].name}`, '#ffe08a');
+          await delay(this, 200);
+          break;
+        case 'carry':
+        case 'drop':
+          this.sfx('step', 0.7);
+          this.sync();
+          await delay(this, 150);
+          break;
+        case 'attack': {
+          const v = this.unitViews.get(f.id);
+          const first = f.intent.tiles[0];
+          if (!v || !first) break;
+          const c = this.center(first);
+          const dx = (c.x - v.root.x) * 0.3;
+          const dy = (c.y - v.root.y) * 0.3;
+          this.sfx('whoosh', 0.8);
+          const g = this.add.graphics().setDepth(6);
+          for (const p of f.intent.tiles) {
+            g.fillStyle(0xff5030, 0.5).fillRect(this.ox + p.x * this.tw + 2, this.oy + p.y * this.th + 2, this.tw - 4, this.th - 4);
+          }
+          this.tweens.add({ targets: g, alpha: 0, duration: 380, onComplete: () => g.destroy() });
+          await this.tween(v.root, { x: v.root.x + dx, y: v.root.y + dy }, 110, 'Cubic.easeIn');
+          await this.tween(v.root, { x: v.root.x - dx, y: v.root.y - dy }, 140);
+          break;
+        }
+        case 'cancel':
+          this.float(this.unitPos(f.id), f.why, '#ffd27a');
+          await delay(this, fast ? 80 : 180);
+          break;
+        case 'event': {
+          this.sfx(f.event.kind === 'collapse' ? 'thud' : 'whoosh', 0.6);
+          this.shake(220, 0.008);
+          const g = this.add.graphics().setDepth(6);
+          for (const p of f.event.tiles) {
+            g.fillStyle(f.event.kind === 'fire' ? 0xff7a20 : 0x8a7a66, 0.7).fillRect(this.ox + p.x * this.tw, this.oy + p.y * this.th, this.tw, this.th);
+          }
+          this.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
+          this.float(f.event.tiles[0], f.event.kind === 'collapse' ? '지붕이 무너졌다!' : '불길!', '#ffc070', 'body');
+          await delay(this, 260);
+          break;
+        }
+        case 'warn':
+          this.sfx('warn');
+          this.float(f.event.tiles[0], f.event.kind === 'collapse' ? '지붕이 흔들린다' : '불길이 번질 것 같다', '#ffc070');
+          break;
+        case 'morale':
+          break;
+        case 'ult':
+          await this.cutIn('헤라클레스의 일손');
+          this.sfx('ult');
+          this.shake(300, 0.012);
+          break;
+        case 'shout':
+          this.sfx('catch');
+          this.float(this.unitPos(f.id), '흘려요!', COLORS.quote, 'body');
+          await delay(this, 220);
+          break;
+        case 'spawnProp':
+          this.sfx('dig', 1.2);
+          this.sync();
+          break;
+        case 'text':
+          this.float(f.at, f.text, f.color ?? '#e8dcc8');
+          break;
+        case 'plan':
+          this.drawDanger();
+          this.drawOverlay();
+          break;
+        case 'round':
+          this.sync();
+          await this.banner(`${f.round}턴`, COLORS.text);
+          break;
+      }
+    }
+  }
+
+  private banner(text: string, color: string): Promise<void> {
+    return new Promise((resolve) => {
+      const t = addText(this, AREA.x + AREA.w / 2, AREA.y + AREA.h / 2, text, { size: 'title', bold: true, color, originX: 0.5, originY: 0.5 }).setDepth(15);
+      const bg = this.add.rectangle(t.x, t.y, AREA.w + 40, 110, 0x000000, 0.55).setDepth(14);
+      t.setAlpha(0);
+      bg.setAlpha(0);
+      this.tweens.add({ targets: [t, bg], alpha: 1, duration: 180 });
+      this.time.delayedCall(700, () => {
+        this.tweens.add({ targets: [t, bg], alpha: 0, duration: 220, onComplete: () => (t.destroy(), bg.destroy(), resolve()) });
+      });
+    });
+  }
+
+  /** 필살기 컷인: 초상화가 미끄러져 들어오고 이름이 크게 뜬다 */
+  private cutIn(name: string): Promise<void> {
+    return new Promise((resolve) => {
+      const root = this.add.container(0, 0).setDepth(30);
+      root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.6).setOrigin(0));
+      root.add(this.add.rectangle(0, H / 2 - 90, W, 180, 0x2a1a08, 0.92).setOrigin(0).setStrokeStyle(3, COLORS.majorHex));
+      const key = this.textures.exists('portrait.chail.base') ? 'portrait.chail.base' : null;
+      if (key) {
+        const img = this.add.image(-200, H / 2 + 60, key).setOrigin(0.5, 0.5);
+        img.setScale(420 / img.height);
+        root.add(img);
+        this.tweens.add({ targets: img, x: 300, duration: 260, ease: 'Cubic.easeOut' });
+      }
+      const t = addText(this, W + 200, H / 2, name, { size: 'title', bold: true, color: COLORS.quote, originX: 0.5, originY: 0.5 });
+      root.add(t);
+      this.tweens.add({ targets: t, x: W / 2 + 160, duration: 300, delay: 120, ease: 'Cubic.easeOut' });
+      playSfx('glove');
+      this.time.delayedCall(fxOn() ? 1000 : 500, () => {
+        this.tweens.add({ targets: root, alpha: 0, duration: 200, onComplete: () => (root.destroy(), resolve()) });
+      });
+    });
+  }
+
+  // ───────── 끝 ─────────
+
+  private showResult(): void {
+    const s = this.battle.s;
+    const r = s.result!;
+    this.mode = 'done';
+    this.selected = null;
+    this.refreshPanels();
+    if (r.win) {
+      recordBattle(this.launch.id, r.code, r.rank);
+      playSfx('win');
+      playBgm(null);
+    } else {
+      this.launch.losses = (this.launch.losses ?? 0) + 1;
+      playSfx('lose');
+    }
+    const root = this.add.container(0, 0).setDepth(40).setAlpha(0);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.72).setOrigin(0).setInteractive());
+    root.add(this.add.rectangle(W / 2, H / 2, 760, 470, COLORS.panel, 0.97).setStrokeStyle(3, r.win ? COLORS.majorHex : 0xa04a3a));
+    root.add(addText(this, W / 2, H / 2 - 190, r.win ? '승리' : '패배', { size: 'small', color: r.win ? COLORS.accent : COLORS.bad, bold: true, originX: 0.5 }));
+    root.add(addText(this, W / 2, H / 2 - 150, r.title, { size: 'heading', bold: true, color: r.win ? COLORS.quote : COLORS.text, originX: 0.5 }));
+    root.add(addText(this, W / 2, H / 2 - 92, r.text, { size: 'small', color: COLORS.silver, originX: 0.5, wrap: 660, align: 'center', lineSpacing: 6 }));
+    if (r.rank) {
+      root.add(addText(this, W / 2 - 230, H / 2 + 10, r.rank, { px: 96, bold: true, color: r.rank === 'S' ? COLORS.quote : COLORS.text, originX: 0.5, originY: 0.5 }));
+      root.add(addText(this, W / 2 - 230, H / 2 + 70, '평가', { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
+    }
+    const stats =
+      s.kind === 'tutorial'
+        ? `${s.round}턴`
+        : `${s.round}턴 · 최고 연쇄 ${Math.max(1, s.stats.maxChain)} · 넘어뜨림 ${s.stats.knockdowns} · 아군 피해 ${s.stats.allyDamage}`;
+    root.add(addText(this, W / 2 + (r.rank ? 60 : 0), H / 2 + 14, stats, { size: 'small', color: COLORS.text, originX: 0.5, originY: 0.5 }));
+    const buttons: Array<[string, () => void, boolean]> = [];
+    if (r.win) {
+      buttons.push(['계속', () => this.leave({ id: this.launch.id, code: r.code, rank: r.rank }), true]);
+      if (this.launch.from === 'practice') buttons.push(['다시 하기', () => this.restart(), false]);
+    } else {
+      buttons.push(['처음부터 다시', () => this.restart(), true]);
+      if ((this.launch.losses ?? 0) >= 2 && s.difficulty !== 'story') {
+        buttons.push([
+          '「이야기」 난이도로 다시',
+          () => {
+            setOptions({ difficulty: 'story' });
+            this.restart();
+          },
+          false,
+        ]);
+      }
+      if (this.launch.from === 'practice') buttons.push(['그만두기', () => this.leave(null), false]);
+    }
+    buttons.forEach(([label, tap, hi], i) => {
+      const x = W / 2 + (i - (buttons.length - 1) / 2) * 250;
+      root.add(addButton(this, x, H / 2 + 160, label, tap, { width: 230, height: 64, highlight: hi, size: label.length > 8 ? 'tiny' : 'small' }));
+    });
+    this.tweens.add({ targets: root, alpha: 1, duration: 400 });
+  }
+
+  private restart(): void {
+    this.scene.restart({ ...this.launch });
+  }
+
+  private leave(outcome: BattleOutcome | null): void {
+    if (!this.alive) return;
+    this.alive = false;
+    if (this.launch.from === 'story') {
+      this.cameras.main.fadeOut(300, 0, 0, 0);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        this.scene.wake('Story');
+        this.game.events.emit(BATTLE_DONE, outcome);
+        this.scene.stop();
+      });
+    } else {
+      this.scene.start('Title');
+    }
+  }
+
+  private openMenu(): void {
+    if (this.mode === 'busy' || this.mode === 'done') return;
+    const prev = this.mode;
+    this.mode = 'busy';
+    const root = this.add.container(0, 0).setDepth(30);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.75).setOrigin(0).setInteractive());
+    root.add(this.add.rectangle(W / 2, H / 2, 520, 520, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
+    root.add(addText(this, W / 2, H / 2 - 226, this.battle.map.name, { size: 'body', bold: true, color: COLORS.accent, originX: 0.5 }));
+    const close = () => {
+      root.destroy();
+      this.mode = prev;
+      this.sync();
+    };
+    const items: Array<[string, () => void]> = [
+      ['도움말', () => (root.destroy(), this.openHelp(prev))],
+      [
+        '설정',
+        () =>
+          void openSettings(this).then(() => {
+            const d = getOptions().difficulty;
+            if (d !== this.battle.s.difficulty) {
+              this.battle.s.difficulty = d;
+              showToast(this, `난이도 「${DIFFICULTY_NAMES[d]}」 — 운과 되돌리기는 지금부터, 적의 피해는 다음 예고부터`);
+            }
+            close();
+          }),
+      ],
+      ['처음부터 다시', () => this.restart()],
+      [this.launch.from === 'practice' ? '연습 그만두기' : '타이틀로(전투 전부터 이어짐)', () => (this.launch.from === 'practice' ? this.leave(null) : this.toTitle())],
+      ['닫기', close],
+    ];
+    items.forEach(([label, onTap], i) =>
+      root.add(addButton(this, W / 2, H / 2 - 150 + i * 80, label, onTap, { width: 380, height: 62, size: label.length > 10 ? 'tiny' : 'small', highlight: i === items.length - 1 })),
+    );
+  }
+
+  private toTitle(): void {
+    this.alive = false;
+    this.scene.stop('Story');
+    this.scene.start('Title');
+  }
+
+  private openHelp(prev: Mode): void {
+    const root = this.add.container(0, 0).setDepth(30);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.85).setOrigin(0).setInteractive());
+    root.add(addText(this, 60, 40, '도움말 — 격자 전투', { size: 'heading', bold: true, color: COLORS.accent }));
+    const text = [
+      '• 아군 말을 탭 → 파란 칸을 탭해 이동(최대 3칸) → 아래에서 기술 → 노란 칸에서 대상 → 미리보기 → 「확정」.',
+      '• 한 사람은 한 턴에 「이동 + 행동 하나」. 모두 끝나면 「턴 끝」. 그때 적이 예고대로 움직인다.',
+      '• 붉은 칸 = 적이 이번 턴 끝에 칠 곳(숫자 = 피해). 그 칸에 서 있으면 누구든 맞는다 — 적끼리도.',
+      '• 적을 밀어 벽·사물·다른 적에 부딪히게 하면 넘어지고, 넘어진 적의 공격은 취소된다. 적을 적에게 밀면 연쇄.',
+      '• 물·구덩이로 밀어낸 적은 빠져서 물러난다. 나무판·통나무를 물에 던지면 다리가 된다.',
+      '• 운: 장갑 기술은 가끔 「문양의 떨림」으로 세진다. 강타·빗나감도 있다. 미리보기는 운을 뺀 결과다.',
+      '• 손에 닿는 것: 판에 나타난 도구 칸에 서면 줍고, 한 번 쓸 수 있다. 주황 칸 = 이번 턴 끝의 판 사건.',
+      '• 되돌리기: 마지막 한 사람의 이동·행동을 무른다(보통은 턴마다 1번). 되돌려도 같은 행동의 운은 같다.',
+      '• 돌파전에서는 맞히고 넘어뜨리고 연쇄할수록 기세가 찬다. 가득 차면 필살기.',
+      '• 말이나 칸을 길게 누르면 정보가 나온다.',
+    ].join('\n');
+    root.add(addText(this, 60, 110, text, { size: 'small', wrap: W - 140, lineSpacing: 12 }));
+    root.add(
+      addButton(this, W - 150, H - 60, '닫기', () => {
+        root.destroy();
+        this.mode = prev;
+        this.sync();
+      }, { width: 200, height: 60, highlight: true, sfx: 'ui.back' }),
+    );
+  }
+
+  private shutdown(): void {
+    this.alive = false;
+    this.pressTimer?.remove();
+    this.endPulse?.stop();
+  }
+}

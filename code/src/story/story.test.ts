@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import sources from '../../../img/sources.json';
 import { BGM_KEYS } from '../audio/music';
 import { SFX_KEYS } from '../audio/sfx';
+import { BATTLES } from '../battle/maps';
 import { CHAPTERS, MINIGAMES, ROUTES } from './routes';
 import { parseTags, StoryRunner, type Beat } from './runner';
 import { parseSpeaker } from './speakers';
@@ -29,12 +30,17 @@ function explore(json: string): { paths: PathResult[]; unknownNames: string[] } 
       beats.push(b);
       if (b.type === 'line' && 'quote' in b.tags) q[ch] = (q[ch] ?? 0) + 1;
       if (b.type === 'command' && b.name === 'chapter') ch = b.args[0];
-      if (b.type === 'command' && b.name === 'minigame') {
-        const [, varName] = b.args;
+      const branchVar =
+        b.type === 'command' && b.name === 'minigame'
+          ? { name: b.args[1], values: [0, 1, 2] }
+          : b.type === 'command' && b.name === 'battle' && b.args[1]
+            ? { name: b.args[1], values: Object.keys(BATTLES[b.args[0]]?.results ?? { 1: '' }).map(Number) }
+            : null;
+      if (branchVar) {
         const snap = r.saveState();
-        for (const result of [0, 1, 2]) {
+        for (const result of branchVar.values) {
           const branch = new StoryRunner(json, snap);
-          branch.setVar(varName, result);
+          branch.setVar(branchVar.name, result);
           walk(branch.saveState(), beats, q, ch, depth + 1);
         }
         unknownNames.push(...r.unknownNames);
@@ -122,6 +128,10 @@ describe('차일 루트 대본', () => {
         if (b.type === 'command') {
           if (b.name === 'chapter' || b.name === 'chapter_end') expect(CHAPTERS[b.args[0]], b.args[0]).toBeTruthy();
           if (b.name === 'minigame') expect(MINIGAMES[b.args[0]], b.args[0]).toBeTruthy();
+          if (b.name === 'battle') {
+            expect(BATTLES[b.args[0]], b.args[0]).toBeTruthy();
+            for (const kv of b.args.slice(2)) expect(kv, '전투에 넘기는 값은 이름=변수').toMatch(/^\w+=\w+$/);
+          }
         }
       }
     }

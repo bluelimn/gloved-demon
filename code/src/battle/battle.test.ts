@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+import { enemies, isFloor, onBoard, terrainAt } from './board';
+import { Battle, type MapDef, type UnitSpec } from './battle';
+import { botPlay, botRound, evaluate } from './bot';
+import { renderAscii } from './debug';
+import { BATTLES } from './maps';
+import type { BattleState, Fx, Pos } from './types';
+
+const P = (x: number, y: number): Pos => ({ x, y });
+
+/** 규칙 확인용 작은 판. 적은 움직이지 않는다(move 0). */
+function mini(rows: string[], units: UnitSpec[], more: Partial<MapDef> = {}): MapDef {
+  return { id: 'X', name: '시험', kind: 'puzzle', place: '', backdrop: '', bgm: '', objective: '', rows, units: () => units, results: { 1: '' }, check: () => null, ...more };
+}
+const ally = (id: string, pos: Pos, skills: UnitSpec['skills'], more: Partial<UnitSpec> = {}): UnitSpec => ({
+  id,
+  name: id,
+  side: 'ally',
+  token: id,
+  color: '#fff',
+  pos,
+  hp: 5,
+  move: 3,
+  skills,
+  ...more,
+});
+const foe = (id: string, pos: Pos, more: Partial<UnitSpec> = {}): UnitSpec => ({
+  id,
+  name: id,
+  side: 'enemy',
+  token: id,
+  color: '#000',
+  pos,
+  hp: 5,
+  move: 0,
+  skills: [],
+  ai: { shape: 'melee', dmg: 2 },
+  ...more,
+});
+
+/** 문양의 떨림이 안 나는 씨앗을 찾아 그 행동의 결과를 돌려준다 */
+function actWithoutCrest(make: (seed: number) => Battle, run: (b: Battle) => Fx[]): { b: Battle; fx: Fx[] } {
+  for (let seed = 1; seed < 200; seed++) {
+    const b = make(seed);
+    const fx = run(b);
+    if (!fx.some((f) => f.t === 'crest' || (f.t === 'hit' && f.crit))) return { b, fx };
+  }
+  throw new Error('운 없는 씨앗을 못 찾았다');
+}
+
+function invariants(s: BattleState): void {
+  const seen = new Set<string>();
+  for (const u of s.units) {
+    expect(u.hp).toBeGreaterThanOrEqual(0);
+    expect(u.hp).toBeLessThanOrEqual(u.maxHp);
+    if (!onBoard(u)) continue;
+    const k = `${u.pos.x},${u.pos.y}`;
+    expect(seen.has(k), `두 인물이 한 칸에: ${k}\n${renderAscii(s)}`).toBe(false);
+    seen.add(k);
+    expect(isFloor(terrainAt(s, u.pos)), `${u.id} 가 설 수 없는 칸에\n${renderAscii(s)}`).toBe(true);
+  }
+  for (const o of s.props) {
+    expect(seen.has(`${o.pos.x},${o.pos.y}`), `사물과 인물이 한 칸에\n${renderAscii(s)}`).toBe(false);
+    expect(isFloor(terrainAt(s, o.pos))).toBe(true);
+  }
+}
+
+describe('격자 전투 규칙', () => {
+  it('벽에 밀려 부딪힌 적은 넘어지고, 그 적의 예고는 취소된다', () => {
+    const map = mini(['#....', '.....'], [ally('a', P(2, 0), ['push']), foe('e', P(1, 0))]);
+    const b = new Battle(map, { difficulty: 'normal', seed: 3 });
+    expect(b.s.intents).toHaveLength(1);
+    b.act('a', 'push', P(1, 0));
+    expect(b.unit('e').down).toBe(true);
+    expect(b.unit('e').hp).toBeLessThan(5);
+    const fx = b.endTurn();
+    expect(fx.some((f) => f.t === 'cancel' && f.id === 'e')).toBe(true);
+    expect(b.unit('a').hp).toBe(5);
+  });
+
+  it('적을 적에게 밀면 연쇄: 둘 다 넘어지고 뒤의 적이 한 칸 밀린다', () => {
+    const map = mini(['......'], [ally('a', P(0, 0), ['push']), foe('e1', P(1, 0)), foe('e2', P(3, 0))]);
+    const { b, fx } = actWithoutCrest(
+      (seed) => new Battle(map, { difficulty: 'normal', seed }),
+      (b) => b.act('a', 'push', P(1, 0)),
+    );
+    expect(fx).toContainEqual({ t: 'chain', n: 2 });
+    expect(b.unit('e1').pos).toEqual(P(2, 0));
+    expect(b.unit('e2').pos).toEqual(P(4, 0));
+    expect(b.unit('e1').down && b.unit('e2').down).toBe(true);
+  });
+
+  it('물에 밀린 적은 빠져서 물러나고, 물에 던진 나무판은 다리가 된다', () => {
+    const map = mini(['..~...', 'P..~..'], [ally('a', P(0, 0), ['push']), ally('c', P(1, 1), ['throw']), foe('e', P(1, 0))]);
+    const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+    b.act('a', 'push', P(1, 0));
+    expect(b.unit('e').gone).toBe('fell');
+    b.act('c', 'throw', P(0, 1), P(3, 1));
+    expect(terrainAt(b.s, P(3, 1))).toBe('bridge');
+    expect(b.s.props).toHaveLength(0);
+  });
+
+  it('밀렸지만 넘어지지 않은 적의 예고는 함께 밀려난다', () => {
+    const map = mini(['......', '......'], [ally('a', P(1, 0), ['push']), ally('t', P(2, 1), []), foe('e', P(2, 0), { ai: { shape: 'melee', dmg: 2, targets: ['t'] } })]);
+    const { b } = actWithoutCrest(
+      (seed) => new Battle(map, { difficulty: 'normal', seed }),
+      (b) => b.act('a', 'push', P(2, 0)),
+    );
+    expect(b.unit('e').pos).toEqual(P(4, 0));
+    expect(b.s.intents[0].tiles).toEqual([P(4, 1)]);
+    b.endTurn();
+    expect(b.unit('t').hp).toBe(5);
+  });
+
+  const duel = mini(['#.....', '......'], [ally('a', P(3, 0), ['push', 'throw']), foe('e', P(2, 0)), foe('f', P(4, 1), { ai: { shape: 'melee', dmg: 2, targets: ['a'] } })]);
+
+  it('되돌린 뒤 같은 행동을 하면 운까지 같은 결과가 나온다', () => {
+    let crests = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const b = new Battle(duel, { difficulty: 'normal', seed });
+      const first = JSON.stringify(b.act('a', 'push', P(2, 0)));
+      if (first.includes('"crest"')) crests += 1;
+      expect(b.undo()).toBe(true);
+      expect(JSON.stringify(b.act('a', 'push', P(2, 0)))).toBe(first);
+    }
+    expect(crests).toBeGreaterThan(0);
+  });
+
+  it('되돌리기는 「보통」에서 턴마다 한 번, 「어려움」에서는 없다', () => {
+    const normal = new Battle(duel, { difficulty: 'normal', seed: 1 });
+    normal.move('a', P(3, 1));
+    expect(normal.undo()).toBe(true);
+    normal.move('a', P(3, 1));
+    expect(normal.canUndo()).toBe(false);
+    const hard = new Battle(duel, { difficulty: 'hard', seed: 1 });
+    hard.move('a', P(3, 1));
+    expect(hard.canUndo()).toBe(false);
+  });
+
+  it('미리보기는 운을 빼고 계산하며 상태를 바꾸지 않는다', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const b = new Battle(duel, { difficulty: 'normal', seed });
+      const before = JSON.stringify(b.s);
+      const fx = b.preview('a', 'push', P(2, 0));
+      expect(fx.some((f) => f.t === 'down')).toBe(true);
+      expect(fx.some((f) => f.t === 'crest' || (f.t === 'hit' && f.crit))).toBe(false);
+      expect(JSON.stringify(b.s)).toBe(before);
+    }
+  });
+});
+
+describe('시험판 전투판', () => {
+  it('T01: 밀기 · 던지기 · 세우기로 4턴 만에 통나무 셋을 옮긴다', () => {
+    const b = new Battle(BATTLES.T01, { difficulty: 'normal', seed: 1 });
+    b.move('chail', P(0, 5));
+    b.act('chail', 'push', P(1, 5));
+    b.endTurn();
+    b.move('chail', P(0, 3));
+    b.act('chail', 'throw', P(1, 3), P(0, 1));
+    b.endTurn();
+    b.move('chail', P(1, 3));
+    b.act('chail', 'raise', P(2, 3), P(2, 4));
+    b.endTurn();
+    expect(b.hint()).toContain('손수레');
+    b.move('chail', P(2, 3));
+    b.act('chail', 'push', P(3, 3));
+    expect(b.s.result, renderAscii(b.s)).toMatchObject({ win: true, code: 1 });
+    expect(b.s.round).toBe(4);
+  });
+
+  it('B01: 소엔을 탈출 칸으로 빼낼 수 있다(모든 난이도)', () => {
+    for (const difficulty of ['story', 'normal', 'hard'] as const) {
+      for (let seed = 1; seed <= 3; seed++) {
+        const b = botPlay(new Battle(BATTLES.B01, { difficulty, seed }));
+        expect(b.s.result, `${difficulty} ${seed}\n${renderAscii(b.s)}`).toMatchObject({ win: true, code: 1 });
+      }
+    }
+  });
+
+  it('B01: 원작의 길 — 세 용사를 한꺼번에 넘어뜨려도 이긴다', () => {
+    const allDown = (s: BattleState): number => {
+      if (s.result) return s.result.win && s.result.code === 2 ? 1e6 : -1e6;
+      if (s.units.find((u) => u.id === 'soen')?.gone) return -1e6;
+      const foes = s.units.filter((u) => u.side === 'enemy');
+      if (foes.some((e) => e.gone)) return -1e5;
+      const down = foes.filter((e) => e.down).length;
+      return evaluate(s) - foes.reduce((n, e) => n + (e.maxHp - e.hp) * 4, 0) + down * down * 200;
+    };
+    const b = new Battle(BATTLES.B01, { difficulty: 'normal', seed: 8 });
+    for (let r = 0; r < 10 && !b.done; r++) botRound(b, allDown);
+    expect(b.s.result, renderAscii(b.s)).toMatchObject({ win: true, code: 2 });
+  });
+
+  it('B02: 늙은 전사가 0~2명이어도 6턴 안에 용사들을 물리칠 수 있다', { timeout: 60000 }, () => {
+    for (const warriors of [0, 1, 2]) {
+      const b = botPlay(new Battle(BATTLES.B02, { difficulty: 'normal', seed: 1, extra: { warriors } }));
+      expect(b.s.result, `전사 ${warriors}\n${renderAscii(b.s)}`).toMatchObject({ win: true, code: 1 });
+      expect(b.s.result?.rank).toMatch(/^[SAB]$/);
+      expect(enemies(b.s)).toHaveLength(0);
+    }
+  });
+
+  it('아무렇게나 두어도(수백 판) 규칙이 깨지지 않는다', () => {
+    let seedRnd = 12345;
+    const rnd = () => ((seedRnd = (seedRnd * 16807) % 2147483647) / 2147483647);
+    const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
+    let ended = 0;
+    for (const id of Object.keys(BATTLES)) {
+      for (let game = 0; game < 80; game++) {
+        const b = new Battle(BATTLES[id], { difficulty: pick(['story', 'normal', 'hard'] as const), seed: game + 1, extra: { warriors: game % 3 } });
+        for (let round = 0; round < 8 && !b.done; round++) {
+          for (let g = 0; g < 20 && !b.done && b.ready().length; g++) {
+            const u = pick(b.ready());
+            const moves = [...b.moves(u.id).values()];
+            if (moves.length && rnd() < 0.7) b.move(u.id, moves[Math.floor(rnd() * moves.length)].at(-1)!);
+            if (b.done) break;
+            const usable = b.skills(u.id).filter((sv) => sv.check.ok);
+            if (usable.length && rnd() < 0.85) {
+              const sv = pick(usable);
+              const t = pick(b.targets(u.id, sv.id));
+              b.act(u.id, sv.id, t.at, t.to ? pick(t.to) : undefined);
+            } else b.wait(u.id);
+            invariants(b.s);
+            if (rnd() < 0.08 && b.canUndo()) b.undo();
+          }
+          if (!b.done) b.endTurn();
+          invariants(b.s);
+        }
+        if (b.done) ended += 1;
+      }
+    }
+    expect(ended).toBeGreaterThan(0);
+  });
+});

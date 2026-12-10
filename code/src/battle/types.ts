@@ -1,0 +1,246 @@
+/**
+ * 격자 전투(설계서 6장)의 자료형. 상태(BattleState)는 JSON 으로 그대로 복사할 수 있어야 한다(되돌리기).
+ * 엔진은 화면(Phaser)을 모르고, 화면은 엔진이 내놓는 Fx 목록을 차례로 그린다.
+ */
+export interface Pos {
+  x: number;
+  y: number;
+}
+
+/** 0 북 · 1 동 · 2 남 · 3 서 */
+export type Dir = 0 | 1 | 2 | 3;
+
+export type Terrain = 'ground' | 'grass' | 'stone' | 'water' | 'pit' | 'wall' | 'bridge';
+/** exit = 탈출 칸 · target = 할당 자리(T01) · roof = 지붕 아래(무너질 수 있는 칸) · tent = 불이 옮겨붙을 수 있는 칸 */
+export type Mark = 'exit' | 'target' | 'roof' | 'tent';
+
+export type Difficulty = 'story' | 'normal' | 'hard';
+export type BattleKind = 'tutorial' | 'puzzle' | 'breakthrough';
+export type Side = 'ally' | 'enemy';
+
+export type PropKind = 'cart' | 'log' | 'plank' | 'wheel' | 'firewood' | 'barrel' | 'rock' | 'debris' | 'bush' | 'tent';
+
+export interface PropDef {
+  name: string;
+  hp: number;
+  /** 들 수 있다(던지기·세우기·필살기) */
+  lift: boolean;
+  /** 밀면 막힐 때까지 굴러간다 */
+  rolls: boolean;
+  /** 밀 수 있다 */
+  pushable: boolean;
+  /** 물·구덩이에 빠지면 다리가 된다 */
+  bridge: boolean;
+}
+
+export const PROPS: Record<PropKind, PropDef> = {
+  cart: { name: '손수레', hp: 2, lift: true, rolls: false, pushable: true, bridge: false },
+  log: { name: '통나무', hp: 3, lift: true, rolls: true, pushable: true, bridge: true },
+  plank: { name: '나무판', hp: 1, lift: true, rolls: false, pushable: true, bridge: true },
+  wheel: { name: '수레바퀴', hp: 2, lift: true, rolls: true, pushable: true, bridge: false },
+  firewood: { name: '장작', hp: 1, lift: true, rolls: false, pushable: true, bridge: false },
+  barrel: { name: '나무통', hp: 2, lift: true, rolls: true, pushable: true, bridge: false },
+  rock: { name: '바위', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  debris: { name: '잔해', hp: 1, lift: false, rolls: false, pushable: true, bridge: false },
+  bush: { name: '덤불', hp: 1, lift: false, rolls: false, pushable: false, bridge: false },
+  tent: { name: '무너진 천막', hp: 2, lift: false, rolls: false, pushable: false, bridge: false },
+};
+
+export interface Prop {
+  id: number;
+  kind: PropKind;
+  pos: Pos;
+  hp: number;
+  /** 세우기로 세운 막이(버팀 +1) */
+  raised: boolean;
+}
+
+/** 손에 닿는 것(설계서 6.3): 줍는 칸에 서면 한 번 쓸 수 있는 행동이 하나 는다 */
+export type ItemKind = 'pickaxe' | 'rope' | 'shovel' | 'crowbar';
+
+export interface Item {
+  kind: ItemKind;
+  pos: Pos;
+}
+
+export type SkillId =
+  | 'push'
+  | 'throw'
+  | 'raise'
+  | 'shout'
+  | 'carry'
+  | 'drop'
+  | 'lasso'
+  | 'trip'
+  | 'ult'
+  | 'whip'
+  | 'bind'
+  | 'heal'
+  | 'thicket'
+  | 'roots'
+  | 'birds'
+  | 'pull'
+  | 'wind'
+  | 'spear'
+  | 'bash'
+  | 'item.pickaxe'
+  | 'item.rope'
+  | 'item.shovel'
+  | 'item.crowbar';
+
+export const ITEMS: Record<ItemKind, { name: string; skill: SkillId }> = {
+  pickaxe: { name: '곡괭이', skill: 'item.pickaxe' },
+  rope: { name: '밧줄', skill: 'item.rope' },
+  shovel: { name: '삽', skill: 'item.shovel' },
+  crowbar: { name: '쇠지레', skill: 'item.crowbar' },
+};
+
+/** 적의 공격 모양: melee 앞 1칸 · lunge 앞 2칸(꿰뚫음) · line 앞 3칸(처음 맞는 것까지) · sweep 앞 1칸과 그 양옆 */
+export type AttackShape = 'melee' | 'lunge' | 'line' | 'sweep';
+
+export interface EnemyAi {
+  shape: AttackShape;
+  dmg: number;
+  /** 먼저 노리는 인물(없으면 가까운 아군) */
+  targets?: string[];
+}
+
+export type GoneReason = 'ko' | 'retreat' | 'fell' | 'escaped';
+
+export interface Unit {
+  id: string;
+  name: string;
+  side: Side;
+  /** 말 그림: token.<token> (없으면 임시 말) */
+  token: string;
+  /** 임시 말 색·이름표 색 */
+  color: string;
+  pos: Pos;
+  hp: number;
+  maxHp: number;
+  move: number;
+  skills: SkillId[];
+  ai?: EnemyAi;
+  /** 버팀(돌파전). 0이 되면 물러난다 */
+  morale?: number;
+  maxMorale?: number;
+  /** 업을 수 있는 인물(B01 소엔) */
+  carryable?: boolean;
+  /** 이 인물이 쓰러지면 진다 */
+  vip?: boolean;
+  down: boolean;
+  /** 남은 묶임 턴(그동안 움직이지도 예고하지도 못한다) */
+  bound: number;
+  /** 다음 턴에 움직이지 못한다 */
+  rooted: boolean;
+  /** 그림자 새: 이번 공격이 빗나갈 확률 +50% */
+  blind: boolean;
+  item: ItemKind | null;
+  carrying: string | null;
+  carriedBy: string | null;
+  moved: boolean;
+  acted: boolean;
+  /** 기술별 남은 쉬는 턴 */
+  cd: Partial<Record<SkillId, number>>;
+  gone: GoneReason | null;
+}
+
+export interface Intent {
+  by: string;
+  shape: AttackShape;
+  dir: Dir;
+  /** 예고된 칸(바뀌지 않는다). line 은 가까운 칸부터 */
+  tiles: Pos[];
+  dmg: number;
+  /** 노리는 인물(설명용) */
+  target: string | null;
+}
+
+export type BoardEventKind = 'collapse' | 'fire';
+
+export interface BoardEvent {
+  kind: BoardEventKind;
+  tiles: Pos[];
+}
+
+export interface BattleStats {
+  maxChain: number;
+  allyDamage: number;
+  knockdowns: number;
+  fell: number;
+}
+
+export type Rank = 'S' | 'A' | 'B';
+
+export interface BattleResult {
+  win: boolean;
+  /** 대본 변수로 넘어가는 값(이기면 1 이상, 지면 0) */
+  code: number;
+  title: string;
+  text: string;
+  rank?: Rank;
+}
+
+export interface BattleState {
+  mapId: string;
+  kind: BattleKind;
+  w: number;
+  h: number;
+  terrain: Terrain[];
+  marks: Array<Mark | null>;
+  units: Unit[];
+  props: Prop[];
+  items: Item[];
+  round: number;
+  phase: 'player' | 'done';
+  intents: Intent[];
+  nextEvent: BoardEvent | null;
+  seed: number;
+  difficulty: Difficulty;
+  undoLeft: number;
+  shoutUsed: boolean;
+  momentum: number;
+  stats: BattleStats;
+  result: BattleResult | null;
+  nextPropId: number;
+}
+
+/** 한 행동이나 한 턴이 일으킨 일들. 화면은 이 순서대로 움직임을 그린다. */
+export type Fx =
+  | { t: 'move'; id: string; path: Pos[] }
+  | { t: 'push'; id: string; from: Pos; to: Pos; roll?: boolean }
+  | { t: 'pushProp'; prop: number; from: Pos; to: Pos; roll?: boolean }
+  | { t: 'throw'; prop: number; from: Pos; to: Pos }
+  | { t: 'place'; prop: number; from: Pos; to: Pos }
+  | { t: 'bump'; at: Pos }
+  | { t: 'hit'; id: string; dmg: number; crit: boolean }
+  | { t: 'hitProp'; prop: number; dmg: number }
+  | { t: 'breakProp'; prop: number; at: Pos }
+  | { t: 'miss'; id: string }
+  | { t: 'down'; id: string }
+  | { t: 'standup'; id: string }
+  | { t: 'bind'; id: string }
+  | { t: 'root'; id: string }
+  | { t: 'blind'; id: string }
+  | { t: 'fall'; id: string; at: Pos }
+  | { t: 'sink'; prop: number; at: Pos }
+  | { t: 'bridge'; at: Pos; prop: number }
+  | { t: 'chain'; n: number }
+  | { t: 'crest'; id: string }
+  | { t: 'gone'; id: string; why: GoneReason }
+  | { t: 'heal'; id: string; amount: number }
+  | { t: 'pickup'; id: string; item: ItemKind; at: Pos }
+  | { t: 'spawn'; item: ItemKind; at: Pos }
+  | { t: 'carry'; id: string; by: string }
+  | { t: 'drop'; id: string; at: Pos }
+  | { t: 'attack'; id: string; intent: Intent }
+  | { t: 'cancel'; id: string; why: string }
+  | { t: 'event'; event: BoardEvent }
+  | { t: 'warn'; event: BoardEvent }
+  | { t: 'morale'; id: string; amount: number }
+  | { t: 'ult'; id: string; tiles: Pos[] }
+  | { t: 'shout'; id: string; ally: string }
+  | { t: 'spawnProp'; prop: number; at: Pos }
+  | { t: 'text'; at: Pos; text: string; color?: string }
+  | { t: 'plan'; intents: Intent[] }
+  | { t: 'round'; round: number };

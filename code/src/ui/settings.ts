@@ -2,8 +2,10 @@ import * as Phaser from 'phaser';
 import { getSoundSettings, toggleMuted } from '../audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import {
+  cycleDifficulty,
   cycleFx,
   cycleLevel,
+  DIFFICULTY_NAMES,
   FX_NAMES,
   getOptions,
   setOptions,
@@ -14,12 +16,12 @@ import {
 import { addButton } from './button';
 import { addText } from './text';
 
-/** 설정 창: 글자 크기 · 글 속도 · 소리 · 화면 효과. 닫으면 풀린다. */
+/** 설정 창: 글자 크기 · 글 속도 · 소리 · 화면 효과 · 전투 난이도. 닫으면 풀린다. */
 export function openSettings(scene: Phaser.Scene): Promise<void> {
   return new Promise((resolve) => {
     const root = scene.add.container(0, 0).setDepth(4000);
     const W = 760;
-    const H = 520;
+    const H = 600;
     const top = (GAME_HEIGHT - H) / 2;
     root.add(scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.7).setOrigin(0).setInteractive());
     root.add(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, W, H, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
@@ -35,14 +37,22 @@ export function openSettings(scene: Phaser.Scene): Promise<void> {
         ['글 나오는 속도', TEXT_SPEED_NAMES[o.textSpeed], () => setOptions({ textSpeed: cycleLevel(o.textSpeed) })],
         ['소리', getSoundSettings().muted ? '끔' : '켬', () => void toggleMuted()],
         ['화면 효과', FX_NAMES[o.fx], () => setOptions({ fx: cycleFx(o.fx) })],
+        ['전투 난이도', DIFFICULTY_NAMES[o.difficulty], () => setOptions({ difficulty: cycleDifficulty(o.difficulty) })],
       ];
       rows.forEach(([label, value, change], i) => {
-        const y = top + 110 + i * 74;
+        const y = top + 106 + i * 70;
         dyn.add(addText(scene, GAME_WIDTH / 2 - 300, y, label, { color: COLORS.silver, originY: 0.5 }));
         dyn.add(addButton(scene, GAME_WIDTH / 2 + 170, y, value, () => (change(), draw()), { width: 240, height: 56, sfx: 'ui.toggle' }));
       });
+      const note =
+        o.difficulty === 'story'
+          ? '이야기: 적이 약하고 되돌리기 무제한, 나쁜 운 없음'
+          : o.difficulty === 'hard'
+            ? '어려움: 되돌리기 없음'
+            : '보통: 턴마다 되돌리기 1번';
+      dyn.add(addText(scene, GAME_WIDTH / 2 + 170, top + 106 + 4 * 70 + 36, note, { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
       dyn.add(
-        addText(scene, GAME_WIDTH / 2, top + 410, '장갑을 낀 손으로 삽을 쥐었다.', {
+        addText(scene, GAME_WIDTH / 2, top + 480, '장갑을 낀 손으로 삽을 쥐었다.', {
           px: TEXT_SIZES[o.textSize],
           color: COLORS.text,
           originX: 0.5,

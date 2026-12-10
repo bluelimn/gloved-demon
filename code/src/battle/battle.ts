@@ -1,0 +1,364 @@
+import { josa } from '../ui/josa';
+import { allies, getUnit, markAt, onBoard, posKey, reach, same } from './board';
+import { applyEvent, executeEnemies, planEnemies, rollEvent, spawnItem, type EventRule, type ItemRule } from './enemy';
+import { Ctx, LUCK, pickUp, syncCarried, type Source } from './rules';
+import { checkSkill, isValidTarget, resolveSkill, SKILLS, skillsOf, targetsFor, type SkillCheck, type SkillMeta, type Target } from './skills';
+import {
+  PROPS,
+  type BattleKind,
+  type BattleResult,
+  type BattleState,
+  type Difficulty,
+  type Fx,
+  type Mark,
+  type Pos,
+  type PropKind,
+  type Rank,
+  type SkillId,
+  type Terrain,
+  type Unit,
+} from './types';
+
+/** 전투판 정의(maps.ts). 칸은 글자 한 자씩: rows[y][x] */
+export interface MapDef {
+  id: string;
+  name: string;
+  kind: BattleKind;
+  /** 원작 장·장소(화면 위에 작게) */
+  place: string;
+  backdrop: string;
+  bgm: string;
+  objective: string;
+  rows: string[];
+  units: (extra: Record<string, number>) => UnitSpec[];
+  /** 이 턴까지 끝내야 한다(돌파전) */
+  maxRounds?: number;
+  /** 이만큼 안에 끝내면 칭찬(퍼즐) */
+  par?: number;
+  events?: EventRule;
+  items?: ItemRule;
+  /** 처음 하는 사람에게 보이는 안내(차례로, 끝나면 다음 것) */
+  hints?: Array<{ text: string; done: (s: BattleState) => boolean }>;
+  /** 이기면 대본으로 넘어가는 결과 번호와 그 이름(흐름도·기록용). 예: B01 1 = 탈출, 2 = 원작의 길 */
+  results: Record<number, string>;
+  /** 이기고 지는 조건. when = 행동 직후 · 아군 턴 끝(적이 움직이기 전) · 턴 끝 */
+  check: (s: BattleState, when: 'action' | 'playerEnd' | 'roundEnd', c: Ctx) => BattleResult | null;
+  /** 지금 목표 진행(화면 오른쪽) */
+  progress?: (s: BattleState) => string;
+}
+
+export type UnitSpec = Pick<Unit, 'id' | 'name' | 'side' | 'token' | 'color' | 'pos' | 'hp' | 'move' | 'skills'> &
+  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item'>>;
+
+export interface BattleOptions {
+  difficulty: Difficulty;
+  seed?: number;
+  /** 대본에서 넘어오는 값(예: B02 의 늙은 전사 수) */
+  extra?: Record<string, number>;
+}
+
+interface Cell {
+  terrain: Terrain;
+  mark?: Mark;
+  prop?: PropKind;
+}
+
+export const LEGEND: Record<string, Cell> = {
+  '.': { terrain: 'ground' },
+  ',': { terrain: 'grass' },
+  ':': { terrain: 'stone' },
+  '#': { terrain: 'wall' },
+  '~': { terrain: 'water' },
+  o: { terrain: 'pit' },
+  '=': { terrain: 'bridge' },
+  T: { terrain: 'ground', mark: 'target' },
+  E: { terrain: 'ground', mark: 'exit' },
+  r: { terrain: 'ground', mark: 'roof' },
+  n: { terrain: 'ground', mark: 'tent' },
+  L: { terrain: 'ground', prop: 'log' },
+  C: { terrain: 'ground', prop: 'cart' },
+  P: { terrain: 'ground', prop: 'plank' },
+  W: { terrain: 'ground', prop: 'wheel' },
+  F: { terrain: 'ground', prop: 'firewood' },
+  B: { terrain: 'ground', prop: 'barrel' },
+  R: { terrain: 'ground', prop: 'rock' },
+  D: { terrain: 'ground', prop: 'debris' },
+  H: { terrain: 'grass', prop: 'bush' },
+  N: { terrain: 'ground', mark: 'tent', prop: 'tent' },
+};
+
+export function createState(map: MapDef, opts: BattleOptions): BattleState {
+  const h = map.rows.length;
+  const w = map.rows[0].length;
+  const s: BattleState = {
+    mapId: map.id,
+    kind: map.kind,
+    w,
+    h,
+    terrain: [],
+    marks: [],
+    units: [],
+    props: [],
+    items: [],
+    round: 1,
+    phase: 'player',
+    intents: [],
+    nextEvent: null,
+    seed: (opts.seed ?? 1) >>> 0,
+    difficulty: opts.difficulty,
+    undoLeft: undoPerRound(map.kind, opts.difficulty),
+    shoutUsed: false,
+    momentum: 0,
+    stats: { maxChain: 0, allyDamage: 0, knockdowns: 0, fell: 0 },
+    result: null,
+    nextPropId: 1,
+  };
+  map.rows.forEach((row, y) => {
+    if (row.length !== w) throw new Error(`${map.id}: ${y}번째 줄 길이가 다르다`);
+    [...row].forEach((ch, x) => {
+      const cell = LEGEND[ch];
+      if (!cell) throw new Error(`${map.id}: 모르는 칸 글자 「${ch}」`);
+      s.terrain.push(cell.terrain);
+      s.marks.push(cell.mark ?? null);
+      if (cell.prop) s.props.push({ id: s.nextPropId++, kind: cell.prop, pos: { x, y }, hp: PROPS[cell.prop].hp, raised: false });
+    });
+  });
+  for (const spec of map.units(opts.extra ?? {})) {
+    s.units.push({
+      ...spec,
+      pos: { ...spec.pos },
+      maxHp: spec.hp,
+      morale: spec.maxMorale,
+      down: false,
+      bound: 0,
+      rooted: false,
+      blind: false,
+      item: spec.item ?? null,
+      carrying: null,
+      carriedBy: null,
+      moved: false,
+      acted: false,
+      cd: {},
+      gone: null,
+    });
+  }
+  return s;
+}
+
+export interface SkillView {
+  id: SkillId;
+  meta: SkillMeta;
+  check: SkillCheck;
+}
+
+/** 턴마다 되돌리기 횟수. 연습판(튜토리얼)은 난이도와 상관없이 마음껏 */
+export function undoPerRound(kind: BattleKind, difficulty: Difficulty): number {
+  return kind === 'tutorial' ? 99 : LUCK.undo[difficulty];
+}
+
+/** 돌파전 평가(설계서 6.5): 4턴 안 · 연쇄 2 이상 · 아군 피해 4 이하 — 셋 다면 S, 둘이면 A */
+export function rankOf(s: BattleState, maxRounds: number): Rank {
+  let pts = 0;
+  if (s.round <= maxRounds - 2) pts += 1;
+  if (s.stats.maxChain >= 2) pts += 1;
+  if (s.stats.allyDamage <= 4) pts += 1;
+  return pts >= 3 ? 'S' : pts === 2 ? 'A' : 'B';
+}
+
+/**
+ * 전투 한 판. 화면은 이것의 메서드를 부르고, 돌려받은 Fx 를 차례로 그린 뒤 상태(s)를 다시 읽는다.
+ * 한 턴: [적이 움직이고 예고] → [아군이 한 명씩 이동 + 행동] → [턴 끝: 예고대로 실행 → 판 사건] → 다음 턴
+ */
+export class Battle {
+  s: BattleState;
+  /** 처음 판을 펼칠 때 일어난 일(첫 예고 등) */
+  readonly opening: Fx[];
+  private history: string[] = [];
+  private lastActor: string | null = null;
+
+  constructor(
+    readonly map: MapDef,
+    readonly opts: BattleOptions,
+  ) {
+    this.s = createState(map, opts);
+    const c = this.ctx('enemy', ['open']);
+    planEnemies(c);
+    this.warnEvent(c);
+    this.opening = c.fx;
+  }
+
+  private ctx(source: Source, key: Array<string | number>): Ctx {
+    return new Ctx(this.s, source, key, this.s.kind === 'breakthrough');
+  }
+
+  get done(): boolean {
+    return this.s.phase === 'done';
+  }
+
+  unit(id: string): Unit {
+    return getUnit(this.s, id);
+  }
+
+  /** 아직 할 일이 남은 아군 */
+  ready(): Unit[] {
+    return allies(this.s).filter((u) => onBoard(u) && !u.acted);
+  }
+
+  canMove(id: string): boolean {
+    const u = this.unit(id);
+    return this.s.phase === 'player' && u.side === 'ally' && onBoard(u) && !u.moved && !u.acted;
+  }
+
+  /** 갈 수 있는 칸과 길(제자리는 빼고) */
+  moves(id: string): Map<string, Pos[]> {
+    if (!this.canMove(id)) return new Map();
+    const u = this.unit(id);
+    const m = reach(this.s, u, u.move);
+    m.delete(posKey(u.pos));
+    return m;
+  }
+
+  move(id: string, to: Pos): Fx[] {
+    const path = this.moves(id).get(posKey(to));
+    if (!path) throw new Error(`${id}: 갈 수 없는 칸 ${posKey(to)}`);
+    this.snapshot(id);
+    const u = this.unit(id);
+    const c = this.ctx('player', [id, 'move', to.x, to.y]);
+    u.pos = { ...to };
+    u.moved = true;
+    syncCarried(this.s, u);
+    c.emit({ t: 'move', id, path });
+    pickUp(c, u);
+    this.after(c, 'action');
+    return c.fx;
+  }
+
+  skills(id: string): SkillView[] {
+    const u = this.unit(id);
+    return skillsOf(u).map((sk) => ({ id: sk, meta: SKILLS[sk], check: checkSkill(this.s, u, sk) }));
+  }
+
+  targets(id: string, skill: SkillId): Target[] {
+    const u = this.unit(id);
+    return checkSkill(this.s, u, skill).ok ? targetsFor(this.s, u, skill) : [];
+  }
+
+  /** 미리보기: 운을 빼고(문양·강타·빗나감 없이) 돌려 본 결과. 상태는 바뀌지 않는다. */
+  preview(id: string, skill: SkillId, at: Pos, to?: Pos): Fx[] {
+    const copy = JSON.parse(JSON.stringify(this.s)) as BattleState;
+    const c = new Ctx(copy, 'player', [id, skill], copy.kind === 'breakthrough', true);
+    resolveSkill(c, getUnit(copy, id), skill, at, to);
+    return c.fx;
+  }
+
+  act(id: string, skill: SkillId, at: Pos, to?: Pos): Fx[] {
+    const u = this.unit(id);
+    if (!checkSkill(this.s, u, skill).ok || !isValidTarget(this.s, u, skill, at, to)) {
+      throw new Error(`${id}: ${skill} 을(를) 거기에 쓸 수 없다`);
+    }
+    this.snapshot(id);
+    const c = this.ctx('player', [id, skill, at.x, at.y, to?.x ?? '-', to?.y ?? '-']);
+    resolveSkill(c, u, skill, at, to);
+    this.after(c, 'action');
+    return c.fx;
+  }
+
+  /** 행동하지 않고 이 인물의 차례를 끝낸다 */
+  wait(id: string): void {
+    const u = this.unit(id);
+    if (u.acted) return;
+    this.snapshot(id);
+    u.moved = true;
+    u.acted = true;
+  }
+
+  canUndo(): boolean {
+    return this.s.phase === 'player' && this.history.length > 0 && this.s.undoLeft > 0;
+  }
+
+  /** 마지막 한 명이 한 일(이동 + 행동)을 되돌린다 */
+  undo(): boolean {
+    if (!this.canUndo()) return false;
+    const left = this.s.undoLeft;
+    this.s = JSON.parse(this.history.pop()!) as BattleState;
+    this.s.undoLeft = left - 1;
+    this.lastActor = null;
+    return true;
+  }
+
+  private snapshot(id: string): void {
+    if (this.lastActor === id) return;
+    this.history.push(JSON.stringify(this.s));
+    this.lastActor = id;
+  }
+
+  /** 턴 끝: 예고된 공격 → 판 사건 → 승패 → 다음 턴 계획 */
+  endTurn(): Fx[] {
+    if (this.s.phase !== 'player') return [];
+    const c = this.ctx('enemy', ['end']);
+    this.after(c, 'playerEnd');
+    if (this.done) return c.fx;
+    executeEnemies(c);
+    if (this.s.nextEvent) {
+      applyEvent(c, this.s.nextEvent);
+      this.s.nextEvent = null;
+    }
+    this.after(c, 'roundEnd');
+    if (this.done) return c.fx;
+    this.nextRound(c);
+    return c.fx;
+  }
+
+  private nextRound(c: Ctx): void {
+    const s = this.s;
+    s.round += 1;
+    s.shoutUsed = false;
+    s.undoLeft = undoPerRound(s.kind, s.difficulty);
+    this.history = [];
+    this.lastActor = null;
+    for (const u of allies(s)) {
+      u.moved = false;
+      u.acted = false;
+      for (const k of Object.keys(u.cd) as SkillId[]) u.cd[k] = Math.max(0, (u.cd[k] ?? 0) - 1);
+    }
+    c.emit({ t: 'round', round: s.round });
+    spawnItem(c, this.map.items);
+    planEnemies(c);
+    this.warnEvent(c);
+  }
+
+  private warnEvent(c: Ctx): void {
+    this.s.nextEvent = rollEvent(this.s, this.map.events);
+    if (this.s.nextEvent) c.emit({ t: 'warn', event: this.s.nextEvent });
+  }
+
+  /** 승패 확인: 지켜야 할 사람이 쓰러지면 지고, 그 밖은 전투판이 정한다 */
+  private after(c: Ctx, when: 'action' | 'playerEnd' | 'roundEnd'): void {
+    // 사물이 내려앉은 칸의 물건은 깔려서 없어진다
+    this.s.items = this.s.items.filter((i) => !this.s.props.some((o) => same(o.pos, i.pos)));
+    if (this.done) return;
+    const lost = this.s.units.find((u) => u.side === 'ally' && u.vip && u.gone === 'ko');
+    const result: BattleResult | null = lost
+      ? { win: false, code: 0, title: `${josa(lost.name, '이')} 쓰러졌다`, text: '처음부터 다시 해 보자.' }
+      : !allies(this.s).length
+        ? { win: false, code: 0, title: '모두 쓰러졌다', text: '처음부터 다시 해 보자.' }
+        : this.map.check(this.s, when, c);
+    if (!result) return;
+    if (result.win && this.s.kind === 'breakthrough' && this.map.maxRounds) result.rank = rankOf(this.s, this.map.maxRounds);
+    this.s.result = result;
+    this.s.phase = 'done';
+  }
+
+  hint(): string | null {
+    return this.map.hints?.find((h) => !h.done(this.s))?.text ?? null;
+  }
+
+  progress(): string {
+    return this.map.progress?.(this.s) ?? '';
+  }
+
+  /** 이 칸에 탈출 표시가 있는가 등(화면용) */
+  markAt(p: Pos): Mark | null {
+    return markAt(this.s, p);
+  }
+}

@@ -1,3 +1,4 @@
+import type { Rank } from '../battle/types';
 import { hashText } from '../story/runner';
 import { storage } from './storage';
 
@@ -5,8 +6,16 @@ import { storage } from './storage';
  * 책장(설계서 7장): 저장 슬롯과 따로, 이 기기에서 본 것을 모아 둔다. 새로 시작해도 남는다.
  *  - read: 읽은 문장(건너뛰기용)  - seen: 본 선택지(흐름도에서 「???」를 걷어 냄)
  *  - endings: 본 엔딩  - cleared: 끝낸 장  - unlocked: 이름의 벽에 새겨진 주인공
+ *  - battles: 전투 기록(이긴 횟수·가장 좋은 평가·본 결과) — 엔딩 목록 옆 「전투 기록」(설계서 6.5)
  * 읽은 문장은 자주 바뀌므로 모아 두었다가 2초 뒤에 한 번에 쓴다.
  */
+export interface BattleRecord {
+  wins: number;
+  best: Rank | null;
+  /** 이겨 본 결과 번호(예: B01 의 1 = 탈출, 2 = 원작의 길) */
+  codes: number[];
+}
+
 interface Shelf {
   v: 1;
   read: number[];
@@ -14,6 +23,7 @@ interface Shelf {
   endings: string[];
   cleared: string[];
   unlocked: string[];
+  battles: Record<string, BattleRecord>;
 }
 
 const KEY = 'glove-bookshelf';
@@ -30,6 +40,15 @@ function load(): Shelf {
     const isStr = (x: unknown): x is string => typeof x === 'string';
     const isNum = (x: unknown): x is number => typeof x === 'number';
     const unlocked = arr(o.unlocked, isStr);
+    const battles: Record<string, BattleRecord> = {};
+    for (const [id, r] of Object.entries((o.battles ?? {}) as Record<string, Partial<BattleRecord>>)) {
+      if (!r || typeof r !== 'object') continue;
+      battles[id] = {
+        wins: typeof r.wins === 'number' ? r.wins : 0,
+        best: r.best === 'S' || r.best === 'A' || r.best === 'B' ? r.best : null,
+        codes: arr(r.codes, isNum),
+      };
+    }
     return {
       v: 1,
       read: arr(o.read, isNum),
@@ -37,9 +56,10 @@ function load(): Shelf {
       endings: arr(o.endings, isStr),
       cleared: arr(o.cleared, isStr),
       unlocked: [...new Set([...DEFAULT_UNLOCKED, ...unlocked])],
+      battles,
     };
   } catch {
-    return { v: 1, read: [], seen: [], endings: [], cleared: [], unlocked: [...DEFAULT_UNLOCKED] };
+    return { v: 1, read: [], seen: [], endings: [], cleared: [], unlocked: [...DEFAULT_UNLOCKED], battles: {} };
   }
 }
 
@@ -103,6 +123,22 @@ export function markCleared(chapter: string): void {
 
 export function isUnlocked(id: string): boolean {
   return current().unlocked.includes(id);
+}
+
+const RANK_ORDER: Record<Rank, number> = { S: 3, A: 2, B: 1 };
+
+/** 이긴 전투를 기록한다(평가는 더 좋은 쪽만 남긴다) */
+export function recordBattle(id: string, code: number, rank?: Rank): void {
+  const s = current();
+  const r = (s.battles[id] ??= { wins: 0, best: null, codes: [] });
+  r.wins += 1;
+  if (rank && (!r.best || RANK_ORDER[rank] > RANK_ORDER[r.best])) r.best = rank;
+  if (!r.codes.includes(code)) r.codes.push(code);
+  flushShelf();
+}
+
+export function battleRecord(id: string): BattleRecord | null {
+  return current().battles[id] ?? null;
 }
 
 export function shelfSnapshot(): Readonly<Omit<Shelf, 'read'>> & { readCount: number } {

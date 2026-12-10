@@ -5,6 +5,7 @@ import { DEV_MODE } from './config';
 import { loadFonts } from './fonts';
 import { flushShelf } from './game/bookshelf';
 import { BootScene } from './scenes/BootScene';
+import { BattleScene } from './scenes/BattleScene';
 import { ChapterEndScene } from './scenes/ChapterEndScene';
 import { NameWallScene } from './scenes/NameWallScene';
 import { SlotScene } from './scenes/SlotScene';
@@ -47,7 +48,7 @@ async function start(): Promise<void> {
     },
     input: { activePointers: 2 },
     banner: false,
-    scene: [BootScene, TitleScene, NameWallScene, SlotScene, StoryScene, ChapterEndScene],
+    scene: [BootScene, TitleScene, NameWallScene, SlotScene, StoryScene, BattleScene, ChapterEndScene],
   });
   installViewport(game);
   // 태블릿 브라우저는 첫 터치 전에는 소리를 막는다 — 첫 입력 때 소리를 깨운다.

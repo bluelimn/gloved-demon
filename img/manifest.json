@@ -65,10 +65,65 @@
       "w": 800,
       "h": 1200
     },
+    "prop.cart": {
+      "file": "prop/prop.cart.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.log": {
+      "file": "prop/prop.log.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.pickaxe": {
+      "file": "prop/prop.pickaxe.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.plank": {
+      "file": "prop/prop.plank.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.rope": {
+      "file": "prop/prop.rope.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.wheel": {
+      "file": "prop/prop.wheel.webp",
+      "w": 256,
+      "h": 256
+    },
     "title.bg": {
       "file": "cg/title.bg.webp",
       "w": 1280,
       "h": 768
+    },
+    "token.chail": {
+      "file": "token/token.chail.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.dorin": {
+      "file": "token/token.dorin.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.pei": {
+      "file": "token/token.pei.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.sarai": {
+      "file": "token/token.sarai.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.soen": {
+      "file": "token/token.soen.webp",
+      "w": 256,
+      "h": 256
     }
   }
 }

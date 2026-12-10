@@ -1,0 +1,250 @@
+import * as Phaser from 'phaser';
+import { idx } from '../battle/board';
+import type { BattleState, ItemKind, PropKind, Unit } from '../battle/types';
+import { FONT_FAMILY } from '../fonts';
+
+/**
+ * 전투판을 코드로 그린다(설계서 6.1: 말은 초상화를 원형으로 잘라 쓰고, 판·사물은 그림이 없으면 코드로).
+ * 판은 흙·풀·물 칸을 한 장의 캔버스에 그리고(다리가 생기면 다시 그림), 말·사물은 키마다 한 번 만든다.
+ */
+function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, redraw = false): string {
+  if (scene.textures.exists(key)) {
+    if (!redraw) return key;
+    scene.textures.remove(key);
+  }
+  const tex = scene.textures.createCanvas(key, w, h);
+  if (!tex) return key;
+  draw(tex.getContext());
+  tex.refresh();
+  return key;
+}
+
+/** 인물 짧은 이름: 「사자 문장」→ 사자, 「세 갈래 창」→ 창, 「늙은 전사」→ 전사 */
+export function shortName(name: string): string {
+  return name.replace(/\s*문장$/, '').split(/\s+/).pop() ?? name;
+}
+
+/** 아직 초상화가 없는 인물의 둥근 말(256×256): 인물 색 + 짧은 이름 */
+export function tokenPlaceholder(scene: Phaser.Scene, u: Unit): string {
+  return canvasTexture(scene, `ph.token.${u.token}`, 256, 256, (ctx) => {
+    const g = ctx.createRadialGradient(110, 96, 20, 128, 128, 128);
+    g.addColorStop(0, u.color);
+    g.addColorStop(1, '#1a1512');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(128, 128, 124, 0, Math.PI * 2);
+    ctx.fill();
+    const label = shortName(u.name);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.font = `700 ${label.length > 2 ? 64 : 86}px ${FONT_FAMILY}, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 128, 136);
+  });
+}
+
+/** 그림이 있는 사물 */
+export const PROP_ART: Partial<Record<PropKind, { key: string; scale: number }>> = {
+  cart: { key: 'prop.cart', scale: 1 },
+  log: { key: 'prop.log', scale: 1 },
+  plank: { key: 'prop.plank', scale: 0.95 },
+  wheel: { key: 'prop.wheel', scale: 0.9 },
+  firewood: { key: 'prop.log', scale: 0.62 },
+};
+
+export const ITEM_ART: Partial<Record<ItemKind, string>> = { pickaxe: 'prop.pickaxe', rope: 'prop.rope' };
+
+/** 그림이 없는 사물(128×128) */
+export function propPlaceholder(scene: Phaser.Scene, kind: PropKind): string {
+  return canvasTexture(scene, `ph.prop.${kind}`, 128, 128, (ctx) => {
+    let seed = kind.length * 977;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const blob = (cx: number, cy: number, rx: number, ry: number, fill: string) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      for (let i = 0; i <= 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const k = 0.85 + rnd() * 0.25;
+        const x = cx + Math.cos(a) * rx * k;
+        const y = cy + Math.sin(a) * ry * k;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+    switch (kind) {
+      case 'rock':
+        blob(64, 72, 50, 40, '#5e5953');
+        blob(56, 62, 34, 24, '#7a746c');
+        break;
+      case 'debris':
+        for (let i = 0; i < 7; i++) blob(30 + rnd() * 68, 50 + rnd() * 40, 14 + rnd() * 10, 9 + rnd() * 6, i % 2 ? '#6b5440' : '#4c3d30');
+        break;
+      case 'bush':
+        for (let i = 0; i < 6; i++) blob(34 + rnd() * 60, 46 + rnd() * 40, 20, 18, i % 2 ? '#4f6b34' : '#3d5629');
+        ctx.fillStyle = '#9b4a3a';
+        for (let i = 0; i < 6; i++) ctx.fillRect(30 + rnd() * 68, 40 + rnd() * 50, 4, 4);
+        break;
+      case 'tent':
+        ctx.fillStyle = '#8c7a5c';
+        ctx.beginPath();
+        ctx.moveTo(10, 104);
+        ctx.lineTo(60, 26);
+        ctx.lineTo(118, 96);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#4a3b2a';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(60, 26);
+        ctx.lineTo(70, 110);
+        ctx.stroke();
+        break;
+      case 'barrel':
+        ctx.fillStyle = '#7a5532';
+        ctx.fillRect(34, 22, 60, 86);
+        ctx.fillStyle = '#4a4440';
+        ctx.fillRect(30, 34, 68, 7);
+        ctx.fillRect(30, 88, 68, 7);
+        ctx.fillStyle = '#93693f';
+        ctx.beginPath();
+        ctx.ellipse(64, 22, 30, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      default:
+        blob(64, 64, 44, 34, '#6b5440');
+    }
+  });
+}
+
+/** 그림이 없는 물건(삽·쇠지레) 아이콘(96×96) */
+export function itemPlaceholder(scene: Phaser.Scene, kind: ItemKind): string {
+  return canvasTexture(scene, `ph.item.${kind}`, 96, 96, (ctx) => {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#8a6440';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(22, 78);
+    ctx.lineTo(70, 26);
+    ctx.stroke();
+    ctx.fillStyle = '#8f949a';
+    ctx.strokeStyle = '#8f949a';
+    if (kind === 'shovel') {
+      ctx.beginPath();
+      ctx.ellipse(76, 20, 16, 11, -0.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(70, 26);
+      ctx.quadraticCurveTo(84, 10, 74, 6);
+      ctx.stroke();
+    }
+  });
+}
+
+const TERRAIN_COLORS: Record<string, [string, string]> = {
+  ground: ['#6f5c45', '#5f4e3a'],
+  grass: ['#5a6540', '#4b5535'],
+  stone: ['#6e6a63', '#5d5a54'],
+  water: ['#2c4a5c', '#24404f'],
+  pit: ['#1a1512', '#120f0c'],
+  wall: ['#4a4138', '#3a332c'],
+  bridge: ['#2c4a5c', '#24404f'],
+};
+
+/**
+ * 판 한 장(타일 크기 tw×th). 아래쪽에 두께를 그려 보드게임 판처럼 보이게 한다.
+ * 같은 판이라도 다리가 생기면 다시 그린다(redraw).
+ */
+export function boardTexture(scene: Phaser.Scene, s: BattleState, tw: number, th: number, thick: number): string {
+  const W = s.w * tw;
+  const H = s.h * th;
+  return canvasTexture(
+    scene,
+    'battle.board',
+    W,
+    H + thick,
+    (ctx) => {
+      let seed = 9001;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      ctx.fillStyle = '#2a211a';
+      ctx.fillRect(0, H, W, thick);
+      const g = ctx.createLinearGradient(0, H, 0, H + thick);
+      g.addColorStop(0, 'rgba(255,220,170,0.12)');
+      g.addColorStop(1, 'rgba(0,0,0,0.4)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, H, W, thick);
+      for (let y = 0; y < s.h; y++) {
+        for (let x = 0; x < s.w; x++) {
+          const t = s.terrain[idx(s, { x, y })];
+          const [a, b] = TERRAIN_COLORS[t];
+          const px = x * tw;
+          const py = y * th;
+          ctx.fillStyle = (x + y) % 2 ? a : b;
+          ctx.fillRect(px, py, tw, th);
+          for (let i = 0; i < 26; i++) {
+            ctx.fillStyle = `rgba(${rnd() < 0.5 ? '255,235,200' : '0,0,0'},${0.04 + rnd() * 0.06})`;
+            ctx.fillRect(px + rnd() * tw, py + rnd() * th, 2 + rnd() * 4, 2 + rnd() * 3);
+          }
+          if (t === 'water' || t === 'bridge') {
+            ctx.strokeStyle = 'rgba(180,220,240,0.18)';
+            ctx.lineWidth = 2;
+            for (let k = 0; k < 3; k++) {
+              const yy = py + th * (0.25 + k * 0.25) + rnd() * 4;
+              ctx.beginPath();
+              ctx.moveTo(px + 6 + rnd() * 10, yy);
+              ctx.quadraticCurveTo(px + tw / 2, yy - 5, px + tw - 8 - rnd() * 10, yy);
+              ctx.stroke();
+            }
+          }
+          if (t === 'bridge') {
+            for (let k = 0; k < 4; k++) {
+              ctx.fillStyle = k % 2 ? '#8a6a45' : '#7a5c3a';
+              ctx.fillRect(px + 4, py + 6 + k * ((th - 12) / 4), tw - 8, (th - 12) / 4 - 3);
+            }
+          }
+          if (t === 'pit') {
+            const r = ctx.createRadialGradient(px + tw / 2, py + th / 2, 4, px + tw / 2, py + th / 2, tw * 0.6);
+            r.addColorStop(0, 'rgba(0,0,0,0.9)');
+            r.addColorStop(1, 'rgba(60,45,30,0.6)');
+            ctx.fillStyle = r;
+            ctx.fillRect(px + 3, py + 3, tw - 6, th - 6);
+          }
+          if (t === 'wall') {
+            ctx.fillStyle = '#5b5045';
+            ctx.fillRect(px + 2, py + 2, tw - 4, th * 0.62);
+            ctx.fillStyle = 'rgba(255,230,190,0.08)';
+            ctx.fillRect(px + 2, py + 2, tw - 4, 4);
+            ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px + 6, py + 8, tw * 0.42, th * 0.22);
+            ctx.strokeRect(px + tw * 0.48, py + th * 0.34, tw * 0.44, th * 0.22);
+          }
+          ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(px + 0.5, py + 0.5, tw - 1, th - 1);
+          const mark = s.marks[idx(s, { x, y })];
+          if (mark === 'target') {
+            ctx.strokeStyle = 'rgba(240,197,108,0.9)';
+            ctx.setLineDash([8, 6]);
+            ctx.lineWidth = 3;
+            ctx.strokeRect(px + 6, py + 6, tw - 12, th - 12);
+            ctx.setLineDash([]);
+          }
+          if (mark === 'exit') {
+            ctx.fillStyle = 'rgba(140,210,150,0.22)';
+            ctx.fillRect(px + 2, py + 2, tw - 4, th - 4);
+            ctx.fillStyle = 'rgba(200,255,210,0.85)';
+            ctx.font = `700 ${Math.round(th * 0.26)}px ${FONT_FAMILY}, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('탈출', px + tw / 2, py + th / 2);
+          }
+        }
+      }
+    },
+    true,
+  );
+}

@@ -7,6 +7,7 @@ export const SFX_KEYS = [
   'ui.tap', 'ui.back', 'ui.page', 'ui.toggle',
   'choice.minor', 'choice.major', 'quote',
   'bell.slow', 'bell.alarm', 'crowd', 'catch', 'whoosh', 'glove', 'dig', 'carve', 'chapter',
+  'step', 'hit', 'crit', 'thud', 'splash', 'crest', 'chain', 'miss', 'ult', 'warn', 'win', 'lose', 'pickup',
 ] as const;
 export type SfxKey = (typeof SFX_KEYS)[number];
 
@@ -71,10 +72,45 @@ const SFX: Record<SfxKey, Tone[]> = {
     tri(220, { at: 0.18, decay: 0.3, vol: 0.2 }),
   ],
   chapter: [saw(65, { cutoff: 400, attack: 0.1, decay: 1.6, vol: 0.18 }), ...bell(0.05, 196, 0.2, 2.5)],
+  // ── 전투(설계서 6.1 손맛 연출) ──
+  step: [nz(900, { filter: 'bandpass', q: 3, decay: 0.04, vol: 0.12 })],
+  hit: [nz(1600, { filter: 'lowpass', decay: 0.09, vol: 0.4 }), tri(160, { to: 90, decay: 0.1, vol: 0.35 })],
+  crit: [
+    nz(1800, { filter: 'lowpass', decay: 0.12, vol: 0.45 }),
+    tri(180, { to: 80, decay: 0.14, vol: 0.4 }),
+    sin(1320, { at: 0.03, decay: 0.3, vol: 0.12 }),
+  ],
+  thud: [tri(90, { to: 50, decay: 0.18, vol: 0.5 }), nz(400, { filter: 'lowpass', decay: 0.12, vol: 0.3 })],
+  splash: [
+    nz(2500, { to: 700, filter: 'bandpass', q: 0.8, attack: 0.01, decay: 0.4, vol: 0.35 }),
+    nz(5000, { filter: 'highpass', at: 0.05, decay: 0.3, vol: 0.12 }),
+  ],
+  crest: [
+    tri(110, { decay: 0.3, vol: 0.25 }),
+    sin(880, { attack: 0.02, decay: 0.5, vol: 0.14 }),
+    sin(1320, { at: 0.06, decay: 0.5, vol: 0.12 }),
+    sin(1760, { at: 0.12, decay: 0.7, vol: 0.1 }),
+  ],
+  chain: [tri(523, { decay: 0.08, vol: 0.2 }), tri(659, { at: 0.06, decay: 0.08, vol: 0.2 }), tri(784, { at: 0.12, decay: 0.14, vol: 0.22 })],
+  miss: [nz(3000, { to: 6000, filter: 'bandpass', q: 2, decay: 0.15, vol: 0.15 })],
+  ult: [
+    saw(65, { cutoff: 500, attack: 0.05, decay: 1.2, vol: 0.25 }),
+    ...bell(0.1, 262, 0.22, 1.6),
+    nz(600, { to: 2400, filter: 'bandpass', q: 1, at: 0.25, attack: 0.1, decay: 0.5, vol: 0.25 }),
+  ],
+  warn: [tri(440, { decay: 0.12, vol: 0.18 }), tri(440, { at: 0.18, decay: 0.12, vol: 0.18 })],
+  win: [
+    tri(523, { decay: 0.15, vol: 0.2 }),
+    tri(659, { at: 0.12, decay: 0.15, vol: 0.2 }),
+    tri(784, { at: 0.24, decay: 0.2, vol: 0.22 }),
+    ...bell(0.36, 523, 0.2, 1.6),
+  ],
+  lose: [tri(392, { decay: 0.3, vol: 0.2 }), tri(330, { at: 0.25, decay: 0.3, vol: 0.2 }), tri(262, { at: 0.5, decay: 0.8, vol: 0.22 })],
+  pickup: [sin(988, { decay: 0.08, vol: 0.16 }), sin(1319, { at: 0.07, decay: 0.14, vol: 0.16 })],
 };
 
 /** 매번 똑같지 않게 음높이를 살짝 흔드는 정도 */
-const JITTER: Partial<Record<SfxKey, number>> = { 'ui.tap': 0.02, 'ui.page': 0.08, dig: 0.08 };
+const JITTER: Partial<Record<SfxKey, number>> = { 'ui.tap': 0.02, 'ui.page': 0.08, dig: 0.08, step: 0.1, hit: 0.06, thud: 0.06 };
 
 interface Live {
   out: GainNode;

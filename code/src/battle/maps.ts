@@ -1,0 +1,222 @@
+import { enemies, getUnit, markAt, propAt } from './board';
+import type { MapDef, UnitSpec } from './battle';
+import type { BattleState, Pos, SkillId } from './types';
+
+/**
+ * 시험판 전투판(설계서 11.5). 칸 글자는 battle.ts 의 LEGEND:
+ *  . 흙 · , 풀 · : 돌바닥 · # 벽 · ~ 물 · o 구덩이 · T 할당 자리 · E 탈출 칸 · r 지붕 아래 · n 천막 곁
+ *  L 통나무 · C 손수레 · P 나무판 · W 바퀴 · F 장작 · B 통 · R 바위 · D 잔해 · H 덤불 · N 무너진 천막
+ */
+
+const chail = (pos: Pos, skills: SkillId[]): UnitSpec => ({
+  id: 'chail',
+  name: '차일',
+  side: 'ally',
+  token: 'chail',
+  color: '#e0b26a',
+  pos,
+  hp: 5,
+  move: 3,
+  skills,
+  vip: true,
+});
+
+const foe = (spec: Omit<UnitSpec, 'side'>): UnitSpec => ({ ...spec, side: 'enemy' });
+
+const count = (s: BattleState, pred: (p: Pos) => boolean): number => {
+  let n = 0;
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (pred({ x, y })) n += 1;
+  return n;
+};
+
+/** T01: 통나무가 몇 개 할당 자리에 있나 */
+const logsPlaced = (s: BattleState): number => count(s, (p) => markAt(s, p) === 'target' && propAt(s, p)?.kind === 'log');
+
+/** T01 「손에 익다」(2장): 저장고 뒤, 통나무 셋을 할당 자리로. 적 없음. 밀기 · 던지기 · 세우기를 하나씩 익힌다. */
+const T01: MapDef = {
+  id: 'T01',
+  name: '할당 자리',
+  kind: 'tutorial',
+  place: '2장 · 저장고 뒤',
+  backdrop: 'bg.village_ditch',
+  bgm: 'village',
+  objective: '통나무 셋을 할당 자리(금빛 테두리)에 옮긴다',
+  rows: [
+    '......', //
+    'T.....',
+    '~~~~~~',
+    '.LCL.T',
+    '......',
+    '.L.TR.',
+  ],
+  units: () => [chail({ x: 2, y: 4 }, ['push', 'throw', 'raise'])],
+  par: 4,
+  results: { 1: '할당 끝' },
+  hints: [
+    {
+      text: '차일을 탭하면 갈 수 있는 칸이 파랗게 보인다. 아래 통나무의 왼쪽 칸으로 가서 「밀기」 — 통나무는 막힐 때까지 굴러간다.',
+      done: (s) => logsPlaced(s) >= 1,
+    },
+    {
+      text: '도랑 너머 할당 자리에는 굴려 보낼 수 없다. 통나무 곁에 서서 「던지기」 — 통나무를 고르고, 2~3칸 앞 떨어질 곳을 고른다.',
+      done: (s) => logsPlaced(s) >= 2,
+    },
+    {
+      text: '손수레가 미는 자리를 막고 있다. 「세우기」로 손수레를 옆으로 옮겨 세운 뒤, 그 자리에서 마지막 통나무를 민다.',
+      done: (s) => logsPlaced(s) >= 3,
+    },
+  ],
+  progress: (s) => `할당 자리 ${logsPlaced(s)} / 3`,
+  check: (s, when) => {
+    if (logsPlaced(s) >= 3) {
+      const under = s.round <= 4;
+      return {
+        win: true,
+        code: 1,
+        title: '할당 끝',
+        text: `${s.round}턴 만에 통나무 셋을 옮겼다.${under ? ' 장갑이 손에 익었다.' : ''}`,
+      };
+    }
+    void when;
+    return null;
+  },
+};
+
+/** B01 「곡괭이와 밧줄」(4장): 마을 골목. 차일 혼자 세 용사에게서 소엔을 빼낸다. */
+const B01: MapDef = {
+  id: 'B01',
+  name: '곡괭이와 밧줄',
+  kind: 'puzzle',
+  place: '4장 · 무너진 골목',
+  backdrop: 'bg.village_ditch',
+  bgm: 'tension',
+  objective: '소엔을 탈출 칸으로 빼낸다 — 또는 세 용사를 한꺼번에 넘어뜨린다',
+  rows: [
+    '######', //
+    '#...r#',
+    '#.....',
+    'F...C.',
+    'r.....',
+    '###EE#',
+  ],
+  units: () => [
+    chail({ x: 5, y: 3 }, ['lasso', 'trip', 'push', 'throw', 'raise', 'carry', 'drop']),
+    {
+      id: 'soen',
+      name: '소엔',
+      side: 'ally',
+      token: 'soen',
+      color: '#8ec8ea',
+      pos: { x: 1, y: 1 },
+      hp: 3,
+      move: 2,
+      skills: ['wind'],
+      carryable: true,
+      vip: true,
+    },
+    foe({ id: 'trident', name: '세 갈래 창', token: 'hero_trident', color: '#c9a37a', pos: { x: 1, y: 2 }, hp: 5, move: 3, skills: [], ai: { shape: 'lunge', dmg: 2, targets: ['soen'] } }),
+    foe({ id: 'lion', name: '사자 문장', token: 'hero_lion', color: '#d9b45b', pos: { x: 2, y: 1 }, hp: 6, move: 3, skills: [], ai: { shape: 'sweep', dmg: 2, targets: ['chail'] } }),
+    foe({ id: 'flame', name: '불꽃 문장', token: 'hero_flame', color: '#e08a5a', pos: { x: 3, y: 2 }, hp: 5, move: 3, skills: [], ai: { shape: 'line', dmg: 2, targets: ['chail'] } }),
+  ],
+  par: 4,
+  results: { 1: '소엔을 빼냄', 2: '원작의 길(세 용사를 묶음)' },
+  events: { kinds: ['collapse'], chance: 0.35 },
+  items: { chance: 0.4, pool: ['shovel', 'crowbar', 'rope'] },
+  progress: (s) => {
+    const down = enemies(s).filter((e) => e.down).length;
+    return `넘어진 용사 ${down} / ${enemies(s).length}`;
+  },
+  check: (s, when) => {
+    const soen = getUnit(s, 'soen');
+    const carrier = soen.carriedBy ? getUnit(s, soen.carriedBy) : null;
+    const at = carrier ? carrier.pos : soen.pos;
+    if (!soen.gone && markAt(s, at) === 'exit') {
+      soen.gone = 'escaped';
+      if (carrier) carrier.carrying = null;
+      soen.carriedBy = null;
+      return { win: true, code: 1, title: '소엔을 빼냈다', text: '골목 끝으로 소엔이 빠져나갔다. 용사들이 욕설을 뱉으며 뒤를 돌아봤다.' };
+    }
+    if (when === 'playerEnd') {
+      const foes = s.units.filter((u) => u.side === 'enemy');
+      if (foes.every((e) => !e.gone && e.down)) {
+        return {
+          win: true,
+          code: 2,
+          title: '세 용사가 땅에 묶였다',
+          text: '세 명이 한꺼번에 쓰러진 그 짧은 틈에, 소엔의 뿌리가 솟아 팔다리를 휘감았다. (원작의 길)',
+        };
+      }
+    }
+    return null;
+  },
+};
+
+/** B02 「물러나는 자들」(5장): 광장. 정령 셋과 늙은 전사들, 그리고 차일. 6턴 안에 용사 넷의 버팀을 꺾는다. */
+const B02: MapDef = {
+  id: 'B02',
+  name: '물러나는 자들',
+  kind: 'breakthrough',
+  place: '5장 · 마을 광장',
+  backdrop: 'bg.village_square',
+  bgm: 'battle',
+  objective: '6턴 안에 용사 넷의 버팀을 모두 꺾어 물러나게 한다',
+  rows: [
+    'nN....Nn', //
+    '........',
+    '........',
+    '.W..o.B.',
+    '........',
+    '........',
+    '........',
+    '#..C...#',
+  ],
+  units: (extra) => {
+    const warriors = Math.max(0, Math.min(2, extra.warriors ?? 1));
+    const list: UnitSpec[] = [
+      chail({ x: 3, y: 6 }, ['push', 'throw', 'raise', 'shout', 'ult']),
+      { id: 'sarai', name: '사라이', side: 'ally', token: 'sarai', color: '#b9dcd2', pos: { x: 2, y: 4 }, hp: 4, move: 3, skills: ['whip', 'bind', 'heal'] },
+      { id: 'dorin', name: '도린', side: 'ally', token: 'dorin', color: '#b99566', pos: { x: 5, y: 5 }, hp: 5, move: 2, skills: ['roots', 'thicket'] },
+      { id: 'pei', name: '페이', side: 'ally', token: 'pei', color: '#8c93d8', pos: { x: 6, y: 5 }, hp: 3, move: 4, skills: ['pull', 'birds'] },
+    ];
+    const spots = [
+      { x: 1, y: 6 },
+      { x: 6, y: 6 },
+    ];
+    for (let i = 0; i < warriors; i++) {
+      list.push({ id: `warrior${i + 1}`, name: '늙은 전사', side: 'ally', token: 'elder_war', color: '#c48b6a', pos: spots[i], hp: 3, move: 2, skills: ['spear', 'bash'] });
+    }
+    list.push(
+      foe({ id: 'mane', name: '갈기 문장', token: 'hero_mane', color: '#d9b45b', pos: { x: 2, y: 1 }, hp: 8, move: 3, skills: [], maxMorale: 8, ai: { shape: 'sweep', dmg: 2, targets: ['sarai'] } }),
+      foe({ id: 'hawk', name: '매 문장', token: 'hero_hawk', color: '#9fb6c9', pos: { x: 5, y: 0 }, hp: 6, move: 3, skills: [], maxMorale: 6, ai: { shape: 'line', dmg: 1 } }),
+      foe({ id: 'wolf', name: '늑대 문장', token: 'hero_wolf', color: '#a7a39b', pos: { x: 6, y: 2 }, hp: 6, move: 4, skills: [], maxMorale: 6, ai: { shape: 'lunge', dmg: 2 } }),
+      foe({ id: 'bull', name: '황소 문장', token: 'hero_bull', color: '#b5714f', pos: { x: 4, y: 1 }, hp: 9, move: 2, skills: [], maxMorale: 8, ai: { shape: 'melee', dmg: 3, targets: ['chail'] } }),
+    );
+    return list;
+  },
+  maxRounds: 6,
+  results: { 1: '용사들이 물러남' },
+  events: { kinds: ['fire'], chance: 0.4 },
+  items: { chance: 0.35, pool: ['pickaxe', 'rope', 'shovel', 'crowbar'] },
+  progress: (s) => {
+    const left = enemies(s);
+    const morale = left.reduce((n, e) => n + (e.morale ?? 0), 0);
+    return `남은 용사 ${left.length} · 버팀 합계 ${morale} · ${Math.max(0, 6 - s.round + 1)}턴 남음`;
+  },
+  check: (s, when) => {
+    if (!enemies(s).length) {
+      return { win: true, code: 1, title: '용사들이 물러났다', text: '쓰러졌던 자들이 몸을 일으켜 무너진 목책 쪽으로 물러났다.' };
+    }
+    const spirits = ['sarai', 'dorin', 'pei'].map((id) => getUnit(s, id));
+    if (spirits.every((u) => u.gone)) return { win: false, code: 0, title: '정령들이 모두 쓰러졌다', text: '처음부터 다시 해 보자.' };
+    if (when === 'roundEnd' && s.round >= 6) {
+      return { win: false, code: 0, title: '광장을 지키지 못했다', text: '6턴 안에 용사들을 물리치지 못했다. 처음부터 다시 해 보자.' };
+    }
+    return null;
+  },
+};
+
+export const BATTLES: Record<string, MapDef> = { T01, B01, B02 };
+
+export function isBattleId(id: string): boolean {
+  return id in BATTLES;
+}

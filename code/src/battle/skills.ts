@@ -1,0 +1,503 @@
+import { ALL_DIRS, dirTo, dist, getUnit, inBounds, isOpen, onBoard, propAt, sides, step, terrainAt, unitAt } from './board';
+import {
+  Ctx,
+  critFor,
+  damage,
+  knockDown,
+  LUCK,
+  loseMorale,
+  pullUnit,
+  pushProp,
+  pushUnit,
+  removeProp,
+  damageProp,
+  syncCarried,
+} from './rules';
+import { PROPS, type BattleState, type Dir, type Pos, type Prop, type SkillId, type Unit } from './types';
+
+export interface SkillMeta {
+  name: string;
+  desc: string;
+  /** 장갑 기술: 문양의 떨림(20%)이 붙는다 */
+  glove?: boolean;
+  /** 행동을 쓰지 않는다(턴마다 한 번) */
+  free?: boolean;
+  /** 쓰고 나서 쉬는 턴 */
+  cooldown?: number;
+  /** 대상을 고른 뒤 한 칸을 더 고른다(던질 곳·세울 곳·흘릴 쪽) */
+  second?: string;
+}
+
+export const SKILLS: Record<SkillId, SkillMeta> = {
+  push: { name: '밀기', desc: '곁의 적을 2칸 밀어낸다. 통나무·바퀴·통은 막힐 때까지 굴러간다. 무언가에 부딪히면 넘어진다.', glove: true },
+  throw: {
+    name: '던지기',
+    desc: '곁의 사물을 들어 2~3칸 앞으로 던진다. 맞은 적은 1 피해 + 넘어짐. 나무판·통나무는 물에 떨어지면 다리가 된다.',
+    glove: true,
+    second: '던질 곳',
+  },
+  raise: { name: '세우기', desc: '곁의 사물을 2칸 안 빈칸에 옮겨 세운다. 세운 사물은 더 단단한 막이가 된다.', second: '세울 곳' },
+  shout: {
+    name: '「흘려요!」',
+    desc: '사라이에게 외쳐, 사라이 곁의 적을 옆으로 2칸 흘려보내게 한다. 행동을 쓰지 않는다(턴마다 한 번).',
+    free: true,
+    second: '흘려보낼 쪽',
+  },
+  carry: { name: '업기', desc: '곁의 소엔을 업는다. 업은 채로 탈출 칸에 들어서면 함께 빠져나간다. 업은 동안은 손을 못 쓴다.' },
+  drop: { name: '내려놓기', desc: '업은 사람을 곁의 빈칸에 내려놓는다.' },
+  lasso: { name: '밧줄', desc: '3칸 안 한 줄에 선 적의 발목을 감아 1칸 끌어당기고 넘어뜨린다.', glove: true, cooldown: 1 },
+  trip: { name: '곡괭이 걸기', desc: '곁의 적을 곡괭이 자루로 걸어 넘어뜨리고 1 피해.' },
+  ult: {
+    name: '헤라클레스의 일손',
+    desc: '곁의 사물을 들어 한 줄을 통째로 쓸어 낸다. 맞은 적은 죽지 않고 1 피해 + 넘어짐 + 버팀 -2. 기세가 가득 찼을 때만.',
+    second: '쓸어 낼 쪽',
+  },
+  whip: { name: '빛의 채찍', desc: '곁의 적의 공격을 받아 옆으로 2칸 흘려보낸다. 무언가에 부딪히면 넘어진다.', second: '흘려보낼 쪽' },
+  bind: { name: '묶기', desc: '2칸 안의 넘어진 적을 빛으로 묶는다. 다음 턴을 통째로 쉬고 버팀 -2.', cooldown: 1 },
+  heal: { name: '치유', desc: '2칸 안의 아군(자신 포함) 체력 +1.', cooldown: 1 },
+  thicket: { name: '덤불 벽', desc: '2칸 안 빈칸에 덤불을 키운다. 길을 막고, 밀린 적이 부딪힌다.', cooldown: 1 },
+  roots: { name: '뿌리 묶기', desc: '2칸 안의 적은 다음 턴에 움직이지 못한다(버팀 -1). 넘어진 적이면 아예 묶는다.', cooldown: 1 },
+  birds: { name: '그림자 새', desc: '3칸 안 적의 눈을 가린다. 이번 공격이 빗나갈 확률 +50%.', cooldown: 1 },
+  pull: { name: '끌어당기기', desc: '3칸 안 한 줄에 선 적을 2칸 끌어당긴다. 사이에 물이 있으면 빠진다.' },
+  wind: { name: '바람 밀기', desc: '곁의 적을 1칸 밀어낸다. 무언가에 부딪히면 넘어진다.' },
+  spear: { name: '창 찌르기', desc: '한 줄 2칸 안의 적에게 1 피해.' },
+  bash: { name: '방패 밀치기', desc: '곁의 적을 1칸 밀어낸다. 무언가에 부딪히면 넘어진다.' },
+  'item.pickaxe': { name: '곡괭이', desc: '(주운 것, 한 번) 곁의 적을 걸어 넘어뜨리고 1 피해.' },
+  'item.rope': { name: '밧줄', desc: '(주운 것, 한 번) 3칸 안 한 줄의 적을 1칸 끌어당기고 넘어뜨린다.' },
+  'item.shovel': { name: '삽', desc: '(주운 것, 한 번) 곁의 적에게 흙을 끼얹어 이번 공격을 막는다.' },
+  'item.crowbar': { name: '쇠지레', desc: '(주운 것, 한 번) 곁의 적이나 사물을 3칸 밀어낸다. 바위도 움직인다.' },
+};
+
+export interface Target {
+  at: Pos;
+  /** 두 번째로 고를 칸(던질 곳 등). 없으면 at 하나로 끝 */
+  to?: Pos[];
+}
+
+const ITEM_SKILLS: Partial<Record<SkillId, Unit['item']>> = {
+  'item.pickaxe': 'pickaxe',
+  'item.rope': 'rope',
+  'item.shovel': 'shovel',
+  'item.crowbar': 'crowbar',
+};
+
+/** 인물이 지금 쓸 수 있는 기술 목록(가진 물건의 기술 포함) */
+export function skillsOf(u: Unit): SkillId[] {
+  const list = [...u.skills];
+  if (u.item) {
+    const id = Object.entries(ITEM_SKILLS).find(([, k]) => k === u.item)?.[0] as SkillId | undefined;
+    if (id) list.push(id);
+  }
+  return list;
+}
+
+const adjacent = (s: BattleState, p: Pos): Pos[] => ALL_DIRS.map((d) => step(p, d)).filter((q) => inBounds(s, q));
+const enemyAt = (s: BattleState, p: Pos): Unit | null => {
+  const u = unitAt(s, p);
+  return u && u.side === 'enemy' ? u : null;
+};
+const within = (s: BattleState, p: Pos, r: number): Pos[] => {
+  const out: Pos[] = [];
+  for (let y = p.y - r; y <= p.y + r; y++)
+    for (let x = p.x - r; x <= p.x + r; x++) {
+      const q = { x, y };
+      if (inBounds(s, q) && dist(p, q) <= r) out.push(q);
+    }
+  return out;
+};
+
+/** p 에서 한 줄로 r칸 안, 사이가 비어 있는(물은 괜찮음) 적 */
+function lineEnemies(s: BattleState, p: Pos, r: number, minDist = 1): Pos[] {
+  const out: Pos[] = [];
+  for (const d of ALL_DIRS) {
+    for (let k = 1; k <= r; k++) {
+      const q = step(p, d, k);
+      if (!inBounds(s, q) || terrainAt(s, q) === 'wall' || propAt(s, q)) break;
+      const u = unitAt(s, q);
+      if (u) {
+        if (u.side === 'enemy' && k >= minDist) out.push(q);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+const liftables = (s: BattleState, p: Pos): Pos[] => adjacent(s, p).filter((q) => PROPS[propAt(s, q)?.kind ?? 'rock'].lift && !!propAt(s, q));
+
+/** 옆으로 흘릴 두 칸(돕는 사람 → 적 방향의 양옆) */
+function deflectSpots(s: BattleState, helper: Pos, foe: Pos): Pos[] {
+  const d = dirTo(helper, foe);
+  if (d === null) return [];
+  return sides(d)
+    .map((sd) => step(foe, sd))
+    .filter((q) => inBounds(s, q));
+}
+
+/** 「흘려요!」를 받아 줄 사람(빛의 채찍을 가진 아군, 외치는 사람에게서 4칸 안) */
+function deflectors(s: BattleState, caller: Unit): Unit[] {
+  return s.units.filter((a) => a.side === 'ally' && onBoard(a) && a.skills.includes('whip') && dist(a.pos, caller.pos) <= 4);
+}
+
+export interface SkillCheck {
+  ok: boolean;
+  why?: string;
+}
+
+export function checkSkill(s: BattleState, u: Unit, skill: SkillId): SkillCheck {
+  const meta = SKILLS[skill];
+  if (s.phase !== 'player' || u.side !== 'ally' || !onBoard(u)) return { ok: false, why: '지금은 못 한다' };
+  if (meta.free) {
+    if (skill === 'shout' && s.shoutUsed) return { ok: false, why: '이번 턴에 이미 외쳤다' };
+  } else if (u.acted) return { ok: false, why: '이미 행동했다' };
+  const cd = u.cd[skill] ?? 0;
+  if (cd > 0) return { ok: false, why: `${cd}턴 뒤에 다시 쓸 수 있다` };
+  if (u.carrying && skill !== 'drop' && skill !== 'shout') return { ok: false, why: '업은 채로는 손을 못 쓴다' };
+  if (skill === 'ult' && s.momentum < LUCK.momentumMax) return { ok: false, why: '기세가 아직 덜 찼다' };
+  const itemKind = ITEM_SKILLS[skill];
+  if (itemKind && u.item !== itemKind) return { ok: false, why: '가진 물건이 아니다' };
+  if (!targetsFor(s, u, skill).length) return { ok: false, why: '닿는 대상이 없다' };
+  return { ok: true };
+}
+
+export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
+  const here = u.pos;
+  const T = (list: Pos[]): Target[] => list.map((at) => ({ at }));
+  switch (skill) {
+    case 'push':
+      return T(
+        adjacent(s, here).filter((q) => {
+          const o = propAt(s, q);
+          return !!enemyAt(s, q) || (!!o && PROPS[o.kind].pushable);
+        }),
+      );
+    case 'throw': {
+      const to: Pos[] = [];
+      for (const d of ALL_DIRS) {
+        for (let k = 1; k <= 3; k++) {
+          const q = step(here, d, k);
+          if (!inBounds(s, q) || terrainAt(s, q) === 'wall') break;
+          if (k >= 2 && unitAt(s, q)?.side !== 'ally') to.push(q);
+        }
+      }
+      return to.length ? liftables(s, here).map((at) => ({ at, to })) : [];
+    }
+    case 'raise': {
+      const to = within(s, here, 2).filter((q) => isOpen(s, q));
+      return to.length ? liftables(s, here).map((at) => ({ at, to })) : [];
+    }
+    case 'ult': {
+      const to = adjacent(s, here).filter((q) => terrainAt(s, q) !== 'wall');
+      return liftables(s, here).map((at) => ({ at, to }));
+    }
+    case 'shout': {
+      const out: Target[] = [];
+      for (const a of deflectors(s, u)) {
+        for (const q of adjacent(s, a.pos)) {
+          if (!enemyAt(s, q)) continue;
+          const to = deflectSpots(s, a.pos, q);
+          const prev = out.find((t) => t.at.x === q.x && t.at.y === q.y);
+          if (prev) prev.to = [...(prev.to ?? []), ...to];
+          else if (to.length) out.push({ at: q, to });
+        }
+      }
+      return out;
+    }
+    case 'whip':
+      return adjacent(s, here)
+        .filter((q) => !!enemyAt(s, q))
+        .map((at) => ({ at, to: deflectSpots(s, here, at) }))
+        .filter((t) => t.to.length > 0);
+    case 'carry':
+      if (u.carrying) return [];
+      return T(adjacent(s, here).filter((q) => !!unitAt(s, q)?.carryable && unitAt(s, q)?.side === 'ally'));
+    case 'drop':
+      return u.carrying ? T(adjacent(s, here).filter((q) => isOpen(s, q))) : [];
+    case 'lasso':
+    case 'item.rope':
+      return T(lineEnemies(s, here, 3, 2));
+    case 'pull':
+      return T(lineEnemies(s, here, 3, 2));
+    case 'trip':
+    case 'item.pickaxe':
+    case 'wind':
+    case 'bash':
+      return T(adjacent(s, here).filter((q) => !!enemyAt(s, q)));
+    case 'item.shovel':
+      return T(adjacent(s, here).filter((q) => {
+        const e = enemyAt(s, q);
+        return !!e && s.intents.some((i) => i.by === e.id);
+      }));
+    case 'item.crowbar':
+      return T(adjacent(s, here).filter((q) => !!enemyAt(s, q) || !!propAt(s, q)));
+    case 'bind':
+      return T(within(s, here, 2).filter((q) => !!enemyAt(s, q)?.down));
+    case 'heal':
+      return T(
+        within(s, here, 2).filter((q) => {
+          const a = unitAt(s, q);
+          return !!a && a.side === 'ally' && a.hp < a.maxHp;
+        }),
+      );
+    case 'thicket':
+      return T(within(s, here, 2).filter((q) => isOpen(s, q)));
+    case 'roots':
+      return T(within(s, here, 2).filter((q) => !!enemyAt(s, q)));
+    case 'birds':
+      return T(
+        within(s, here, 3).filter((q) => {
+          const e = enemyAt(s, q);
+          return !!e && !e.blind && s.intents.some((i) => i.by === e.id);
+        }),
+      );
+    case 'spear': {
+      const out: Pos[] = [];
+      for (const d of ALL_DIRS) {
+        const a = step(here, d);
+        if (enemyAt(s, a)) {
+          out.push(a);
+          continue;
+        }
+        if (!inBounds(s, a) || terrainAt(s, a) === 'wall' || propAt(s, a) || unitAt(s, a)) continue;
+        const b = step(here, d, 2);
+        if (enemyAt(s, b)) out.push(b);
+      }
+      return T(out);
+    }
+  }
+}
+
+/** 고른 대상이 정말 목록에 있는가 */
+export function isValidTarget(s: BattleState, u: Unit, skill: SkillId, at: Pos, to?: Pos): boolean {
+  const t = targetsFor(s, u, skill).find((x) => x.at.x === at.x && x.at.y === at.y);
+  if (!t) return false;
+  if (!t.to) return !to;
+  return !!to && t.to.some((q) => q.x === to.x && q.y === to.y);
+}
+
+/** 기술을 쓴다. 대상이 맞는지는 부르는 쪽(Battle)이 먼저 확인한다. */
+export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos): void {
+  const s = c.s;
+  const meta = SKILLS[skill];
+  const crest = () => {
+    if (!meta.glove) return false;
+    const hit = c.chance('crest', LUCK.crest[s.difficulty]);
+    if (hit) c.emit({ t: 'crest', id: u.id });
+    return hit;
+  };
+  const foe = unitAt(s, at);
+  const d = dirTo(u.pos, at);
+
+  switch (skill) {
+    case 'push': {
+      if (d === null) break;
+      const boost = crest();
+      if (foe) pushUnit(c, foe, d, boost ? 3 : 2, 1, boost);
+      else {
+        const o = propAt(s, at);
+        if (o) pushProp(c, o, d, boost ? 2 : 1);
+      }
+      break;
+    }
+    case 'throw': {
+      const o = propAt(s, at);
+      if (!o || !to) break;
+      throwProp(c, u, o, to, crest());
+      break;
+    }
+    case 'raise': {
+      const o = propAt(s, at);
+      if (!o || !to) break;
+      c.emit({ t: 'place', prop: o.id, from: { ...o.pos }, to: { ...to } });
+      o.pos = { ...to };
+      o.raised = true;
+      o.hp = Math.min(PROPS[o.kind].hp + 1, o.hp + 1);
+      break;
+    }
+    case 'ult': {
+      const o = propAt(s, at);
+      const dir = to ? dirTo(u.pos, to) : null;
+      if (!o || dir === null) break;
+      const tiles: Pos[] = [];
+      for (let k = 1; ; k++) {
+        const q = step(u.pos, dir, k);
+        if (!inBounds(s, q) || terrainAt(s, q) === 'wall') break;
+        tiles.push(q);
+      }
+      s.props = s.props.filter((p) => p.id !== o.id);
+      c.emit({ t: 'ult', id: u.id, tiles });
+      for (const q of tiles) {
+        const e = unitAt(s, q);
+        if (!e || e.side !== 'enemy') continue;
+        damage(c, e, 1, { crit: critFor(c) });
+        knockDown(c, e);
+        loseMorale(c, e, 2);
+      }
+      s.momentum = 0;
+      break;
+    }
+    case 'shout':
+    case 'whip': {
+      if (!foe || !to) break;
+      const helper = skill === 'whip' ? u : deflectors(s, u).find((a) => dist(a.pos, at) === 1);
+      if (!helper) break;
+      if (skill === 'shout') c.emit({ t: 'shout', id: u.id, ally: helper.id });
+      const sd = dirTo(at, to);
+      if (sd !== null) pushUnit(c, foe, sd, 2);
+      break;
+    }
+    case 'carry': {
+      if (!foe) break;
+      foe.carriedBy = u.id;
+      foe.moved = true;
+      foe.acted = true;
+      u.carrying = foe.id;
+      syncCarried(s, u);
+      c.emit({ t: 'carry', id: foe.id, by: u.id });
+      break;
+    }
+    case 'drop': {
+      if (!u.carrying) break;
+      const carried = getUnit(s, u.carrying);
+      carried.carriedBy = null;
+      carried.pos = { ...at };
+      u.carrying = null;
+      c.emit({ t: 'drop', id: carried.id, at: { ...at } });
+      break;
+    }
+    case 'lasso':
+    case 'item.rope': {
+      if (!foe) break;
+      pullUnit(c, u, foe, skill === 'lasso' && crest() ? 2 : 1, true);
+      break;
+    }
+    case 'trip':
+    case 'item.pickaxe': {
+      if (!foe) break;
+      damage(c, foe, 1, { crit: critFor(c) });
+      knockDown(c, foe);
+      break;
+    }
+    case 'item.shovel': {
+      if (!foe) break;
+      s.intents = s.intents.filter((i) => i.by !== foe.id);
+      c.emit({ t: 'cancel', id: foe.id, why: '흙먼지에 눈을 감았다' });
+      loseMorale(c, foe, 1);
+      break;
+    }
+    case 'item.crowbar': {
+      if (d === null) break;
+      if (foe) pushUnit(c, foe, d, 3);
+      else {
+        const o = propAt(s, at);
+        if (o) pushProp(c, o, d, 3);
+      }
+      break;
+    }
+    case 'bind': {
+      if (!foe) break;
+      foe.bound = 1;
+      c.emit({ t: 'bind', id: foe.id });
+      loseMorale(c, foe, 2);
+      break;
+    }
+    case 'heal': {
+      const a = unitAt(s, at);
+      if (!a) break;
+      a.hp = Math.min(a.maxHp, a.hp + 1);
+      c.emit({ t: 'heal', id: a.id, amount: 1 });
+      break;
+    }
+    case 'thicket': {
+      const id = s.nextPropId++;
+      s.props.push({ id, kind: 'bush', pos: { ...at }, hp: PROPS.bush.hp, raised: false });
+      c.emit({ t: 'spawnProp', prop: id, at: { ...at } });
+      break;
+    }
+    case 'roots': {
+      if (!foe) break;
+      if (foe.down) {
+        foe.bound = 1;
+        c.emit({ t: 'bind', id: foe.id });
+        loseMorale(c, foe, 2);
+      } else {
+        foe.rooted = true;
+        c.emit({ t: 'root', id: foe.id });
+        loseMorale(c, foe, 1);
+      }
+      break;
+    }
+    case 'birds': {
+      if (!foe) break;
+      foe.blind = true;
+      c.emit({ t: 'blind', id: foe.id });
+      break;
+    }
+    case 'pull': {
+      if (foe) pullUnit(c, u, foe, 2, false);
+      break;
+    }
+    case 'wind':
+    case 'bash': {
+      if (foe && d !== null) pushUnit(c, foe, d, 1);
+      break;
+    }
+    case 'spear': {
+      if (foe) damage(c, foe, 1, { crit: critFor(c) });
+      break;
+    }
+  }
+
+  if (meta.free) s.shoutUsed = true;
+  else {
+    u.acted = true;
+    u.moved = true;
+  }
+  if (meta.cooldown) u.cd[skill] = meta.cooldown + 1;
+  if (ITEM_SKILLS[skill]) u.item = null;
+}
+
+/**
+ * 던지기: 포물선으로 날아가 사이의 것은 넘는다. 떨어진 칸에
+ *  - 적: 1 피해(문양 +1) + 넘어짐, 사물은 한 칸 앞에 떨어진다(자리가 없으면 부서진다)
+ *  - 사물: 서로 1 피해, 한 칸 앞에 떨어진다
+ *  - 물·구덩이: 나무판·통나무는 다리, 나머지는 가라앉음
+ */
+function throwProp(c: Ctx, u: Unit, o: Prop, to: Pos, boost: boolean): void {
+  const s = c.s;
+  const from = { ...o.pos };
+  const d = dirTo(u.pos, to);
+  c.emit({ t: 'throw', prop: o.id, from, to: { ...to } });
+  o.raised = false;
+  const victim = unitAt(s, to);
+  const blocker = s.props.find((p) => p.id !== o.id && p.pos.x === to.x && p.pos.y === to.y) ?? null;
+  const landBack = () => {
+    const back = d === null ? null : step(to, ((d + 2) % 4) as Dir);
+    o.pos = { x: -1, y: -1 };
+    if (back && isOpen(s, back)) {
+      o.pos = back;
+      c.emit({ t: 'place', prop: o.id, from: { ...to }, to: back });
+      damageProp(c, o, 1);
+    } else removeProp(c, o, 'break');
+  };
+  if (victim) {
+    damage(c, victim, 1 + (boost ? 1 : 0), { crit: critFor(c) });
+    knockDown(c, victim);
+    landBack();
+    return;
+  }
+  if (blocker) {
+    damageProp(c, blocker, 1);
+    landBack();
+    return;
+  }
+  o.pos = { ...to };
+  const t = terrainAt(s, to);
+  if (t === 'water' || t === 'pit') {
+    if (PROPS[o.kind].bridge) {
+      s.terrain[to.y * s.w + to.x] = 'bridge';
+      s.props = s.props.filter((p) => p.id !== o.id);
+      c.emit({ t: 'bridge', at: { ...to }, prop: o.id });
+    } else removeProp(c, o, 'sink');
+  }
+}
