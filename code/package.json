@@ -1,7 +1,7 @@
 {
   "name": "gloved-demon",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "장갑을 낀 마족 — 누구의 손으로 (시험판)",
   "type": "module",
   "scripts": {

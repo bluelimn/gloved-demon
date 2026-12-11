@@ -1,6 +1,6 @@
 {
   "art": {
-    "received": 10,
+    "received": 19,
     "total": 56
   },
   "images": {
@@ -44,13 +44,53 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.chail.resolve": {
+      "file": "portrait/portrait.chail.resolve.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.chail.sad": {
+      "file": "portrait/portrait.chail.sad.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.chail.smile": {
       "file": "portrait/portrait.chail.smile.webp",
       "w": 800,
       "h": 1200
     },
+    "portrait.chail.surprise": {
+      "file": "portrait/portrait.chail.surprise.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.dorin.base": {
       "file": "portrait/portrait.dorin.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.elder_war.base": {
+      "file": "portrait/portrait.elder_war.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.hero_flame.base": {
+      "file": "portrait/portrait.hero_flame.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.hero_lion.base": {
+      "file": "portrait/portrait.hero_lion.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.hero_trident.base": {
+      "file": "portrait/portrait.hero_trident.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.kardan.base": {
+      "file": "portrait/portrait.kardan.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -66,6 +106,26 @@
     },
     "portrait.soen.base": {
       "file": "portrait/portrait.soen.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.soen.sad": {
+      "file": "portrait/portrait.soen.sad.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.soen.worry": {
+      "file": "portrait/portrait.soen.worry.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.soldier.base": {
+      "file": "portrait/portrait.soldier.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.tobi.base": {
+      "file": "portrait/portrait.tobi.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -114,6 +174,31 @@
       "w": 256,
       "h": 256
     },
+    "token.elder_war": {
+      "file": "token/token.elder_war.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.hero_flame": {
+      "file": "token/token.hero_flame.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.hero_lion": {
+      "file": "token/token.hero_lion.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.hero_trident": {
+      "file": "token/token.hero_trident.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.kardan": {
+      "file": "token/token.kardan.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.pei": {
       "file": "token/token.pei.webp",
       "w": 256,
@@ -126,6 +211,16 @@
     },
     "token.soen": {
       "file": "token/token.soen.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.soldier": {
+      "file": "token/token.soldier.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.tobi": {
+      "file": "token/token.tobi.webp",
       "w": 256,
       "h": 256
     }

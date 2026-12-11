@@ -9,14 +9,39 @@
     "sha": "201b2ee629e49116",
     "since": "2026-12-11"
   },
+  "portrait.chail.resolve": {
+    "file": "portrait.chail.resolve.png",
+    "sha": "506c696b53a1f750",
+    "since": "2026-12-11"
+  },
+  "portrait.chail.sad": {
+    "file": "portrait.chail.sad.png",
+    "sha": "deeb6d27ba2f275b",
+    "since": "2026-12-11"
+  },
   "portrait.chail.smile": {
     "file": "portrait.chail.smile.png",
     "sha": "5a3f017d5761a348",
     "since": "2026-12-11"
   },
+  "portrait.chail.surprise": {
+    "file": "portrait.chail.surprise.png",
+    "sha": "7f8e0821d9a62960",
+    "since": "2026-12-11"
+  },
   "portrait.dorin.base": {
     "file": "portrait.dorin.base.png",
     "sha": "9d93ed66bcedf1ed",
+    "since": "2026-12-11"
+  },
+  "portrait.elder_war.base": {
+    "file": "portrait.elder_war.base.png",
+    "sha": "cec52df7186e324e",
+    "since": "2026-12-11"
+  },
+  "portrait.kardan.base": {
+    "file": "portrait.kardan.base.png",
+    "sha": "db77d2f4c6baaa02",
     "since": "2026-12-11"
   },
   "portrait.pei.base": {
@@ -29,9 +54,29 @@
     "sha": "8e53e3743f8efcf8",
     "since": "2026-12-11"
   },
+  "portrait.set_heroes": {
+    "file": "portrait.set_heroes.png",
+    "sha": "d04616b5a8d6cf21",
+    "since": "2026-12-11"
+  },
   "portrait.soen.base": {
     "file": "portrait.soen.base.png",
     "sha": "432e63fdb551af74",
+    "since": "2026-12-11"
+  },
+  "portrait.soen.sad": {
+    "file": "portrait.soen.sad.png",
+    "sha": "8965ef726f69638c",
+    "since": "2026-12-11"
+  },
+  "portrait.soen.worry": {
+    "file": "portrait.soen.worry.png",
+    "sha": "d22143491b442cc8",
+    "since": "2026-12-11"
+  },
+  "portrait.tobi.base": {
+    "file": "portrait.tobi.base.png",
+    "sha": "b17ed021c131bb90",
     "since": "2026-12-11"
   },
   "prop.set_village": {

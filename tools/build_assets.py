@@ -10,7 +10,7 @@
   - 장면(cg)·배경(bg): 가운데를 5:3 으로 자르고(3:2 원본은 위아래가 5%씩 잘림) 가로 2000 이하로 줄여 WebP.
     frame 이 붙은 세로 그림은 자르지 않고 「액자」(흐린 확대 바탕 + 가운데 원본)로 만든다.
   - 초상화: 2:3 그대로 800×1200 으로 줄여 투명 WebP.
-  - 표정 편집 그림(alphaFrom): ChatGPT 가 투명 배경을 검게 채워 돌려주므로, 기본 초상화의 투명 윤곽을 그대로 씌운다.
+  - 표정 편집 그림(alphaFrom): ChatGPT 가 투명 배경을 검게 채워 돌려주므로, 기본 초상화의 투명 윤곽을 그대로 씌운다(기본 초상화가 단색 바탕이면 먼저 지운다).
     윤곽 안쪽(불투명)은 편집 그림의 색, 가장자리(반투명)는 기본 초상화의 색을 쓴다. 두 그림이 어긋나 있으면 경고한다.
   - 원본이 없는 키는 manifest 에 넣지 않는다 — 게임이 임시 그림(실루엣·어두운 바탕)을 대신 보여 준다.
   - 묶음 그림(sheet): 한 장에 여러 개를 그린 그림(소품 6개, 조연 4명)을 칸(grid)대로 잘라 keys 의 이름으로 낸다.
@@ -628,7 +628,11 @@ def main() -> int:
                     warn(key, f"기본 초상화({spec['alphaFrom']})가 아직 없어서 쓰지 못했다")
                     missing.append(key)
                     continue
-                img = apply_base_alpha(img, Image.open(base), key)
+                base_img = Image.open(base)
+                # 기본 초상화가 단색 바탕이면 그 바탕을 먼저 지워야 윤곽을 빌릴 수 있다
+                if not has_transparency(base_img.convert("RGBA")):
+                    base_img = remove_flat_background(base_img)
+                img = apply_base_alpha(img, base_img, key)
             elif not has_transparency(img.convert("RGBA")):
                 warn(key, "배경이 투명하지 않아 밝은 단색 바탕을 지웠다 — 머리카락·가장자리가 깨끗한지 확인")
                 img = remove_flat_background(img)
