@@ -73,6 +73,11 @@ export class DefenseScene extends Phaser.Scene {
   private aim!: Phaser.GameObjects.Arc;
   private panel: Phaser.GameObjects.Container | null = null;
   private panelSpot: string | null = null;
+  /** 지금 판의 내용(바뀔 때만 다시 그린다) */
+  private panelSig = '';
+  /** 아래 단추 줄의 상태(바뀔 때만 다시 그린다)와 쿨타임 글자 */
+  private barSig = '';
+  private cdTexts = new Map<AbilityId, Phaser.GameObjects.Text>();
   private rangeRing!: Phaser.GameObjects.Arc;
   private hud!: Phaser.GameObjects.Container;
   private bar!: Phaser.GameObjects.Container;
@@ -97,6 +102,9 @@ export class DefenseScene extends Phaser.Scene {
     this.pick = null;
     this.panel = null;
     this.panelSpot = null;
+    this.panelSig = '';
+    this.barSig = '';
+    this.cdTexts = new Map();
     this.foeViews = new Map();
     this.wallViews = new Map();
     this.towerViews = new Map();
@@ -560,6 +568,7 @@ export class DefenseScene extends Phaser.Scene {
     this.panel?.destroy();
     this.panel = null;
     this.panelSpot = null;
+    this.panelSig = '';
     this.rangeRing.setVisible(false);
   }
 
@@ -573,7 +582,6 @@ export class DefenseScene extends Phaser.Scene {
   private refreshPanel(): void {
     const spotId = this.panelSpot;
     if (!spotId) return;
-    this.panel?.destroy();
     const s = this.d.spot(spotId)!;
     const at = this.P(s.at);
     const t = this.d.towerAt(spotId);
@@ -614,6 +622,11 @@ export class DefenseScene extends Phaser.Scene {
       this.rangeRing.setPosition(at.x, at.y).setRadius(first ?? 1).setVisible(!!first);
     }
     const rowH = 58;
+    // 내용이 그대로면 판을 다시 만들지 않는다 — 누르는 도중에 단추가 바뀌면 탭이 사라진다(0.2초마다 부른다)
+    const sig = JSON.stringify([spotId, title, info, rows.map((r) => [r.label, r.note, r.ok, !!r.major])]);
+    if (this.panel && this.panelSig === sig) return;
+    this.panel?.destroy();
+    this.panelSig = sig;
     const ph = 96 + rows.length * (rowH + 8) + (t ? 24 : 0);
     let px = at.x + 46;
     if (px + pw > BX + 1000) px = at.x - 46 - pw;
@@ -833,41 +846,71 @@ export class DefenseScene extends Phaser.Scene {
     h.add(addText(this, 1112, 54, `난이도 ${DIFFICULTY_NAMES[d.opts.difficulty]}`, { size: 'tiny', color: COLORS.dim }));
   }
 
+  /**
+   * 아래 단추 줄. 단추는 상태(쓸 수 있음 · 고름 · 멈춤 · 빠르기)가 바뀔 때만 다시 만든다 —
+   * 0.2초마다 다시 만들면 누르는 도중에 단추가 바뀌어 탭이 사라진다. 쿨타임 숫자는 위에 얹은 글자만 바꾼다.
+   */
   private drawBar(): void {
     const b = this.bar;
-    b.removeAll(true);
-    if (this.ended) return;
     const d = this.d;
+    if (this.ended) {
+      b.removeAll(true);
+      this.cdTexts.clear();
+      this.barSig = '';
+      return;
+    }
     const btns = d.map.abilities
       .filter((id) => id !== 'bait' || d.canCast('bait') || d.baitUsed)
       .map((id) => {
         const a = ABILITIES[id];
-        const cd = d.cds[id] ?? 0;
-        const label = id === 'bait' && d.baitUsed ? '(미끼로 보냈다)' : cd > 0 ? `${a.name} (${Math.ceil(cd)})` : a.name;
-        const why = id === 'bait' ? '이미 보냈다' : a.ult ? `기세가 가득 차면 쓸 수 있다(${d.momentum}/${DEF.momentumMax})` : `${Math.ceil(cd)}초 뒤에 다시 쓸 수 있다`;
-        return { id, label, ok: d.canCast(id), why, major: !!a.ult && d.canCast(id) };
+        const label = id === 'bait' && d.baitUsed ? '(미끼로 보냈다)' : a.name;
+        return { id, label, ok: d.canCast(id), major: !!a.ult && d.canCast(id) };
       });
-    const n = btns.length;
-    const gap = 10;
-    const bw = Math.min(240, (760 - gap * (n - 1)) / n);
-    const left = 30 + bw / 2;
-    btns.forEach((x, i) => {
-      const on = this.pick === x.id;
-      b.add(
-        addButton(this, left + i * (bw + gap), BAR_Y, x.label, () => this.toggleAbility(x.id), {
-          width: bw,
-          height: 72,
-          size: x.label.length > 7 ? 'tiny' : 'small',
-          disabled: !x.ok && !on,
-          major: x.major,
-          highlight: on,
-          onDisabledTap: () => showToast(this, x.why),
-        }),
-      );
-    });
-    b.add(addButton(this, 880, BAR_Y, this.paused ? '▶ 계속' : 'Ⅱ 멈춤', () => this.togglePause(), { width: 160, height: 72, highlight: this.paused }));
-    b.add(addButton(this, 1045, BAR_Y, `빠르기 ${this.speed}×`, () => this.toggleSpeed(), { width: 150, height: 72, size: 'small' }));
-    b.add(addButton(this, 1190, BAR_Y, '메뉴', () => this.openMenu(), { width: 110, height: 72, size: 'small' }));
+    const sig = JSON.stringify([btns.map((x) => [x.id, x.label, x.ok, x.major]), this.pick, this.paused, this.speed]);
+    if (sig !== this.barSig) {
+      this.barSig = sig;
+      b.removeAll(true);
+      this.cdTexts.clear();
+      const n = btns.length;
+      const gap = 10;
+      const bw = Math.min(240, (760 - gap * (n - 1)) / n);
+      const left = 30 + bw / 2;
+      btns.forEach((x, i) => {
+        const on = this.pick === x.id;
+        const cx = left + i * (bw + gap);
+        b.add(
+          addButton(this, cx, BAR_Y, x.label, () => this.toggleAbility(x.id), {
+            width: bw,
+            height: 72,
+            size: x.label.length > 7 ? 'tiny' : 'small',
+            disabled: !x.ok && !on,
+            major: x.major,
+            highlight: on,
+            onDisabledTap: () => showToast(this, this.whyNot(x.id)),
+          }),
+        );
+        if (!ABILITIES[x.id].ult && x.id !== 'bait') {
+          const t = addText(this, cx + bw / 2 - 10, BAR_Y - 34, '', { size: 'tiny', bold: true, color: COLORS.quote, originX: 1 });
+          b.add(t);
+          this.cdTexts.set(x.id, t);
+        }
+      });
+      b.add(addButton(this, 880, BAR_Y, this.paused ? '▶ 계속' : 'Ⅱ 멈춤', () => this.togglePause(), { width: 160, height: 72, highlight: this.paused }));
+      b.add(addButton(this, 1045, BAR_Y, `빠르기 ${this.speed}×`, () => this.toggleSpeed(), { width: 150, height: 72, size: 'small' }));
+      b.add(addButton(this, 1190, BAR_Y, '메뉴', () => this.openMenu(), { width: 110, height: 72, size: 'small' }));
+    }
+    for (const [id, t] of this.cdTexts) {
+      const cd = d.cds[id] ?? 0;
+      t.setText(cd > 0 ? `${Math.ceil(cd)}초` : '');
+    }
+  }
+
+  /** 손을 지금 못 쓰는 까닭(누른 그때의 값으로) */
+  private whyNot(id: AbilityId): string {
+    const d = this.d;
+    if (id === 'bait') return '이미 보냈다';
+    if (ABILITIES[id].ult) return `기세가 가득 차면 쓸 수 있다(${d.momentum}/${DEF.momentumMax})`;
+    return `${Math.ceil(d.cds[id] ?? 0)}초 뒤에 다시 쓸 수 있다`;
   }
 
   private togglePause(): void {
