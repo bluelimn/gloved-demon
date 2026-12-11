@@ -10,6 +10,7 @@ import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
 import { chapterTitle, CHAPTERS, MINIGAMES, ROUTES } from '../story/routes';
 import { StoryRunner, type Beat, type ChoiceBeat, type ChoiceOption, type CommandBeat, type LineBeat, type Tags } from '../story/runner';
 import { addButton } from '../ui/button';
+import { Ambience } from '../ui/ambience';
 import { backdropPlaceholder, portraitPlaceholder } from '../ui/placeholder';
 import { openSettings } from '../ui/settings';
 import { addText } from '../ui/text';
@@ -49,6 +50,7 @@ export class StoryScene extends Phaser.Scene {
   private alive = false;
   private backdrop: Phaser.GameObjects.Image | null = null;
   private backdropKey: string | null = null;
+  private ambience!: Ambience;
   private slots: Record<Side, PortraitSlot | null> = { left: null, right: null };
   private nameplate!: Phaser.GameObjects.Container;
   private nameBg!: Phaser.GameObjects.Rectangle;
@@ -120,6 +122,7 @@ export class StoryScene extends Phaser.Scene {
     }
 
     this.add.image(0, 0, 'fx.vignette').setOrigin(0).setDisplaySize(W, H).setDepth(2);
+    this.ambience = new Ambience(this, 1);
     this.buildDialogBox();
     this.drawTopBar();
     this.wireInput();
@@ -502,6 +505,7 @@ export class StoryScene extends Phaser.Scene {
     if (old) this.tweens.add({ targets: old, alpha: 0, duration: 550, onComplete: () => old.destroy() });
     this.backdrop = img;
     this.backdropKey = key;
+    this.ambience.set(key);
     if (DEV_MODE && !hasAsset(key)) showToast(this, `그림 준비 중: ${key}`);
     trimTextures(this, [key, this.slots.left?.image.texture.key, this.slots.right?.image.texture.key]);
   }

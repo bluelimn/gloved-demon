@@ -11,6 +11,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { recordBattle } from '../game/bookshelf';
 import { DIFFICULTY_NAMES, fxOn, getOptions, setOptions } from '../options';
 import { addButton } from '../ui/button';
+import { burst } from '../ui/ambience';
 import { josa } from '../ui/josa';
 import { backdropPlaceholder } from '../ui/placeholder';
 import { openSettings } from '../ui/settings';
@@ -60,6 +61,8 @@ interface UnitView {
   ring: Phaser.GameObjects.Arc;
   hp: Phaser.GameObjects.Graphics;
   status: Phaser.GameObjects.Text;
+  /** 달아나는 중: 말 오른쪽 위의 작은 화살표(글자 꼬리표는 윗칸의 말과 겹친다) */
+  flee: Phaser.GameObjects.Container;
 }
 
 /**
@@ -139,6 +142,7 @@ export class BattleScene extends Phaser.Scene {
       ...(map.waves ?? []).flatMap((w) => w.units.map((u) => `token.${u.token}`)),
       ...Object.values(PROP_ART).map((a) => a?.key),
       ...Object.values(ITEM_ART),
+      'ui.glove_crest',
     ];
     void loadAssets(this, keys).then(() => {
       if (!this.alive) return;
@@ -246,9 +250,15 @@ export class BattleScene extends Phaser.Scene {
     const token = this.add.image(0, 0, tex).setDisplaySize(r * 2, r * 2);
     const hp = this.add.graphics();
     const status = addText(this, 0, -r - 6, '', { size: 'tiny', color: COLORS.quote, originX: 0.5, originY: 1, bold: true });
-    const root = this.add.container(0, 0, [shadow, ring, token, hp, status]);
+    const flee = this.add
+      .container(r * 0.78, -r * 0.78, [
+        this.add.circle(0, 0, 11, 0x1d2a17, 0.95).setStrokeStyle(2, 0x9fd68a),
+        addText(this, 0, 0, '↗', { size: 'tiny', color: '#9fd68a', bold: true, originX: 0.5, originY: 0.5, shadow: false }),
+      ])
+      .setVisible(false);
+    const root = this.add.container(0, 0, [shadow, ring, token, hp, status, flee]);
     this.world.add(root);
-    return { root, token, ring, hp, status };
+    return { root, token, ring, hp, status, flee };
   }
 
   /** 엔진 상태를 그대로 화면에 맞춘다(움직임 연출이 끝난 뒤마다) */
@@ -332,7 +342,7 @@ export class BattleScene extends Phaser.Scene {
     const enemyRing = u.fleeing ? 0x9fd68a : 0xe8826f;
     v.ring.setStrokeStyle(u.id === this.selected ? 5 : 4, u.id === this.selected ? 0xffffff : u.side === 'ally' ? (dim ? 0x4f6a7a : 0x8ec8ea) : enemyRing);
     const tags: string[] = [];
-    if (u.fleeing) tags.push('달아나는 중');
+    v.flee.setVisible(!!u.fleeing);
     if (u.down) tags.push('넘어짐');
     if (u.bound) tags.push('묶임');
     if (u.rooted) tags.push('뿌리');
@@ -1045,6 +1055,11 @@ export class BattleScene extends Phaser.Scene {
     if (fxOn()) this.cameras.main.shake(ms, power);
   }
 
+  /** 흙먼지(부딪힘 · 떨어짐 · 쓰러짐) */
+  private dust(x: number, y: number, count = 10): void {
+    burst(this, x, y + this.r * 0.5, { tint: [0xc8b896, 0xa89878, 0x8a7a64], count, speed: 90, life: 520, add: false, gravity: 160, scale: 1.8 });
+  }
+
   private unitPos(id: string): Pos {
     return this.battle.unit(id).pos;
   }
@@ -1107,6 +1122,7 @@ export class BattleScene extends Phaser.Scene {
           );
           this.sfx('thud');
           this.shake(90, 0.004);
+          this.dust(b.x, b.y);
           break;
         }
         case 'place': {
@@ -1116,22 +1132,35 @@ export class BattleScene extends Phaser.Scene {
           await this.tween(img, { x: c.x, y: c.y }, 170);
           break;
         }
-        case 'bump':
+        case 'bump': {
           this.sfx('thud');
           this.shake(80, 0.004);
+          const c = this.center(f.at);
+          this.dust(c.x, c.y);
           break;
+        }
         case 'hit': {
           const v = this.unitViews.get(f.id);
           const u = this.battle.unit(f.id);
           this.sfx(f.crit ? 'crit' : 'hit');
           const text = f.crit ? `강타! -${f.dmg}` : `-${f.dmg}`;
           const color = u.side === 'ally' ? '#ff8a7a' : '#ffe08a';
+          const at = v ? { x: v.root.x, y: v.root.y } : this.center(u.pos);
+          const sparks = u.side === 'ally' ? [0xff6a5a, 0xff9a80] : [0xffd27a, 0xff9a52, 0xfff0c0];
+          burst(this, at.x, at.y, { tint: sparks, count: f.crit ? 26 : 12, speed: f.crit ? 230 : 140, life: f.crit ? 520 : 380 });
           if (v) {
             v.token.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
             this.time.delayedCall(70, () => v.token.clearTint().setTintMode(Phaser.TintModes.MULTIPLY));
             this.floatXY(v.root.x, v.root.y - this.r, text, color, f.crit ? 'body' : 'small');
           } else this.float(u.pos, text, color, f.crit ? 'body' : 'small');
           this.shake(f.crit ? 140 : 70, f.crit ? 0.008 : 0.004);
+          if (f.crit && fxOn()) {
+            // 강타: 잠깐 멈췄다 가는 손맛 + 하얀 고리
+            const ring = this.add.circle(at.x, at.y, this.r * 0.8, 0xffffff, 0).setStrokeStyle(4, 0xfff4d8).setDepth(14);
+            this.tweens.add({ targets: ring, scale: 2.2, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
+            this.cameras.main.flash(70, 255, 236, 200);
+            await delay(this, 70);
+          }
           await delay(this, fast ? 40 : 90);
           break;
         }
@@ -1221,6 +1250,14 @@ export class BattleScene extends Phaser.Scene {
           if (v) {
             const ring = this.add.circle(v.root.x, v.root.y, this.r, 0xf0c56c, 0).setStrokeStyle(5, 0xf0c56c).setDepth(13);
             this.tweens.add({ targets: ring, scale: 2.4, alpha: 0, duration: 520, onComplete: () => ring.destroy() });
+            burst(this, v.root.x, v.root.y, { tint: [0xf0c56c, 0xffe8a8], count: 16, speed: 120, life: 560, scale: 1.1 });
+            if (this.textures.exists('ui.glove_crest') && fxOn()) {
+              // 장갑 손등 문양(그림이 오면): 말 위로 떠올랐다 사라진다
+              const crest = this.add.image(v.root.x, v.root.y - this.r, 'ui.glove_crest').setDepth(14).setBlendMode(Phaser.BlendModes.ADD);
+              crest.setScale((this.r * 1.6) / crest.width).setAlpha(0);
+              this.tweens.add({ targets: crest, alpha: 0.95, y: crest.y - 14, duration: 180 });
+              this.tweens.add({ targets: crest, alpha: 0, scale: crest.scale * 1.5, delay: 360, duration: 360, onComplete: () => crest.destroy() });
+            }
           }
           this.float(this.unitPos(f.id), '문양의 떨림!', COLORS.quote, 'body');
           await delay(this, 260);
@@ -1232,6 +1269,7 @@ export class BattleScene extends Phaser.Scene {
           const word =
             f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? (u.side === 'enemy' ? '' : '탈출!') : f.why === 'fell' ? '' : '쓰러짐';
           if (word) this.float(u.pos, word, f.why === 'ko' ? '#ff8a7a' : '#9fd68a', 'body');
+          if (v && f.why === 'ko') this.dust(v.root.x, v.root.y, 18);
           if (v && f.why !== 'fell') await this.tween(v.root, { alpha: 0, y: v.root.y - 20 }, 360);
           if (v) v.root.setVisible(false).setAlpha(1);
           break;
@@ -1317,11 +1355,16 @@ export class BattleScene extends Phaser.Scene {
           break;
         case 'morale':
           break;
-        case 'ult':
+        case 'ult': {
           await this.cutIn(f.name ?? '헤라클레스의 일손', `portrait.${this.battle.unit(f.id).token}.base`);
           this.sfx('ult');
           this.shake(300, 0.012);
+          for (const p of f.tiles.slice(0, 16)) {
+            const c = this.center(p);
+            burst(this, c.x, c.y, { tint: [0xf0c56c, 0xffe8a8, 0xffffff], count: 8, speed: 160, life: 500 });
+          }
           break;
+        }
         case 'shout':
           this.sfx('catch');
           this.float(this.unitPos(f.id), '흘려요!', COLORS.quote, 'body');

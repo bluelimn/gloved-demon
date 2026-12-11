@@ -330,7 +330,7 @@ const B03: MapDef = {
       done: (s) => s.tokens > 0 || s.units.some((u) => u.fleeing),
     },
     {
-      text: '달아나는 오크(초록 테두리)는 공격하지 않는다. 쫓아가 벨지, 판 밖으로 보내 줄지는 아서가 정한다.',
+      text: '달아나는 오크(초록 테두리 · ↗)는 공격하지 않는다. 쫓아가 벨지, 판 밖으로 보내 줄지는 아서가 정한다.',
       done: (s) => s.stats.spared + s.stats.cutFleeing > 0,
     },
     {

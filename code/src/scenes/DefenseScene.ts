@@ -8,6 +8,7 @@ import { FOES, MATERIALS, type AbilityId, type Ally, type Barricade, type DefFx,
 import { recordBattle } from '../game/bookshelf';
 import { DIFFICULTY_NAMES, fxOn, getOptions, setOptions } from '../options';
 import { addButton } from '../ui/button';
+import { burst } from '../ui/ambience';
 import { josa } from '../ui/josa';
 import { backdropPlaceholder } from '../ui/placeholder';
 import { addText } from '../ui/text';
@@ -263,6 +264,8 @@ export class DefenseScene extends Phaser.Scene {
             const color = f.by === 'magic' ? '#d7b0ff' : f.by === 'ally' ? '#ffe08a' : '#ffd27a';
             this.floatAt(v.x, v.y - 30, f.crit ? `강타 -${f.dmg}` : `-${f.dmg}`, color);
             this.tweens.add({ targets: v, scale: 1.15, duration: 60, yoyo: true });
+            const tint = f.by === 'magic' ? [0xd7b0ff, 0x9a6ad8] : [0xffd27a, 0xff9a52];
+            burst(this, v.x, v.y, { tint, count: f.crit ? 16 : 6, speed: f.crit ? 160 : 100, life: 320, depth: 12 });
           }
           playSfx('hit', { volume: 0.6 });
           break;
@@ -273,6 +276,7 @@ export class DefenseScene extends Phaser.Scene {
           if (v) {
             if (f.t === 'bossDown') this.bossAt = { x: v.x, y: v.y };
             this.foeViews.delete(f.uid);
+            burst(this, v.x, v.y + 10, { tint: [0xc8b896, 0xa89878], count: 10, speed: 80, life: 480, add: false, gravity: 140, scale: 1.6, depth: 12 });
             this.tweens.add({ targets: v, alpha: 0, scale: 0.5, duration: 280, onComplete: () => v.destroy() });
           }
           break;
@@ -291,6 +295,7 @@ export class DefenseScene extends Phaser.Scene {
           playSfx('thud', { pitch: 1.2 });
           const p = this.P(this.d.pointAt(f.lane, f.d));
           this.floatAt(p.x, p.y - 30, '막이가 부서졌다', '#ffc070');
+          burst(this, p.x, p.y, { tint: [0x9a7a52, 0xc8a070, 0x6e5636], count: 14, speed: 130, life: 520, add: false, gravity: 200, scale: 1.7, depth: 12 });
           break;
         }
         case 'roll':
@@ -317,6 +322,7 @@ export class DefenseScene extends Phaser.Scene {
           const p = this.P(f.at);
           const ring = this.add.circle(p.x, p.y, f.r, 0x5a2a8a, 0.45).setStrokeStyle(4, 0xd7b0ff).setDepth(9);
           this.tweens.add({ targets: ring, scale: 0.4, alpha: 0, duration: big ? 700 : 450, ease: 'Cubic.easeIn', onComplete: () => ring.destroy() });
+          burst(this, p.x, p.y, { tint: [0xd7b0ff, 0x7a4ab8, 0xffffff], count: big ? 34 : 14, speed: big ? 260 : 150, life: big ? 640 : 420, depth: 12 });
           if (fxOn()) this.cameras.main.shake(big ? 320 : 160, big ? 0.012 : 0.006);
           break;
         }

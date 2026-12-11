@@ -5,6 +5,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { loadSave, rewindTo, storeSave } from '../game/save';
 import { ENDINGS } from '../story/routes';
 import { addButton } from '../ui/button';
+import { airOf, Ambience } from '../ui/ambience';
 import { addText } from '../ui/text';
 import { fitCamera } from '../viewport';
 import { addEmbers } from './TitleScene';
@@ -32,7 +33,8 @@ export class EndingScene extends Phaser.Scene {
         img.setScale(Math.max(W / img.width, H / img.height));
       }
       this.add.image(0, 0, 'fx.vignette').setOrigin(0).setDisplaySize(W, H);
-      addEmbers(this, 1);
+      if (airOf(cg)) new Ambience(this, 1).set(cg);
+      else addEmbers(this, 1);
       const kind = addText(this, W / 2, H / 2 - 150, def?.kind ?? '엔딩', { size: 'small', color: COLORS.accent, originX: 0.5 }).setAlpha(0);
       const name = addText(this, W / 2, H / 2 - 100, `「${def?.name ?? data.id}」`, { size: 'title', bold: true, color: COLORS.quote, originX: 0.5 }).setAlpha(0);
       const note = addText(this, W / 2, H / 2 + 6, '이 엔딩이 흐름도에 새겨졌다.', { size: 'small', color: COLORS.silver, originX: 0.5 }).setAlpha(0);

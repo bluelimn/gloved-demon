@@ -1,4 +1,8 @@
 {
+  "art": {
+    "received": 10,
+    "total": 56
+  },
   "images": {
     "bg.village_ditch": {
       "file": "bg/bg.village_ditch.webp",

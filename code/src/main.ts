@@ -1,9 +1,10 @@
 import * as Phaser from 'phaser';
-import { registerSW } from 'virtual:pwa-register';
 import { installAudioUnlock } from './audio';
 import { DEV_MODE } from './config';
 import { loadFonts } from './fonts';
 import { flushShelf } from './game/bookshelf';
+import { installPwa } from './pwa';
+import { ArtCheckScene } from './scenes/ArtCheckScene';
 import { BootScene } from './scenes/BootScene';
 import { BattleScene } from './scenes/BattleScene';
 import { BellScene } from './scenes/BellScene';
@@ -68,6 +69,7 @@ async function start(): Promise<void> {
       ChapterEndScene,
       EndingScene,
       FlowScene,
+      ArtCheckScene,
     ],
   });
   installViewport(game);
@@ -78,5 +80,5 @@ async function start(): Promise<void> {
   if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
 }
 
-registerSW({ immediate: true });
+installPwa();
 void start();

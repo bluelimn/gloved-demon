@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { artProgress } from '../assets';
 import { playBgm } from '../audio';
 import { BATTLES } from '../battle/maps';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH, VERSION } from '../config';
@@ -7,12 +8,33 @@ import { battleRecord } from '../game/bookshelf';
 import { formatPlayTime, loadSave } from '../game/save';
 import { activeSlot } from '../game/storage';
 import { DIFFICULTY_NAMES, fxOn, getOptions } from '../options';
+import { applyUpdate, onUpdateReady, takeNewArt } from '../pwa';
 import { chapterTitle } from '../story/routes';
+import { speakerNameOf } from '../story/speakers';
 import { addButton } from '../ui/button';
 import { backdropPlaceholder } from '../ui/placeholder';
 import { openSettings } from '../ui/settings';
 import { addText } from '../ui/text';
+import { showToast } from '../ui/toast';
 import { fitCamera } from '../viewport';
+
+/** 새로 들어온 그림 키들 → 「카르단 · 토비 · 장면 2」 */
+export function describeNewArt(keys: string[]): string {
+  const counts = new Map<string, number>();
+  for (const key of keys) {
+    const [kind, id, face] = key.split('.');
+    let label: string;
+    if (kind === 'portrait') {
+      const name = speakerNameOf(id);
+      label = name === id ? '인물' : face && face !== 'base' ? `${name}(표정)` : name;
+    } else {
+      label = ({ cg: '장면', bg: '배경', prop: '소품', ui: '문양', title: '타이틀' } as Record<string, string>)[kind] ?? '그림';
+    }
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const parts = [...counts].map(([label, n]) => (n > 1 ? `${label} ${n}` : label));
+  return parts.length > 4 ? `${parts.slice(0, 4).join(' · ')} …` : parts.join(' · ');
+}
 
 /** 「Ken Burns」: 정지 그림을 천천히 밀고 당긴다(설계서 8.1). 그림을 화면에 꽉 차게 놓고 돌려준다. */
 export function addBackdrop(scene: Phaser.Scene, key: string, depth = 0): Phaser.GameObjects.Image {
@@ -95,13 +117,27 @@ export class TitleScene extends Phaser.Scene {
       }).setDepth(3);
     }
     if (DEV_MODE) {
-      addButton(this, 250, 330 + 5 * 68, '연습 (시험용)', () => this.openPractice(), { width: 300, height: 52, size: 'small' }).setDepth(3);
+      addButton(this, 174, 330 + 5 * 68, '연습', () => this.openPractice(), { width: 148, height: 52, size: 'small' }).setDepth(3);
+      addButton(this, 326, 330 + 5 * 68, '그림 점검', () => this.leave(() => this.scene.start('ArtCheck')), { width: 148, height: 52, size: 'small' }).setDepth(3);
     }
 
-    addText(this, GAME_WIDTH - 20, GAME_HEIGHT - 16, VERSION, { size: 'tiny', color: COLORS.dim, originX: 1, originY: 1 }).setDepth(3);
+    const prog = artProgress();
+    const label = prog && prog.received < prog.total ? `${VERSION} · 그림 ${prog.received}/${prog.total}` : VERSION;
+    addText(this, GAME_WIDTH - 20, GAME_HEIGHT - 16, label, { size: 'tiny', color: COLORS.dim, originX: 1, originY: 1 }).setDepth(3);
     if (DEV_MODE) addText(this, GAME_WIDTH - 20, 16, '시험용 기능 켬', { size: 'tiny', color: COLORS.dim, originX: 1 }).setDepth(3);
     this.cameras.main.fadeIn(700, 0, 0, 0);
     playBgm('title');
+
+    const fresh = takeNewArt();
+    if (fresh.length) this.time.delayedCall(900, () => showToast(this, `새 그림 ${fresh.length}장: ${describeNewArt(fresh)}`, 3200));
+    // 플레이 중에 받은 새 버전은 타이틀에서만 켠다(설계서 12.5)
+    const stop = onUpdateReady(() => {
+      this.time.delayedCall(fresh.length ? 3600 : 600, () => {
+        showToast(this, '새 버전이 도착했다 — 다시 불러온다', 1400);
+        this.time.delayedCall(1300, applyUpdate);
+      });
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
   }
 
   private leave(next: () => void): void {

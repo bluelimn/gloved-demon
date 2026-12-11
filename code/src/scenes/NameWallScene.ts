@@ -53,10 +53,11 @@ export class NameWallScene extends Phaser.Scene {
       return;
     }
     const slab = this.add.rectangle(x, y, 236, 300, 0x2a2621, 1).setStrokeStyle(2, COLORS.accentHex).setInteractive({ useHandCursor: true });
-    addText(this, x, y - 40, s.name, { size: 'title', bold: true, color: '#e6d3ad', originX: 0.5, originY: 0.5 });
-    addText(this, x, y + 30, s.role, { size: 'tiny', color: COLORS.accent, originX: 0.5, originY: 0.5 });
-    addText(this, x, y + 90, s.about, { size: 'tiny', color: COLORS.silver, originX: 0.5, originY: 0.5, align: 'center', lineSpacing: 4 });
-    addText(this, x, y + 130, this.progressOf(s.id), { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5 });
+    addText(this, x, y - 72, s.name, { size: 'title', bold: true, color: '#e6d3ad', originX: 0.5, originY: 0.5 });
+    addText(this, x, y - 14, s.role, { size: 'tiny', color: COLORS.accent, originX: 0.5, originY: 0.5 });
+    addText(this, x, y + 46, s.about, { size: 'tiny', color: COLORS.silver, originX: 0.5, originY: 0.5, align: 'center', lineSpacing: 4 });
+    this.add.rectangle(x, y + 94, 168, 1, COLORS.accentHex, 0.35);
+    addText(this, x, y + 120, this.progressOf(s.id), { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5 });
     this.tweens.add({ targets: slab, alpha: 0.86, duration: 1400, yoyo: true, repeat: -1 });
     slab.on('pointerup', () => {
       playSfx('carve');

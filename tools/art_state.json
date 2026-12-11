@@ -1,0 +1,52 @@
+{
+  "bg.village_ditch": {
+    "file": "bg.village_ditch.png",
+    "sha": "aff1e8ef98898802",
+    "since": "2026-12-11"
+  },
+  "portrait.chail.base": {
+    "file": "portrait.chail.base.png",
+    "sha": "201b2ee629e49116",
+    "since": "2026-12-11"
+  },
+  "portrait.chail.smile": {
+    "file": "portrait.chail.smile.png",
+    "sha": "5a3f017d5761a348",
+    "since": "2026-12-11"
+  },
+  "portrait.dorin.base": {
+    "file": "portrait.dorin.base.png",
+    "sha": "9d93ed66bcedf1ed",
+    "since": "2026-12-11"
+  },
+  "portrait.pei.base": {
+    "file": "portrait.pei.base.png",
+    "sha": "c0d3e6486c0bbb00",
+    "since": "2026-12-11"
+  },
+  "portrait.sarai.base": {
+    "file": "portrait.sarai.base.png",
+    "sha": "8e53e3743f8efcf8",
+    "since": "2026-12-11"
+  },
+  "portrait.soen.base": {
+    "file": "portrait.soen.base.png",
+    "sha": "432e63fdb551af74",
+    "since": "2026-12-11"
+  },
+  "prop.set_village": {
+    "file": "prop.set_village.png",
+    "sha": "a6e9b5a6ef9777d7",
+    "since": "2026-12-11"
+  },
+  "ref.chail": {
+    "file": "ref.chail.png",
+    "sha": "e89dc9c0663add9c",
+    "since": "2026-12-11"
+  },
+  "ref.soen": {
+    "file": "ref.soen.png",
+    "sha": "f87b54460ed2f5d4",
+    "since": "2026-12-11"
+  }
+}

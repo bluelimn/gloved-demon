@@ -12,7 +12,23 @@ interface Entry {
   h: number;
 }
 
-const manifest = manifestJson as { images: Record<string, Entry> };
+const manifest = manifestJson as { art?: { received: number; total: number }; images: Record<string, Entry> };
+
+/** 그림 주문 진행(받은 그림 수 / 주문한 그림 수). 그림 처리 스크립트가 manifest 에 적는다. */
+export function artProgress(): { received: number; total: number } | null {
+  return manifest.art ?? null;
+}
+
+/** 키의 원본 크기(manifest 기준). 없으면 null. */
+export function assetSize(key: string): { w: number; h: number } | null {
+  const e = manifest.images[key];
+  return e ? { w: e.w, h: e.h } : null;
+}
+
+/** 지금 게임에 들어 있는 그림 키 전부 */
+export function allImageKeys(): string[] {
+  return Object.keys(manifest.images);
+}
 
 const urls = import.meta.glob<string>('../../img/**/*.webp', { eager: true, query: '?url', import: 'default' });
 

@@ -2,7 +2,7 @@
 export const GAME_WIDTH = 1280;
 export const GAME_HEIGHT = 768;
 
-export const VERSION = '시험판 v0.2 · G2';
+export const VERSION = `시험판 v${__APP_VERSION__}`;
 
 /**
  * 시험용 기능(미니게임 결과 고르기, 그림 키 표시, FPS 등)을 보이는가.
