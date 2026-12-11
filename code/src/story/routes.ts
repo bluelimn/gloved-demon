@@ -65,11 +65,26 @@ export function routeChapters(route: RouteId): string[] {
 /**
  * 미니게임(설계서 6.9). scene = 따로 여는 놀이 화면. 말장난(MG02)은 선택지에 붙는 제한 시간(@timed)이라 화면이 없다.
  * results = 0·1·2 결과 이름. 「미니게임 건너뛰기」를 켜면 1(보통)로 처리한다.
+ * outs = 결과 말고 대본에 돌려주는 값(`@minigame ID 결과변수 이름=변수`): 나올 수 있는 값들과 건너뛸 때의 값.
  */
-export const MINIGAMES: Record<string, { name: string; how: string; scene: string | null; results: [string, string, string] }> = {
-  MG01: { name: '할당량', how: '움직이는 눈금이 초록 칸에 올 때 탭해 도랑을 판다', scene: 'Quota', results: ['흙이 사방으로', '그럭저럭', '깔끔하게'] },
+export interface MinigameDef {
+  name: string;
+  how: string;
+  scene: string | null;
+  results: [string, string, string];
+  outs?: Record<string, { values: number[]; skip: number }>;
+}
+
+export const MINIGAMES: Record<string, MinigameDef> = {
+  MG01: { name: '할당량', how: '물이 차오르기 전에, 움직이는 눈금이 초록 칸에 올 때 탭해 도랑 열 삽을 판다', scene: 'Quota', results: ['흙이 사방으로', '그럭저럭', '깔끔하게'] },
   MG02: { name: '말장난', how: '제한 시간 안에 받아칠 말을 고른다', scene: null, results: ['싱겁게', '배짱 있게', '멋지게'] },
-  MG03: { name: '두 번째 종', how: '불타는 마을을 달려 기둥을 피하고 사람들을 구한다', scene: 'Bell', results: ['거의 못 구함', '몇 사람을 구함', '여럿을 구함'] },
+  MG03: {
+    name: '두 번째 종',
+    how: '쫓아오는 불길보다 빨리 달려, 기둥을 피하고 불길에 갇힌 사람을 구한다',
+    scene: 'Bell',
+    results: ['거의 못 구함', '몇 사람을 구함', '여럿을 구함'],
+    outs: { warriors: { values: [0, 1, 2], skip: 1 } },
+  },
 };
 
 /** 엔딩(설계서 4.4). chapter = 그 엔딩으로 갈라지는 큰 선택이 있는 장(돌아가기용). hint = 아직 못 본 엔딩의 한 줄 힌트 */

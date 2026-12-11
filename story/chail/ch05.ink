@@ -1,5 +1,5 @@
 // 5장. 물러나는 자들 — 원작 story/ch05_those_who_retreat.md
-// B02 돌파전: 함께 싸우는 늙은 전사 수 = 3장 MG03 에서 구한 수
+// B02 돌파전: 함께 싸우는 늙은 전사 수 = 3장 MG03 에서 실제로 구한 늙은 전사 수
 
 === ch05 ===
 @chapter ch05 # bg: bg.village_square # bgm: battle # cg: none
@@ -13,7 +13,7 @@
 사라이가 빛의 채찍을 휘두르는 방식이 눈에 들어왔다. 채찍은 늘 같은 방향으로, 적의 무기를 막아낸 뒤 옆으로 흘려보내고 있었다.
 그 흘려보내는 방향에는, 마침 부서진 마차에서 떨어져 나온 나무 바퀴 하나가 놓여 있었다.
 차일: 사라이! 다음 거 왼쪽으로 흘려요! # quote # face: resolve
-@battle B02 b02 warriors=mg_bell
+@battle B02 b02 warriors=mg_warriors
 -> after
 
 = after

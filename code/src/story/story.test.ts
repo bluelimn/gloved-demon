@@ -133,6 +133,11 @@ function explore(route: RouteId): Exploration {
         break;
       case 'minigame':
         if (!MINIGAMES[id]) fail(`미니게임 없음: ${id}`);
+        for (const kv of b.args.slice(2)) {
+          const [k] = kv.split('=');
+          if (!/^\w+=\w+$/.test(kv)) fail(`돌려받는 값은 이름=변수: ${kv}`);
+          else if (!MINIGAMES[id]?.outs?.[k]) fail(`${id} 가 돌려주지 않는 값: ${k}`);
+        }
         break;
       case 'battle':
       case 'defense':
@@ -155,7 +160,16 @@ function explore(route: RouteId): Exploration {
     if (b.type !== 'command') return null;
     const [id, varName] = b.args;
     const setTo = (values: Array<number | string>) => values.map((v) => () => r.setVar(varName, v));
-    if (b.name === 'minigame' && varName) return setTo([0, 1, 2]);
+    if (b.name === 'minigame' && varName) {
+      // 결과(0·1·2) × 돌려받는 값들(outs)의 모든 짝
+      let combos: Array<Array<[string, number]>> = [0, 1, 2].map((x) => [[varName, x]]);
+      for (const kv of b.args.slice(2)) {
+        const [k, v] = kv.split('=');
+        const values = MINIGAMES[id]?.outs?.[k]?.values ?? [0];
+        combos = combos.flatMap((c) => values.map((x): Array<[string, number]> => [...c, [v, x]]));
+      }
+      return combos.map((c) => () => c.forEach(([n, x]) => r.setVar(n, x)));
+    }
     if ((b.name === 'battle' || b.name === 'defense') && varName) {
       const map = b.name === 'battle' ? BATTLES[id] : DEFENSES[id];
       return setTo(Object.keys(map?.results ?? { 1: '' }).map(Number));

@@ -21,6 +21,8 @@ VAR names = 0
 VAR mg_quota = -1
 VAR kardan_pun = -1
 VAR mg_bell = -1
+// 3장 MG03 에서 실제로 구한 늙은 전사 수(그라브 · 모르크) — D01 · B02 에서 함께 싸운다
+VAR mg_warriors = 0
 VAR spirit_pun = -1
 VAR end_dig = -1
 // 전투·디펜스전 결과(이기면 1 이상)

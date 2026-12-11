@@ -3,61 +3,44 @@ import { LUCK } from '../battle/rules';
 import type { Difficulty } from '../battle/types';
 import { josa } from '../ui/josa';
 import {
+  ABILITIES,
   FOES,
-  MATERIALS,
+  TOWERS,
+  type AbilityId,
   type Ally,
   type Barricade,
   type DefenseMapDef,
   type DefenseResult,
   type DefFx,
-  type Ditch,
   type Foe,
-  type Material,
-  type MaterialKind,
   type Pt,
   type Spawn,
+  type SpotDef,
+  type Tower,
+  type TowerKind,
+  type Zone,
 } from './types';
 
 /** 디펜스전 수치(설계서 6.12) */
 export const DEF = {
   /** 적이 막이 앞 이만큼에서 멈춘다 */
   block: 14,
-  rollDmg: 2,
-  rollStun: 2.5,
-  ditchDelay: 6,
-  ditchDelayCrest: 9,
-  /** 도랑은 길 입구 쪽 이 비율까지 */
-  ditchZone: 0.32,
-  ditchSlow: 0.45,
-  ditchTime: 14,
-  ditchCd: 22,
-  ultDmg: 2,
-  ultStun: 3,
-  ultPush: 0.15,
-  momentumMax: 8,
-  busyPlace: 1.6,
-  busyRoll: 1.0,
-  busyDitch: 1.8,
-  /** 마왕의 손: 결계 · 짓누르기 · 붕괴 · 미끼 */
-  busyCast: 0.5,
-  barrierHp: 14,
-  barrierCd: 15,
-  crushR: 95,
-  crushDmg: 1,
-  crushStun: 2.5,
-  crushCd: 9,
-  collapseR: 150,
-  collapseDmg: 4,
-  collapseStun: 4,
+  /** 필살기에 드는 기세(쓰러뜨린 수) */
+  momentumMax: 10,
   baitDelay: 14,
   baitStun: 3,
   baitPush: 0.2,
-  dropMin: 16,
-  dropMax: 22,
+  /** 정찰(린덴차인 곁)이 있으면 얻는 자원 배수 */
+  scoutBounty: 1.3,
+  /** 팔면 돌려받는 비율 */
+  refund: 0.5,
   /** 지킬 곳에 닿은 적의 피해 배수 */
   goalMult: 2,
   storySpeed: 0.78,
   storyGoal: 4,
+  storyGold: 1.5,
+  /** 「어려움」: 적의 체력 배수 */
+  hardHp: 1.3,
 } as const;
 
 export interface DefenseOptions {
@@ -69,36 +52,36 @@ export interface DefenseOptions {
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /**
- * 실시간 디펜스전 한 판. 화면은 매 프레임 step(dt)을 부르고 돌려받은 DefFx 를 그린다.
- * 차일의 손: place(막이 세우기) · roll(굴리기) · ditch(도랑 파기: 물결 늦추기) · ult(헤라클레스의 일손).
- * 마왕의 손: barrier(결계: 강자만 막음) · crush(중력 짓누르기) · collapse(중력 붕괴, 필살기) · bait(린덴차인을 미끼로).
+ * 실시간 디펜스전 한 판(타워 디펜스). 화면은 매 프레임 step(dt)을 부르고 돌려받은 DefFx 를 그린다.
+ *  - 적을 쓰러뜨리면 자원(D01 자재 · D02 마력)이 들어오고, 몇 초마다 조금씩도 들어온다.
+ *  - build(자리, 탑) · upgrade(탑) · sell(탑). 길 위 자리에는 막이 · 결계, 길가 자리에는 치는 탑.
+ *  - cast(손, 자리): 탭한 곳 둘레에 미치는 주인공의 손. 필살기는 기세가 차야 한다. 미끼는 자리를 고르지 않는다.
  */
 export class Defense {
   t = 0;
   goalHp: number;
   readonly goalMax: number;
+  gold: number;
   foes: Foe[] = [];
   barricades: Barricade[] = [];
-  materials: Material[] = [];
+  towers: Tower[] = [];
   allies: Ally[];
   spawns: Spawn[] = [];
-  ditches: Ditch[] = [];
-  ditchCd = 0;
-  barrierCd = 0;
-  crushCd = 0;
+  zones: Zone[] = [];
+  readonly cds: Partial<Record<AbilityId, number>> = {};
   momentum = 0;
-  busyUntil = 0;
   baitUsed = false;
   /** 우두머리를 꺾었다(마법으로 꺾어도 다음 step 에서 승리가 정해진다) */
   bossDefeated = false;
   /** 쓰러진 아군 id */
   readonly lost: string[] = [];
   result: DefenseResult | null = null;
-  readonly stats = { ditches: 0, rolls: 0, placed: 0, through: 0, kills: 0, casts: 0 };
+  readonly stats = { built: 0, upgrades: 0, sold: 0, through: 0, kills: 0, casts: 0, earned: 0 };
   readonly totalSpawns: number;
+  readonly spots: SpotDef[];
   private uid = 1;
-  private nextDrop: number;
   private seq = 0;
+  private trickleAt: number;
   private readonly lens: Record<string, number> = {};
   private readonly seed: number;
 
@@ -107,17 +90,23 @@ export class Defense {
     readonly opts: DefenseOptions,
   ) {
     this.seed = (opts.seed ?? 1) >>> 0;
-    this.goalMax = map.goal.hp + (opts.difficulty === 'story' ? DEF.storyGoal : 0);
+    const story = opts.difficulty === 'story';
+    this.goalMax = map.goal.hp + (story ? DEF.storyGoal : 0);
     this.goalHp = this.goalMax;
+    this.gold = Math.round(map.currency.start * (story ? DEF.storyGold : 1));
+    this.trickleAt = map.currency.trickle.every;
     for (const l of map.lanes) {
       let len = 0;
       for (let i = 1; i < l.points.length; i++) len += dist(l.points[i - 1], l.points[i]);
       this.lens[l.id] = len;
     }
-    for (const w of map.waves) w.foes.forEach((kind, i) => this.spawns.push({ at: w.at + i * w.gap, lane: w.lane, kind }));
+    for (const w of map.waves) w.foes.forEach((kind, i) => this.spawns.push({ at: w.at + i * w.gap, lane: w.lane, kind, tough: w.tough ?? 1 }));
     this.spawns.sort((a, b) => a.at - b.at);
     this.totalSpawns = this.spawns.length;
-    this.materials = map.materials.map((m) => ({ uid: this.uid++, kind: m.kind, at: { ...m.at } }));
+    this.spots = [
+      ...map.spots,
+      ...map.lanes.flatMap((l) => l.slots.map((k, i): SpotDef => ({ id: `${l.id}:${i}`, at: this.pointAt(l.id, k * this.lens[l.id]), road: { lane: l.id, k } }))),
+    ];
     this.allies = map.allies(opts.extra ?? {}).map((a) => ({ ...a, at: { ...a.at }, cd: 0, down: false }));
     if (map.heroAttack) {
       const h = map.heroAttack;
@@ -125,9 +114,9 @@ export class Defense {
     }
     for (const a of this.allies) {
       if (!a.block) continue;
-      this.barricades.push({ uid: this.uid++, kind: 'ally', lane: a.block.lane, d: a.block.at * this.laneLen(a.block.lane), hp: a.block.hp, maxHp: a.block.hp, allyId: a.id });
+      this.barricades.push({ uid: this.uid++, lane: a.block.lane, d: a.block.at * this.laneLen(a.block.lane), hp: a.block.hp, maxHp: a.block.hp, allyId: a.id });
     }
-    this.nextDrop = DEF.dropMin + this.rnd('drop0') * (DEF.dropMax - DEF.dropMin);
+    for (const p of map.preset(opts.extra ?? {})) this.place(p.kind, p.spot, p.level, 0, p.name);
   }
 
   private rnd(...key: Array<string | number>): number {
@@ -155,8 +144,8 @@ export class Defense {
     return { ...lane.points[lane.points.length - 1] };
   }
 
-  get busy(): boolean {
-    return this.t < this.busyUntil;
+  foeAt(f: Foe): Pt {
+    return this.pointAt(f.lane, f.d);
   }
 
   get done(): boolean {
@@ -179,11 +168,6 @@ export class Defense {
 
   liveAllies(): Ally[] {
     return this.allies.filter((a) => !a.down);
-  }
-
-  slotFree(lane: string, slot: number): boolean {
-    const d = this.map.lanes.find((l) => l.id === lane)!.slots[slot] * this.laneLen(lane);
-    return !this.barricades.some((b) => b.lane === lane && Math.abs(b.d - d) < 30);
   }
 
   /** 정찰이 곁에 있으면 물결을 더 멀리까지 안다 */
@@ -214,158 +198,139 @@ export class Defense {
     return this.rnd('crest', tag, this.seq++) < LUCK.crest[this.opts.difficulty];
   }
 
-  private takeMaterial(uid: number): Material | null {
-    const m = this.materials.find((x) => x.uid === uid);
-    if (!m) return null;
-    this.materials = this.materials.filter((x) => x !== m);
-    return m;
+  // ───────── 탑 ─────────
+
+  spot(id: string): SpotDef | undefined {
+    return this.spots.find((s) => s.id === id);
   }
 
-  private has(id: DefenseMapDef['abilities'][number]): boolean {
+  towerAt(spotId: string): Tower | undefined {
+    return this.towers.find((t) => t.spot === spotId);
+  }
+
+  tower(uid: number): Tower | undefined {
+    return this.towers.find((t) => t.uid === uid);
+  }
+
+  /** 이 자리에 세울 수 있는 탑들(자원이 모자라도 목록에는 든다) */
+  buildable(spotId: string): TowerKind[] {
+    const s = this.spot(spotId);
+    if (!s || this.towerAt(spotId)) return [];
+    return this.map.towers.filter((k) => TOWERS[k].road === !!s.road);
+  }
+
+  canBuild(spotId: string, kind: TowerKind): boolean {
+    return !this.done && this.buildable(spotId).includes(kind) && this.gold >= TOWERS[kind].levels[0].cost;
+  }
+
+  build(spotId: string, kind: TowerKind, fx: DefFx[] = []): boolean {
+    if (!this.canBuild(spotId, kind)) return false;
+    const cost = TOWERS[kind].levels[0].cost;
+    this.gold -= cost;
+    const t = this.place(kind, spotId, 0, cost);
+    this.stats.built += 1;
+    fx.push({ t: 'build', uid: t.uid });
+    return true;
+  }
+
+  private place(kind: TowerKind, spotId: string, level: number, spent: number, name?: string): Tower {
+    const s = this.spot(spotId)!;
+    const t: Tower = { uid: this.uid++, kind, spot: spotId, level, spent, cd: 0, name };
+    const lv = TOWERS[kind].levels[level];
+    if (s.road && lv.hp) {
+      const b: Barricade = { uid: this.uid++, lane: s.road.lane, d: s.road.k * this.laneLen(s.road.lane), hp: lv.hp, maxHp: lv.hp, strongOnly: TOWERS[kind].strongOnly, towerUid: t.uid };
+      this.barricades.push(b);
+      t.wall = b.uid;
+    }
+    this.towers.push(t);
+    return t;
+  }
+
+  upgradeCost(uid: number): number | null {
+    const t = this.tower(uid);
+    if (!t || t.level >= 2) return null;
+    return TOWERS[t.kind].levels[t.level + 1].cost;
+  }
+
+  canUpgrade(uid: number): boolean {
+    const cost = this.upgradeCost(uid);
+    return !this.done && cost !== null && this.gold >= cost;
+  }
+
+  /** 강화: 한 단계 오른다. 막이 · 결계는 버팀이 늘고 다 고쳐진다 */
+  upgrade(uid: number, fx: DefFx[] = []): boolean {
+    if (!this.canUpgrade(uid)) return false;
+    const t = this.tower(uid)!;
+    const cost = this.upgradeCost(uid)!;
+    this.gold -= cost;
+    t.spent += cost;
+    t.level += 1;
+    const hp = TOWERS[t.kind].levels[t.level].hp;
+    const wall = this.barricades.find((b) => b.uid === t.wall);
+    if (wall && hp) {
+      wall.maxHp = hp;
+      wall.hp = hp;
+    }
+    this.stats.upgrades += 1;
+    fx.push({ t: 'upgrade', uid });
+    return true;
+  }
+
+  refundOf(uid: number): number {
+    const t = this.tower(uid);
+    return t ? Math.floor(t.spent * DEF.refund) : 0;
+  }
+
+  sell(uid: number, fx: DefFx[] = []): boolean {
+    const t = this.tower(uid);
+    if (!t || this.done) return false;
+    const refund = this.refundOf(uid);
+    this.gold += refund;
+    this.towers = this.towers.filter((x) => x !== t);
+    this.barricades = this.barricades.filter((b) => b.uid !== t.wall);
+    this.stats.sold += 1;
+    fx.push({ t: 'sell', uid, refund });
+    return true;
+  }
+
+  // ───────── 주인공의 손 ─────────
+
+  has(id: AbilityId): boolean {
     return this.map.abilities.includes(id);
   }
 
-  // ───────── 차일의 손 ─────────
-
-  /** 막이 세우기(수레로 막기): 판에 놓인 재료를 길의 자리에 세운다 */
-  place(materialUid: number, lane: string, slot: number, fx: DefFx[] = []): boolean {
-    if (this.done || this.busy || !this.slotFree(lane, slot)) return false;
-    const m = this.takeMaterial(materialUid);
-    if (!m) return false;
-    const def = this.map.lanes.find((l) => l.id === lane)!;
-    const b: Barricade = { uid: this.uid++, kind: m.kind, lane, d: def.slots[slot] * this.laneLen(lane), hp: MATERIALS[m.kind].hp, maxHp: MATERIALS[m.kind].hp };
-    this.barricades.push(b);
-    this.busyUntil = this.t + DEF.busyPlace;
-    this.stats.placed += 1;
-    fx.push({ t: 'barricade', uid: b.uid });
-    return true;
+  canCast(id: AbilityId): boolean {
+    if (this.done || !this.has(id)) return false;
+    const a = ABILITIES[id];
+    if (id === 'bait') return !this.baitUsed && this.liveAllies().some((x) => x.bait);
+    if (a.ult) return this.momentum >= DEF.momentumMax;
+    return (this.cds[id] ?? 0) <= 0;
   }
 
-  /** 굴리기: 통나무·바퀴를 지킬 곳 쪽에서 길을 따라 굴려, 길 위의 적을 모두 친다 */
-  roll(materialUid: number, lane: string, fx: DefFx[] = []): boolean {
-    if (this.done || this.busy) return false;
-    const m = this.materials.find((x) => x.uid === materialUid);
-    if (!m || !MATERIALS[m.kind].rolls) return false;
-    this.takeMaterial(materialUid);
-    const boost = this.crest('roll');
+  /** 탭한 곳 둘레에 손을 쓴다(미끼는 자리와 상관없다) */
+  cast(id: AbilityId, at: Pt, fx: DefFx[] = []): boolean {
+    if (!this.canCast(id)) return false;
+    if (id === 'bait') return this.bait(fx);
+    const a = ABILITIES[id];
+    const boost = !a.ult && a.dmg > 0 && this.crest(id);
     if (boost) fx.push({ t: 'crest' });
-    fx.push({ t: 'roll', lane, kind: m.kind });
-    for (const f of this.liveFoes(lane)) {
-      f.stun = Math.max(f.stun, DEF.rollStun);
-      this.hurt(f, DEF.rollDmg + (boost ? 1 : 0), 'roll', fx, boost);
-      this.gainMomentum(1);
+    fx.push({ t: 'cast', id, at: { ...at }, r: a.r });
+    if (a.slow && a.slowTime) this.zones.push({ at: { ...at }, r: a.r, slow: a.slow, until: this.t + a.slowTime });
+    if (a.dmg > 0 || a.stun > 0) {
+      for (const f of this.liveFoes()) {
+        if (dist(this.foeAt(f), at) > a.r) continue;
+        f.stun = Math.max(f.stun, a.stun);
+        if (a.dmg > 0) this.hurt(f, a.dmg + (boost ? 1 : 0), id === 'crush' || id === 'collapse' ? 'magic' : 'hand', fx, boost);
+      }
     }
-    this.busyUntil = this.t + DEF.busyRoll;
-    this.stats.rolls += 1;
-    return true;
-  }
-
-  canDitch(): boolean {
-    return !this.done && !this.busy && this.ditchCd <= 0 && this.has('ditch');
-  }
-
-  /** 도랑 파기(물결 늦추기): 그 길로 올 적이 늦게 오고, 입구 쪽에서 느려진다(원작 1장의 도랑) */
-  ditch(lane: string, fx: DefFx[] = []): boolean {
-    if (!this.canDitch()) return false;
-    const boost = this.crest('ditch');
-    if (boost) fx.push({ t: 'crest' });
-    const delay = boost ? DEF.ditchDelayCrest : DEF.ditchDelay;
-    for (const s of this.spawns) if (s.lane === lane) s.at += delay;
-    this.spawns.sort((a, b) => a.at - b.at);
-    this.ditches.push({ lane, until: this.t + DEF.ditchTime });
-    this.ditchCd = DEF.ditchCd;
-    this.busyUntil = this.t + DEF.busyDitch;
-    this.stats.ditches += 1;
-    fx.push({ t: 'ditch', lane, delay });
-    return true;
-  }
-
-  canUlt(): boolean {
-    return !this.done && !this.busy && this.momentum >= DEF.momentumMax && this.has('ult');
-  }
-
-  /** 헤라클레스의 일손: 한 갈래를 통째로 쓸어 낸다 */
-  ult(lane: string, fx: DefFx[] = []): boolean {
-    if (!this.canUlt()) return false;
-    fx.push({ t: 'ult', lane });
-    const push = this.laneLen(lane) * DEF.ultPush;
-    for (const f of this.liveFoes(lane)) {
-      f.stun = Math.max(f.stun, DEF.ultStun);
-      f.d = Math.max(0, f.d - push);
-      this.hurt(f, DEF.ultDmg, 'ult', fx);
-    }
-    this.momentum = 0;
-    this.busyUntil = this.t + DEF.busyRoll;
-    return true;
-  }
-
-  // ───────── 마왕의 손 ─────────
-
-  canBarrier(): boolean {
-    return !this.done && !this.busy && this.barrierCd <= 0 && this.has('barrier');
-  }
-
-  /** 결계: 길의 자리에 세운다. 위협이 되는 강자(기사·용사)만 막고, 약한 징집병은 그대로 지나간다 */
-  barrier(lane: string, slot: number, fx: DefFx[] = []): boolean {
-    if (!this.canBarrier() || !this.slotFree(lane, slot)) return false;
-    const def = this.map.lanes.find((l) => l.id === lane)!;
-    const b: Barricade = { uid: this.uid++, kind: 'barrier', lane, d: def.slots[slot] * this.laneLen(lane), hp: DEF.barrierHp, maxHp: DEF.barrierHp, strongOnly: true };
-    this.barricades.push(b);
-    this.barrierCd = DEF.barrierCd;
-    this.busyUntil = this.t + DEF.busyCast;
-    this.stats.casts += 1;
-    fx.push({ t: 'barricade', uid: b.uid });
-    return true;
-  }
-
-  canCrush(): boolean {
-    return !this.done && !this.busy && this.crushCd <= 0 && this.has('crush');
-  }
-
-  /** 중력 짓누르기: 고른 곳 둘레의 적을 짓눌러 잠시 멈춘다 */
-  crush(at: Pt, fx: DefFx[] = []): boolean {
-    if (!this.canCrush()) return false;
-    const boost = this.crest('crush');
-    if (boost) fx.push({ t: 'crest' });
-    fx.push({ t: 'crush', at: { ...at }, r: DEF.crushR });
-    this.press(at, DEF.crushR, DEF.crushDmg + (boost ? 1 : 0), DEF.crushStun, fx, true);
-    this.crushCd = DEF.crushCd;
-    this.busyUntil = this.t + DEF.busyCast;
+    if (a.ult) this.momentum = 0;
+    else this.cds[id] = a.cd;
     this.stats.casts += 1;
     return true;
-  }
-
-  canCollapse(): boolean {
-    return !this.done && !this.busy && this.momentum >= DEF.momentumMax && this.has('collapse');
-  }
-
-  /** 중력 붕괴(필살기): 넓은 곳을 통째로 짓누른다 */
-  collapse(at: Pt, fx: DefFx[] = []): boolean {
-    if (!this.canCollapse()) return false;
-    fx.push({ t: 'collapse', at: { ...at }, r: DEF.collapseR });
-    this.press(at, DEF.collapseR, DEF.collapseDmg, DEF.collapseStun, fx, false);
-    this.momentum = 0;
-    this.busyUntil = this.t + DEF.busyCast;
-    this.stats.casts += 1;
-    return true;
-  }
-
-  private press(at: Pt, r: number, dmg: number, stun: number, fx: DefFx[], momentum: boolean): void {
-    for (const f of this.liveFoes()) {
-      if (dist(this.pointAt(f.lane, f.d), at) > r) continue;
-      f.stun = Math.max(f.stun, stun);
-      this.hurt(f, dmg, 'magic', fx);
-      if (momentum) this.gainMomentum(1);
-    }
-  }
-
-  canBait(): boolean {
-    return !this.done && !this.baitUsed && this.has('bait') && this.liveAllies().some((a) => a.bait);
   }
 
   /** 린덴차인을 미끼로: 정찰 부부를 적진 앞으로 내보낸다. 물결이 크게 늦어지고 적이 뒤로 끌려가지만, 그들은 돌아오지 못한다 */
-  bait(fx: DefFx[] = []): boolean {
-    if (!this.canBait()) return false;
+  private bait(fx: DefFx[]): boolean {
     this.baitUsed = true;
     for (const a of this.liveAllies().filter((x) => x.bait)) this.fall(a, 'bait', fx);
     for (const s of this.spawns) s.at += DEF.baitDelay;
@@ -375,6 +340,7 @@ export class Defense {
       f.d = Math.max(0, f.d - this.laneLen(f.lane) * DEF.baitPush);
     }
     fx.push({ t: 'bait', delay: DEF.baitDelay });
+    this.stats.casts += 1;
     return true;
   }
 
@@ -386,20 +352,54 @@ export class Defense {
     fx.push({ t: 'allyDown', id: a.id, why });
   }
 
-  private gainMomentum(n: number): void {
-    this.momentum = Math.min(DEF.momentumMax, this.momentum + n);
-  }
-
-  private hurt(f: Foe, dmg: number, by: 'ally' | 'roll' | 'ult' | 'magic', fx: DefFx[], crit = false): void {
+  private hurt(f: Foe, dmg: number, by: 'tower' | 'ally' | 'hand' | 'magic', fx: DefFx[], crit = false): void {
+    if (f.gone) return;
+    // 갑옷은 탑 · 아군의 한 번 피해에서 막는다(주인공의 손 · 마법은 그대로 들어간다)
+    if (by === 'tower' || by === 'ally') dmg = Math.max(0, dmg - (FOES[f.kind].armor ?? 0));
+    if (dmg <= 0) {
+      fx.push({ t: 'hit', uid: f.uid, dmg: 0, by, blocked: true });
+      return;
+    }
     f.hp -= dmg;
     fx.push({ t: 'hit', uid: f.uid, dmg, by, crit });
-    if (f.hp <= 0 && !f.gone) {
+    if (f.hp <= 0) {
       f.gone = true;
       this.stats.kills += 1;
-      this.gainMomentum(1);
+      this.momentum = Math.min(DEF.momentumMax, this.momentum + 1);
+      const scout = this.liveAllies().some((a) => a.scout);
+      const bounty = Math.round(FOES[f.kind].bounty * (scout ? DEF.scoutBounty : 1));
+      this.gold += bounty;
+      this.stats.earned += bounty;
       if (FOES[f.kind].boss) this.bossDefeated = true;
-      fx.push(FOES[f.kind].boss ? { t: 'bossDown', uid: f.uid } : { t: 'kill', uid: f.uid });
+      fx.push(FOES[f.kind].boss ? { t: 'bossDown', uid: f.uid } : { t: 'kill', uid: f.uid, bounty, at: this.foeAt(f) });
     }
+  }
+
+  /** 사거리 안에서 지킬 곳에 가장 가까이 온 적(우두머리가 있으면 우두머리부터) */
+  private target(at: Pt, range: number): Foe | null {
+    let best: Foe | null = null;
+    let bestKey = -1;
+    for (const f of this.foes) {
+      if (f.gone || dist(at, this.foeAt(f)) > range) continue;
+      const key = (FOES[f.kind].boss ? 2 : 0) + f.d / this.laneLen(f.lane);
+      if (key > bestKey) {
+        best = f;
+        bestKey = key;
+      }
+    }
+    return best;
+  }
+
+  /** 이 적의 걷는 빠르기 배수(도랑 · 오벨리스크 중 가장 느린 것) */
+  private slowOf(f: Foe): number {
+    const p = this.foeAt(f);
+    let k = 1;
+    for (const z of this.zones) if (dist(p, z.at) <= z.r) k = Math.min(k, z.slow);
+    for (const t of this.towers) {
+      const lv = TOWERS[t.kind].levels[t.level];
+      if (lv.slow && dist(p, this.spot(t.spot)!.at) <= lv.range) k = Math.min(k, lv.slow);
+    }
+    return k;
   }
 
   // ───────── 시간 ─────────
@@ -408,19 +408,23 @@ export class Defense {
     const fx: DefFx[] = [];
     if (this.done || dt <= 0) return fx;
     this.t += dt;
-    this.ditchCd = Math.max(0, this.ditchCd - dt);
-    this.barrierCd = Math.max(0, this.barrierCd - dt);
-    this.crushCd = Math.max(0, this.crushCd - dt);
-    this.ditches = this.ditches.filter((d) => d.until > this.t);
+    for (const id of Object.keys(this.cds) as AbilityId[]) this.cds[id] = Math.max(0, (this.cds[id] ?? 0) - dt);
+    this.zones = this.zones.filter((z) => z.until > this.t);
+    while (this.t >= this.trickleAt) {
+      this.gold += this.map.currency.trickle.amount;
+      this.trickleAt += this.map.currency.trickle.every;
+    }
 
     for (const a of this.allies) if (!a.down && a.fallAt !== undefined && this.t >= a.fallAt) this.fall(a, 'fate', fx);
 
     // 물결: 같은 길에 한꺼번에 나오면 한 번만 알린다
     const announced = new Set<string>();
+    const hpMul = this.opts.difficulty === 'hard' ? DEF.hardHp : 1;
     while (this.spawns.length && this.spawns[0].at <= this.t) {
       const s = this.spawns.shift()!;
       const def = FOES[s.kind];
-      const f: Foe = { uid: this.uid++, kind: s.kind, lane: s.lane, d: 0, hp: def.hp, maxHp: def.hp, stun: 0, atkCd: 1 / def.rate, gone: false };
+      const hp = Math.ceil(def.hp * hpMul * s.tough);
+      const f: Foe = { uid: this.uid++, kind: s.kind, lane: s.lane, d: 0, hp, maxHp: hp, stun: 0, atkCd: 1 / def.rate, gone: false };
       this.foes.push(f);
       fx.push({ t: 'spawn', uid: f.uid });
       if (!announced.has(s.lane)) {
@@ -439,7 +443,6 @@ export class Defense {
       }
       const def = FOES[f.kind];
       const len = this.laneLen(f.lane);
-      const slow = this.ditches.some((d) => d.lane === f.lane) && f.d < len * DEF.ditchZone ? DEF.ditchSlow : 1;
       const block = this.barricades
         .filter((b) => b.lane === f.lane && b.d > f.d - 1 && (!b.strongOnly || def.strong))
         .sort((a, b) => a.d - b.d)[0];
@@ -450,12 +453,7 @@ export class Defense {
           f.atkCd += 1 / def.rate;
           block.hp -= def.dmg;
           fx.push({ t: 'barricadeHit', uid: block.uid });
-          if (block.hp <= 0) {
-            this.barricades = this.barricades.filter((b) => b !== block);
-            fx.push({ t: 'barricadeBreak', uid: block.uid, lane: block.lane, d: block.d });
-            const holder = block.allyId ? this.allies.find((a) => a.id === block.allyId) : null;
-            if (holder) this.fall(holder, 'block', fx);
-          }
+          if (block.hp <= 0) this.breakWall(block, fx);
         }
         continue;
       }
@@ -469,7 +467,7 @@ export class Defense {
         }
         continue;
       }
-      f.d = Math.min(stopAt, f.d + def.speed * speedMul * slow * dt);
+      f.d = Math.min(stopAt, f.d + def.speed * speedMul * this.slowOf(f) * dt);
       if (f.d >= len) {
         f.d = len;
         if (def.siege) continue;
@@ -481,37 +479,41 @@ export class Defense {
       }
     }
 
+    // 탑이 친다
+    for (const t of this.towers) {
+      const lv = TOWERS[t.kind].levels[t.level];
+      if (!lv.rate) continue;
+      t.cd = Math.max(0, t.cd - dt);
+      if (t.cd > 0) continue;
+      const from = this.spot(t.spot)!.at;
+      const foe = this.target(from, lv.range);
+      if (!foe) continue;
+      t.cd = 1 / lv.rate;
+      const at = this.foeAt(foe);
+      fx.push({ t: 'shot', from, to: at, kind: t.kind });
+      const bonus = FOES[foe.kind].strong ? (lv.strongBonus ?? 0) : 0;
+      if (lv.stun) foe.stun = Math.max(foe.stun, lv.stun);
+      this.hurt(foe, lv.dmg + bonus, 'tower', fx);
+      if (lv.splash) {
+        for (const g of this.foes) {
+          if (g === foe || g.gone || dist(this.foeAt(g), at) > lv.splash) continue;
+          this.hurt(g, lv.dmg, 'tower', fx);
+        }
+      }
+    }
+
+    // 이야기가 정한 아군(린덴차인 · 마왕의 어둠의 창)도 친다
     for (const a of this.allies) {
       if (a.down) continue;
       a.cd = Math.max(0, a.cd - dt);
       if (a.cd > 0) continue;
-      // 사거리 안에서 지킬 곳에 가장 가까이 온 적부터(우두머리가 있으면 우두머리부터)
-      let best: Foe | null = null;
-      for (const f of this.foes) {
-        if (f.gone || dist(a.at, this.pointAt(f.lane, f.d)) > a.range) continue;
-        const key = (x: Foe) => (FOES[x.kind].boss ? 2 : 0) + x.d / this.laneLen(x.lane);
-        if (!best || key(f) > key(best)) best = f;
-      }
-      if (best) {
-        a.cd = 1 / a.rate;
-        this.hurt(best, a.dmg, 'ally', fx);
-      }
+      const foe = this.target(a.at, a.range);
+      if (!foe) continue;
+      a.cd = 1 / a.rate;
+      fx.push({ t: 'shot', from: a.at, to: this.foeAt(foe), kind: a.id === 'hero' ? 'hero' : 'ally' });
+      this.hurt(foe, a.dmg, 'ally', fx);
     }
     this.foes = this.foes.filter((f) => !f.gone);
-
-    // 손에 닿는 것: 지킬 곳 가까이에 재료가 하나 떨어진다
-    if (this.map.drops.length && this.t >= this.nextDrop) {
-      const free = this.map.drops.filter((p) => !this.materials.some((m) => dist(m.at, p) < 40));
-      if (free.length) {
-        const at = free[Math.floor(this.rnd('drop-at', Math.floor(this.t)) * free.length)];
-        const kinds: MaterialKind[] = ['cart', 'door', 'log', 'wheel'];
-        const kind = kinds[Math.floor(this.rnd('drop-kind', Math.floor(this.t)) * kinds.length)];
-        const m: Material = { uid: this.uid++, kind, at: { ...at } };
-        this.materials.push(m);
-        fx.push({ t: 'drop', uid: m.uid });
-      }
-      this.nextDrop = this.t + DEF.dropMin + this.rnd('drop', Math.floor(this.t)) * (DEF.dropMax - DEF.dropMin);
-    }
 
     if (this.goalHp <= 0) {
       this.result = { win: false, code: 0, title: `${josa(this.map.goal.name, '이')} 뚫렸다`, text: '처음부터 다시 해 보자.' };
@@ -536,5 +538,13 @@ export class Defense {
       };
     }
     return fx;
+  }
+
+  private breakWall(block: Barricade, fx: DefFx[]): void {
+    this.barricades = this.barricades.filter((b) => b !== block);
+    fx.push({ t: 'barricadeBreak', uid: block.uid, lane: block.lane, d: block.d });
+    if (block.towerUid) this.towers = this.towers.filter((t) => t.uid !== block.towerUid);
+    const holder = block.allyId ? this.allies.find((a) => a.id === block.allyId) : null;
+    if (holder) this.fall(holder, 'block', fx);
   }
 }

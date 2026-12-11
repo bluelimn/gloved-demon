@@ -3,8 +3,9 @@ import { loadAssets } from '../assets';
 import { playBgm, playSfx } from '../audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { QUOTA, QuotaGame, type QuotaJudge } from '../minigame/quota';
-import { fxOn, getOptions } from '../options';
+import { fxOn, getOptions, setOptions } from '../options';
 import { MINIGAMES } from '../story/routes';
+import { addButton } from '../ui/button';
 import { backdropPlaceholder } from '../ui/placeholder';
 import { addText } from '../ui/text';
 import { fitCamera } from '../viewport';
@@ -23,25 +24,27 @@ const FEEDBACK: Record<QuotaJudge['kind'], [string, string, number]> = {
   over: ['흙이 날아갔다!', '#e8826f', 0x8f4a36],
 };
 
-/** MG01 「할당량」 화면: 도랑 열 삽. 눈금이 초록 칸에 왔을 때 아무 곳이나 탭한다. */
+/** MG01 「할당량」 화면: 물이 저장고 길을 덮기 전에 도랑 열 삽. 눈금이 초록 칸에 왔을 때 아무 곳이나 탭한다. */
 export class QuotaScene extends Phaser.Scene {
   private game2!: QuotaGame;
-  private from: SubFrom = 'story';
+  private launch: { from?: SubFrom; label?: string; losses?: number } = {};
   private running = false;
   private needle!: Phaser.GameObjects.Triangle;
   private digGfx!: Phaser.GameObjects.Graphics;
   private chail!: Phaser.GameObjects.Container;
   private counter!: Phaser.GameObjects.Text;
+  private water!: Phaser.GameObjects.Rectangle;
+  private clock!: Phaser.GameObjects.Text;
 
   constructor() {
     super('Quota');
   }
 
-  create(data: { from?: SubFrom; label?: string }): void {
+  create(data: { from?: SubFrom; label?: string; losses?: number }): void {
     fitCamera(this);
-    this.from = data?.from ?? 'story';
+    this.launch = { from: data?.from ?? 'story', label: data?.label, losses: data?.losses ?? 0 };
     this.running = false;
-    this.game2 = new QuotaGame(getOptions().difficulty === 'story');
+    this.game2 = new QuotaGame(getOptions().difficulty);
     this.cameras.main.setBackgroundColor('#000000');
     void loadAssets(this, ['bg.village_ditch', 'token.chail']).then(() => this.build(data?.label));
   }
@@ -58,6 +61,11 @@ export class QuotaScene extends Phaser.Scene {
     this.add.rectangle(DITCH.x, DITCH.y, DITCH.w, DITCH.h, 0x3a2f24).setOrigin(0).setStrokeStyle(2, COLORS.border);
     this.digGfx = this.add.graphics();
     this.counter = addText(this, DITCH.x + DITCH.w, DITCH.y - 12, `0 / ${QUOTA.digs}`, { size: 'small', color: COLORS.text, originX: 1, originY: 1 });
+    // 차오르는 물(남은 시간)
+    addText(this, DITCH.x, DITCH.y + DITCH.h + 16, '차오르는 물', { size: 'tiny', color: '#9fc8e8' });
+    this.add.rectangle(DITCH.x + 110, DITCH.y + DITCH.h + 26, DITCH.w - 110, 14, 0x1a2430).setOrigin(0, 0.5).setStrokeStyle(1, COLORS.border);
+    this.water = this.add.rectangle(DITCH.x + 110, DITCH.y + DITCH.h + 26, 0, 10, 0x4a8ac8).setOrigin(0, 0.5);
+    this.clock = addText(this, DITCH.x + DITCH.w, DITCH.y + DITCH.h + 42, '', { size: 'tiny', color: COLORS.silver, originX: 1 });
 
     // 눈금판
     const zone = (a: number, b: number, color: number, alpha = 1) =>
@@ -93,7 +101,7 @@ export class QuotaScene extends Phaser.Scene {
     introPanel(
       this,
       `「${MINIGAMES.MG01.name}」`,
-      '움직이는 눈금이 초록 칸에 왔을 때 탭해서 흙을 퍼요.\n잘 팔수록 장갑 낀 손에 힘이 붙어 눈금이 빨라져요.\n오른쪽 붉은 칸에서 푸면 — 흙이 날아갑니다.',
+      `물이 저장고 길을 덮기 전에(${Math.round(this.game2.limit)}초) 도랑 열 삽을 채워요.\n움직이는 눈금이 초록 칸에 왔을 때 탭. 잘 팔수록 손에 힘이 붙어 눈금이 빨라져요.\n오른쪽 붉은 칸에서 푸면 흙이 날아가 판 자리가 무너지고, 헛삽질은 삽을 다시 드는 데 오래 걸려요.`,
       () => (this.running = true),
     );
   }
@@ -102,15 +110,26 @@ export class QuotaScene extends Phaser.Scene {
     if (!this.running || !this.needle) return;
     this.game2.advance(delta / 1000);
     this.needle.x = GAUGE.x + this.game2.pos * GAUGE.w;
+    this.needle.setFillStyle(this.game2.ready ? 0xffffff : 0x6a625a);
+    const k = this.game2.time / this.game2.limit;
+    this.water.width = (DITCH.w - 110) * Math.min(1, k);
+    this.water.setFillStyle(k > 0.75 ? 0xe8664a : 0x4a8ac8);
+    this.clock.setText(`${Math.ceil(this.game2.left)}초`);
+    if (this.game2.failed) {
+      this.running = false;
+      this.flooded();
+    }
   }
 
   private dig(): void {
     const j = this.game2.tap();
     if (!j) return;
-    const n = this.game2.history.length;
+    const n = this.game2.dug;
     const [word, color, soil] = FEEDBACK[j.kind];
     const seg = DITCH.w / QUOTA.digs;
-    this.digGfx.fillStyle(soil, 1).fillRect(DITCH.x + (n - 1) * seg + 2, DITCH.y + 4, seg - 4, DITCH.h - 8);
+    this.digGfx.clear();
+    this.digGfx.fillStyle(0x6f5a3c, 1);
+    for (let i = 0; i < n; i++) this.digGfx.fillRect(DITCH.x + i * seg + 2, DITCH.y + 4, seg - 4, DITCH.h - 8);
     this.counter.setText(`${n} / ${QUOTA.digs}`);
     playSfx(j.kind === 'over' ? 'whoosh' : j.kind === 'miss' ? 'ui.back' : 'dig', { pitch: j.kind === 'perfect' ? 1.1 : 1 });
     if (j.kind === 'perfect') playSfx('glove', { volume: 0.5 });
@@ -148,8 +167,38 @@ export class QuotaScene extends Phaser.Scene {
       this,
       `「${MINIGAMES.MG01.name}」 끝`,
       MINIGAMES.MG01.results[r],
-      `좋아 ${count('perfect')} · 그럭저럭 ${count('good')} · 헛삽질 ${count('miss')} · 흙이 날아감 ${count('over')}`,
-      [['계속', () => returnToStory(this, this.from, { result: r })]],
+      `좋아 ${count('perfect')} · 그럭저럭 ${count('good')} · 헛삽질 ${count('miss')} · 흙이 날아감 ${count('over')} · 남은 시간 ${Math.ceil(this.game2.left)}초`,
+      [['계속', () => returnToStory(this, this.launch.from ?? 'story', { result: r })]],
     );
+  }
+
+  /** 물이 먼저 찼다: 처음부터(두 번 지면 「이야기」 난이도를 권한다) */
+  private flooded(): void {
+    playSfx('lose');
+    const losses = (this.launch.losses ?? 0) + 1;
+    const restart = (patch?: () => void) => () => {
+      patch?.();
+      this.scene.restart({ ...this.launch, losses });
+    };
+    const root = this.add.container(0, 0).setDepth(60);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.72).setOrigin(0).setInteractive());
+    root.add(this.add.rectangle(W / 2, H / 2, 760, 360, COLORS.panel, 0.97).setStrokeStyle(3, 0x4a8ac8));
+    root.add(addText(this, W / 2, H / 2 - 130, '물이 저장고 길을 덮었다', { size: 'heading', bold: true, color: '#9fc8e8', originX: 0.5 }));
+    root.add(
+      addText(this, W / 2, H / 2 - 64, `${this.game2.dug} / ${QUOTA.digs}삽에서 멈췄다. 할당량을 못 채웠다.\n초록 칸을 기다렸다가 — 마구 두드리면 삽을 다시 드는 데 오래 걸린다.`, {
+        size: 'small',
+        color: COLORS.silver,
+        originX: 0.5,
+        align: 'center',
+        lineSpacing: 8,
+      }),
+    );
+    const buttons: Array<[string, () => void]> = [['다시 파기', restart()]];
+    if (losses >= 2 && getOptions().difficulty !== 'story') buttons.push(['「이야기」 난이도로 다시', restart(() => setOptions({ difficulty: 'story' }))]);
+    if (this.launch.from === 'practice') buttons.push(['그만두기', () => this.scene.start('Title')]);
+    buttons.forEach(([label, tap], i) => {
+      const x = W / 2 + (i - (buttons.length - 1) / 2) * 250;
+      root.add(addButton(this, x, H / 2 + 100, label, tap, { width: 230, height: 60, highlight: i === 0 }));
+    });
   }
 }

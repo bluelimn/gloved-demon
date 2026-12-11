@@ -4,11 +4,11 @@ import { PROPS, type BattleState, type Difficulty, type Dir, type Fx, type GoneR
 /** 운과 난이도(설계서 6.3 · 6.10) */
 export const LUCK = {
   /** 문양의 떨림: 장갑 기술의 효과가 커진다 */
-  crest: { story: 0.3, normal: 0.2, hard: 0.2 } as Record<Difficulty, number>,
+  crest: { story: 0.3, normal: 0.15, hard: 0.15 } as Record<Difficulty, number>,
   /** 아군의 강타(피해 +1) */
   crit: 0.15,
   /** 적의 강타(「이야기」에서는 없음) */
-  enemyCrit: { story: 0, normal: 0.15, hard: 0.15 } as Record<Difficulty, number>,
+  enemyCrit: { story: 0, normal: 0.25, hard: 0.35 } as Record<Difficulty, number>,
   /** 적의 공격이 빗나감 */
   miss: 0.1,
   /** 그림자 새에 눈이 가려진 적은 더 빗나간다 */
@@ -17,8 +17,8 @@ export const LUCK = {
   undo: { story: 99, normal: 1, hard: 0 } as Record<Difficulty, number>,
   /** 판 사건(나쁜 운)이 일어나는가 */
   events: { story: false, normal: true, hard: true } as Record<Difficulty, boolean>,
-  /** 적의 피해 보정 */
-  enemyDmg: { story: -1, normal: 0, hard: 0 } as Record<Difficulty, number>,
+  /** 적의 피해 보정: 「보통」부터 서투르게 맞으면 버티지 못한다(설계서 6.10, G5 손보기) */
+  enemyDmg: { story: -1, normal: 1, hard: 1 } as Record<Difficulty, number>,
   /** 기세가 이만큼 차면 필살기 */
   momentumMax: 8,
   /** 연쇄 최대 수 */

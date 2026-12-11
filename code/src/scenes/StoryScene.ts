@@ -316,15 +316,22 @@ export class StoryScene extends Phaser.Scene {
         return true;
       }
       case 'minigame': {
-        const [id, varName] = cmd.args;
+        const [id, varName, ...outs] = cmd.args;
         const def = MINIGAMES[id];
         let result = 1;
+        let extra: Record<string, number> = {};
         if (def?.scene && !getOptions().skipMinigames) {
-          const out = await this.runSub<{ result: number }>(def.scene, { id, from: 'story' }, cmd);
+          const out = await this.runSub<{ result: number; extra?: Record<string, number> }>(def.scene, { id, from: 'story' }, cmd);
           if (!this.alive) return true;
           result = out?.result ?? 1;
+          extra = out?.extra ?? {};
         }
         if (varName) this.runner.setVar(varName, result);
+        // 「이름=변수」: 미니게임이 돌려준 값(건너뛰면 정해 둔 값)
+        for (const kv of outs) {
+          const [k, v] = kv.split('=');
+          if (k && v) this.runner.setVar(v, extra[k] ?? def?.outs?.[k]?.skip ?? 0);
+        }
         this.pushLog('', `— 미니게임 「${def?.name ?? id}」: ${def?.results[result] ?? result} —`);
         this.autosave();
         return false;
