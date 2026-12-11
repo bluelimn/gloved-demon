@@ -5,7 +5,7 @@ import { SFX_KEYS } from '../audio/sfx';
 import { BATTLES } from '../battle/maps';
 import { DEFENSES } from '../defense/maps';
 import { JOURNEYS, neighbors } from '../journey/maps';
-import { CHAPTERS, ENDINGS, MINIGAMES, ROUTES } from './routes';
+import { CHAPTERS, ENDINGS, MINIGAMES, ROUTES, routeChapters, type RouteId } from './routes';
 import { parseTags, StoryRunner, type Beat } from './runner';
 import { parseSpeaker } from './speakers';
 
@@ -56,10 +56,10 @@ function collectReads(node: Json, out: Set<string>): void {
  * 장마다 「아직 읽힐 변수」. 이미 다 쓴 변수(1장의 할당량 결과 등)는 같은 상태를 합칠 때 무시한다.
  * 장이 아닌 매듭(엔딩 등)에서 읽는 변수는 언제나 살아 있다고 본다.
  */
-function liveness(json: string): (chapter: string) => string[] {
+function liveness(json: string, route: RouteId): (chapter: string) => string[] {
   const root = (JSON.parse(json) as { root: Json[] }).root;
   const named = root[root.length - 1] as Record<string, Json>;
-  const order = Object.keys(CHAPTERS);
+  const order = routeChapters(route);
   const always = new Set<string>();
   const perChapter = order.map(() => new Set<string>());
   for (const [knot, body] of Object.entries(named)) {
@@ -84,7 +84,7 @@ function liveness(json: string): (chapter: string) => string[] {
 }
 
 interface Exploration {
-  /** 닿은 끝: trial(1막 끝) 또는 엔딩 id */
+  /** 닿은 끝: trial(1막 끝) · prologue(프롤로그 끝) · 엔딩 id */
   outcomes: Set<string>;
   /** 장마다 명대사 수(갈래별로 따로) — [장, 개수] */
   quoteCounts: Array<[string, number]>;
@@ -101,9 +101,10 @@ interface Exploration {
  * 같은 자리 · 같은 「아직 읽힐 변수」 · 같은 장의 명대사 수면 같은 상태로 보고 한 번만 따라간다.
  * (대본 약속: 로직에 방문 횟수를 쓰지 않는다 — main.ink 머리말)
  */
-function explore(json: string): Exploration {
+function explore(route: RouteId): Exploration {
+  const json = ROUTES[route].json;
   const r = new StoryRunner(json);
-  const liveAt = liveness(json);
+  const liveAt = liveness(json, route);
   const out: Exploration = { outcomes: new Set(), quoteCounts: [], unknownNames: [], states: 0, journeyNodes: new Set(), errors: [] };
   const bgm = new Set<string>([...BGM_KEYS, 'none']);
   const sfx = new Set<string>(SFX_KEYS);
@@ -128,7 +129,7 @@ function explore(json: string): Exploration {
     switch (b.name) {
       case 'chapter':
       case 'chapter_end':
-        if (!CHAPTERS[id]) fail(`장 없음: ${id}`);
+        if (CHAPTERS[id]?.route !== route) fail(`이 루트의 장이 아님: ${id}`);
         break;
       case 'minigame':
         if (!MINIGAMES[id]) fail(`미니게임 없음: ${id}`);
@@ -143,7 +144,7 @@ function explore(json: string): Exploration {
         else if (!JOURNEYS[id].nodes[String(r.getVar(varName))]) fail(`${varName} 가 ${id} 의 노드가 아님: ${String(r.getVar(varName))}`);
         break;
       case 'ending':
-        if (ENDINGS[id]?.route !== 'chail') fail(`엔딩 없음: ${id}`);
+        if (ENDINGS[id]?.route !== route) fail(`엔딩 없음: ${id}`);
         break;
     }
   };
@@ -191,11 +192,11 @@ function explore(json: string): Exploration {
       }
       if (b.type === 'end') {
         if (q >= 0) out.quoteCounts.push([ch, q]);
-        fail(`@end_trial 이나 @ending 없이 대본이 끝난다 (${ch})`);
+        fail(`@end_trial · @end_prologue · @ending 없이 대본이 끝난다 (${ch})`);
         break;
       }
-      if (b.type === 'command' && (b.name === 'end_trial' || b.name === 'ending')) {
-        out.outcomes.add(b.name === 'ending' ? b.args[0] : 'trial');
+      if (b.type === 'command' && (b.name === 'end_trial' || b.name === 'end_prologue' || b.name === 'ending')) {
+        out.outcomes.add(b.name === 'ending' ? b.args[0] : b.name === 'end_trial' ? 'trial' : 'prologue');
         if (q >= 0) out.quoteCounts.push([ch, q]);
         const tail = r.next();
         if (tail.type !== 'end') fail(`${b.name} 다음에 대본이 이어진다 (${ch})`);
@@ -238,30 +239,38 @@ describe('대본 형식', () => {
   });
 });
 
-describe('차일 루트 대본', () => {
-  const ex = explore(ROUTES.chail.json);
+describe.each([
+  ['chail', 'trial'],
+  ['arthur', 'prologue'],
+  ['maou', 'prologue'],
+] as const)('%s 루트 대본', (route, finish) => {
+  const ex = explore(route);
 
-  it('모든 갈래가 1막 끝 또는 엔딩에 닿고, 엔딩 목록의 엔딩이 모두 나온다', () => {
+  it('모든 갈래가 끝(1막 끝 · 프롤로그 끝 · 엔딩)에 닿고, 엔딩 목록의 엔딩이 모두 나온다', () => {
     expect(ex.errors).toEqual([]);
     const endings = Object.entries(ENDINGS)
-      .filter(([, e]) => e.route === 'chail')
+      .filter(([, e]) => e.route === route)
       .map(([id]) => id);
-    expect([...ex.outcomes].sort()).toEqual(['trial', ...endings].sort());
-    expect(ex.states).toBeGreaterThan(20);
+    expect([...ex.outcomes].sort()).toEqual([finish, ...endings].sort());
+    expect(ex.states).toBeGreaterThan(route === 'chail' ? 20 : 4);
   });
 
   it('모르는 이름으로 말하는 줄이 없다', () => {
     expect(ex.unknownNames).toEqual([]);
   });
 
-  it('원작 명대사는 장마다 2~5개다(설계서 5.1)', () => {
+  it('원작을 옮긴 장은 명대사가 2~5개, 게임 오리지널 장은 5개 이하(설계서 5.1)', () => {
     const chapters = new Set(ex.quoteCounts.map(([ch]) => ch));
-    expect([...chapters].sort()).toEqual(Object.keys(CHAPTERS));
+    expect([...chapters].sort()).toEqual(routeChapters(route).sort());
     for (const [ch, n] of ex.quoteCounts) {
-      expect(n, ch).toBeGreaterThanOrEqual(2);
+      if (CHAPTERS[ch].original) expect(n, ch).toBeGreaterThanOrEqual(2);
       expect(n, ch).toBeLessThanOrEqual(5);
     }
   });
+});
+
+describe('차일 루트 대본', () => {
+  const ex = explore('chail');
 
   it('여정 지도의 노드를 모두 대본이 받는다', () => {
     for (const map of Object.values(JOURNEYS)) {

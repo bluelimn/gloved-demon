@@ -1,7 +1,8 @@
 import * as Phaser from 'phaser';
 import { playSfx } from '../audio';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { isUnlocked } from '../game/bookshelf';
+import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { isUnlocked, shelfSnapshot } from '../game/bookshelf';
+import { ENDINGS, isRouteId, routeChapters } from '../story/routes';
 import { addButton } from '../ui/button';
 import { addText } from '../ui/text';
 import { showToast } from '../ui/toast';
@@ -20,8 +21,8 @@ interface Slab {
 
 const MAIN: Slab[] = [
   { id: 'chail', name: '차일', role: '원작의 눈 · 마족 일꾼', about: '누구도 무기로 보지 않은 장갑을,\n단 한 사람만 무기라고 믿었다.' },
-  { id: 'arthur', name: '아서', role: '', about: '' },
-  { id: 'maou', name: '마왕', role: '', about: '' },
+  { id: 'arthur', name: '아서', role: '인간의 눈 · 이름 없는 용사', about: '증표 하나에 한 계단.\n그 계단 아래를 묻는 이는 없었다.' },
+  { id: 'maou', name: '마왕', role: '왕좌의 눈 · 마족의 왕', about: '마족이라면 누구나 아는 노래가 있다.\n이것은 그 노래가 생기기 전의 밤.' },
 ];
 /** 외전 주인공 자리(설계서 3.3) — 이름은 새겨질 때까지 보이지 않는다 */
 const SIDE_COUNT = 9;
@@ -47,14 +48,15 @@ export class NameWallScene extends Phaser.Scene {
   }
 
   private mainSlab(s: Slab, x: number, y: number): void {
-    if (!isUnlocked(s.id)) {
-      this.erased(x, y, 236, 300, true);
+    if (!isUnlocked(s.id) && !DEV_MODE) {
+      this.erased(x, y, 236, 300, true, '차일의 1막을 끝내면 이 이름이 새겨진다.');
       return;
     }
     const slab = this.add.rectangle(x, y, 236, 300, 0x2a2621, 1).setStrokeStyle(2, COLORS.accentHex).setInteractive({ useHandCursor: true });
     addText(this, x, y - 40, s.name, { size: 'title', bold: true, color: '#e6d3ad', originX: 0.5, originY: 0.5 });
     addText(this, x, y + 30, s.role, { size: 'tiny', color: COLORS.accent, originX: 0.5, originY: 0.5 });
     addText(this, x, y + 90, s.about, { size: 'tiny', color: COLORS.silver, originX: 0.5, originY: 0.5, align: 'center', lineSpacing: 4 });
+    addText(this, x, y + 130, this.progressOf(s.id), { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5 });
     this.tweens.add({ targets: slab, alpha: 0.86, duration: 1400, yoyo: true, repeat: -1 });
     slab.on('pointerup', () => {
       playSfx('carve');
@@ -62,7 +64,21 @@ export class NameWallScene extends Phaser.Scene {
     });
   }
 
-  private erased(x: number, y: number, w: number, h: number, big: boolean): void {
+  /** 진행도: 차일은 본 엔딩 수, 프롤로그는 끝냈는지 */
+  private progressOf(id: string): string {
+    const shelf = shelfSnapshot();
+    if (!isRouteId(id)) return '';
+    const chapters = routeChapters(id);
+    if (id === 'chail') {
+      const all = Object.entries(ENDINGS).filter(([, e]) => e.route === id);
+      const seen = all.filter(([k]) => shelf.endings.includes(k)).length;
+      const cleared = chapters.filter((c) => shelf.cleared.includes(c)).length;
+      return `1막 ${cleared} / ${chapters.length}장 · 엔딩 ${seen} / ${all.length}`;
+    }
+    return chapters.every((c) => shelf.cleared.includes(c)) ? '프롤로그 끝냄 ✓' : '프롤로그';
+  }
+
+  private erased(x: number, y: number, w: number, h: number, big: boolean, why = '아직 새겨지지 않은 이름이다.'): void {
     const slab = this.add.rectangle(x, y, w, h, 0x1e1c19, 1).setStrokeStyle(1, 0x3a352e).setInteractive();
     const g = this.add.graphics();
     g.lineStyle(big ? 3 : 2, 0x4a443b, 0.9);
@@ -73,6 +89,6 @@ export class NameWallScene extends Phaser.Scene {
       g.lineBetween(x - w * 0.32, yy + (rnd() - 0.5) * 12, x + w * 0.32, yy + (rnd() - 0.5) * 12);
     }
     if (big) addText(this, x, y + h / 2 - 34, '— 지워진 이름 —', { size: 'tiny', color: COLORS.dim, originX: 0.5 });
-    slab.on('pointerup', () => showToast(this, '아직 새겨지지 않은 이름이다.'));
+    slab.on('pointerup', () => showToast(this, why));
   }
 }

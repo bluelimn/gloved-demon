@@ -5,7 +5,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { DEFENSES } from '../defense/maps';
 import { battleRecord, shelfSnapshot } from '../game/bookshelf';
 import { loadSave, rewindTo, storeSave } from '../game/save';
-import { CHAPTERS, ENDINGS } from '../story/routes';
+import { CHAPTERS, ENDINGS, ROUTES, routeChapters } from '../story/routes';
 import { addButton } from '../ui/button';
 import { addText } from '../ui/text';
 import { fitCamera } from '../viewport';
@@ -33,12 +33,13 @@ export class FlowScene extends Phaser.Scene {
 
     const save = loadSave();
     const shelf = shelfSnapshot();
-    // 왼쪽: 1막 줄기
+    const route = save?.route ?? 'chail';
+    // 왼쪽: 이 루트의 장 줄기
     const x0 = 70;
     let y = 128;
     const g = this.add.graphics();
-    addText(this, x0 - 20, 76, save ? `${save.name}의 흐름 — 1막 「장갑」` : '저장본이 없다', { size: 'small', color: COLORS.silver });
-    const chapters = Object.keys(CHAPTERS);
+    addText(this, x0 - 20, 76, save ? `${save.name}의 흐름 — ${ROUTES[route].span}` : '저장본이 없다', { size: 'small', color: COLORS.silver });
+    const chapters = routeChapters(route);
     chapters.forEach((ch, i) => {
       const cleared = shelf.cleared.includes(ch);
       const here = save?.chapter === ch;
@@ -55,21 +56,41 @@ export class FlowScene extends Phaser.Scene {
       }
       y += 50;
     });
+    if (route !== 'chail') {
+      g.lineStyle(3, COLORS.border, 0.6).lineBetween(x0, y - 44, x0, y - 6);
+      g.fillStyle(COLORS.border, 1).fillCircle(x0, y, 7);
+      addText(this, x0 + 22, y, `${ROUTES[route].name} 본편 — ???`, { size: 'small', color: COLORS.dim, originY: 0.5 });
+    }
 
-    // 오른쪽: 엔딩과 전투 기록
+    // 오른쪽: 엔딩(프롤로그는 기억된 선택)과 전투 기록
     const rx = 880;
-    addText(this, rx, 76, '엔딩', { size: 'small', bold: true, color: COLORS.accent });
     let ry = 110;
-    const anySeen = shelf.endings.length > 0;
-    for (const [id, e] of Object.entries(ENDINGS)) {
-      const seen = shelf.endings.includes(id);
-      addText(this, rx, ry, seen ? `「${e.name}」` : '「???」', { size: 'body', bold: true, color: seen ? COLORS.quote : COLORS.dim });
-      addText(this, rx, ry + 34, seen ? e.kind : anySeen ? `힌트: ${e.hint}` : '엔딩을 하나 보면 힌트가 열린다', {
-        size: 'tiny',
-        color: COLORS.silver,
-        wrap: 360,
-      });
-      ry += 96;
+    if (route === 'chail') {
+      addText(this, rx, 76, '엔딩', { size: 'small', bold: true, color: COLORS.accent });
+      const anySeen = shelf.endings.length > 0;
+      for (const [id, e] of Object.entries(ENDINGS).filter(([, x]) => x.route === route)) {
+        const seen = shelf.endings.includes(id);
+        addText(this, rx, ry, seen ? `「${e.name}」` : '「???」', { size: 'body', bold: true, color: seen ? COLORS.quote : COLORS.dim });
+        addText(this, rx, ry + 34, seen ? e.kind : anySeen ? `힌트: ${e.hint}` : '엔딩을 하나 보면 힌트가 열린다', {
+          size: 'tiny',
+          color: COLORS.silver,
+          wrap: 360,
+        });
+        ry += 96;
+      }
+    } else {
+      addText(this, rx, 76, '기억된 선택', { size: 'small', bold: true, color: COLORS.accent });
+      const majors = save?.choices.filter((r) => r.major) ?? [];
+      for (const r of majors) {
+        const t = addText(this, rx, ry, `◆ ${r.options[r.chosen]}`, { size: 'tiny', color: COLORS.quote, wrap: 360 });
+        ry += t.height + 14;
+      }
+      if (!majors.length) {
+        addText(this, rx, ry, '아직 없다', { size: 'tiny', color: COLORS.dim });
+        ry += 30;
+      }
+      addText(this, rx, ry, '이 선택들은 본편에서 다시 불린다.', { size: 'tiny', color: COLORS.silver, wrap: 360 });
+      ry += 50;
     }
     addText(this, rx, ry + 6, '전투 기록', { size: 'small', bold: true, color: COLORS.accent });
     ry += 40;

@@ -131,10 +131,12 @@ export class BattleScene extends Phaser.Scene {
     this.battle = new Battle(map, { difficulty: getOptions().difficulty, seed, extra: data.extra });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.shutdown());
 
+    const ultUsers = this.battle.s.units.filter((u) => u.skills.some((k) => SKILLS[k].ult));
     const keys = [
       map.backdrop,
-      'portrait.chail.base',
+      ...ultUsers.map((u) => `portrait.${u.token}.base`),
       ...this.battle.s.units.map((u) => `token.${u.token}`),
+      ...(map.waves ?? []).flatMap((w) => w.units.map((u) => `token.${u.token}`)),
       ...Object.values(PROP_ART).map((a) => a?.key),
       ...Object.values(ITEM_ART),
     ];
@@ -327,8 +329,10 @@ export class BattleScene extends Phaser.Scene {
     v.token.setAngle(u.down ? 80 : 0);
     const dim = u.side === 'ally' && u.acted && this.battle.s.phase === 'player';
     v.token.setTint(u.down ? 0x9a8f86 : dim ? 0x8a8480 : 0xffffff);
-    v.ring.setStrokeStyle(u.id === this.selected ? 5 : 4, u.id === this.selected ? 0xffffff : u.side === 'ally' ? (dim ? 0x4f6a7a : 0x8ec8ea) : 0xe8826f);
+    const enemyRing = u.fleeing ? 0x9fd68a : 0xe8826f;
+    v.ring.setStrokeStyle(u.id === this.selected ? 5 : 4, u.id === this.selected ? 0xffffff : u.side === 'ally' ? (dim ? 0x4f6a7a : 0x8ec8ea) : enemyRing);
     const tags: string[] = [];
+    if (u.fleeing) tags.push('달아나는 중');
     if (u.down) tags.push('넘어짐');
     if (u.bound) tags.push('묶임');
     if (u.rooted) tags.push('뿌리');
@@ -344,11 +348,22 @@ export class BattleScene extends Phaser.Scene {
     if (u.maxMorale) g.fillStyle(0x8fb6ff, 1).fillRect(-bw / 2, y + 7, (bw * (u.morale ?? 0)) / u.maxMorale, 4);
   }
 
-  /** 적의 예고(붉은 칸 + 화살표 + 피해)와 다음 판 사건(주황 칸) */
+  /** 적의 예고(붉은 칸 + 화살표 + 피해)와 다음 판 사건(주황 칸), 다음 턴의 증원(점선) */
   private drawDanger(): void {
     const g = this.gDanger;
     g.clear();
     const s = this.battle.s;
+    for (const w of this.battle.incoming()) {
+      const x = this.ox + w.at.x * this.tw;
+      const y = this.oy + w.at.y * this.th;
+      g.fillStyle(0xe8826f, 0.14).fillRect(x + 3, y + 3, this.tw - 6, this.th - 6);
+      for (let k = 0; k < 4; k++) {
+        const t = (k + 0.5) / 4;
+        g.lineStyle(2, 0xe8826f, 0.85);
+        g.lineBetween(x + 3 + (this.tw - 6) * (t - 0.1), y + 3, x + 3 + (this.tw - 6) * (t + 0.1), y + 3);
+        g.lineBetween(x + 3 + (this.tw - 6) * (t - 0.1), y + this.th - 3, x + 3 + (this.tw - 6) * (t + 0.1), y + this.th - 3);
+      }
+    }
     for (const ev of s.nextEvent ? [s.nextEvent] : []) {
       for (const p of ev.tiles) {
         const x = this.ox + p.x * this.tw;
@@ -434,6 +449,10 @@ export class BattleScene extends Phaser.Scene {
         this.preview.add(addText(this, c.x, c.y, '!', { size: 'heading', bold: true, color: '#ffc070', originX: 0.5, originY: 0.5 }).setAlpha(0.8));
       }
     }
+    for (const w of this.battle.incoming()) {
+      const c = this.center(w.at);
+      this.preview.add(addText(this, c.x, c.y, '증원', { size: 'tiny', bold: true, color: '#ffb0a0', originX: 0.5, originY: 0.5 }));
+    }
   }
 
   // ───────── 오른쪽 · 왼쪽 판 ─────────
@@ -485,9 +504,21 @@ export class BattleScene extends Phaser.Scene {
       }
       y += 26;
       if (s.momentum >= LUCK.momentumMax) {
-        p.add(addText(this, x + 14, y, '필살기 「헤라클레스의 일손」을 쓸 수 있다', { size: 'tiny', color: COLORS.quote, wrap: RIGHT.w - 28 }));
+        const ultName = s.units.flatMap((u) => (u.side === 'ally' && !u.gone ? u.skills : [])).find((k) => SKILLS[k].ult);
+        p.add(addText(this, x + 14, y, `필살기 「${ultName ? SKILLS[ultName].name : '필살기'}」을 쓸 수 있다`, { size: 'tiny', color: COLORS.quote, wrap: RIGHT.w - 28 }));
         y += 24;
       }
+    }
+    if (s.lethal) {
+      const t = addText(this, x + 14, y, `전공 증표 ${s.tokens} — 3개부터 일격 +1, 6개부터 +2`, { size: 'tiny', color: '#f0d080', wrap: RIGHT.w - 28 });
+      p.add(t);
+      y += t.height + 6;
+    }
+    const inc = this.battle.incoming();
+    if (inc.length) {
+      const t = addText(this, x + 14, y, `⚠ 다음 턴: 증원 ${inc.length}(붉은 점선 칸)`, { size: 'tiny', color: '#ffb0a0', wrap: RIGHT.w - 28 });
+      p.add(t);
+      y += t.height + 6;
     }
     if (s.nextEvent) {
       const what = this.battle.map.events?.words?.next ?? (s.nextEvent.kind === 'collapse' ? '지붕이 무너진다' : '불길이 번진다');
@@ -497,9 +528,12 @@ export class BattleScene extends Phaser.Scene {
     }
     const crest = Math.round(LUCK.crest[s.difficulty] * 100);
     const luck = `운: 문양의 떨림 ${crest}% · 강타 ${Math.round(LUCK.crit * 100)}% · 적이 빗나감 ${Math.round(LUCK.miss * 100)}%`;
-    p.add(addText(this, x + 14, y, luck, { size: 'tiny', color: COLORS.dim, wrap: RIGHT.w - 28 }));
-
     const by = RIGHT.y + 330;
+    const luckText = addText(this, x + 14, y, luck, { size: 'tiny', color: COLORS.dim, wrap: RIGHT.w - 28 });
+    // 칸이 모자라면(목표·증원 안내가 길 때) 운 설명은 뺀다 — 도움말에 같은 내용이 있다
+    if (y + luckText.height > by - 34) luckText.destroy();
+    else p.add(luckText);
+
     const undoLabel = s.undoLeft >= 99 ? '되돌리기' : `되돌리기 (${s.undoLeft})`;
     p.add(
       addButton(this, x + RIGHT.w / 2, by, undoLabel, () => this.undo(), {
@@ -558,6 +592,11 @@ export class BattleScene extends Phaser.Scene {
       ty += t.height + 10;
     };
     if (u.side === 'enemy') {
+      if (u.fleeing) {
+        line('버팀이 꺾여 달아나는 중. 공격하지 않는다.', '#9fd68a');
+        line('판 가장자리에 닿으면 다음 턴에 빠져나간다. 쫓아가 벨 수도, 보내 줄 수도 있다.', COLORS.silver, 'tiny');
+        return;
+      }
       const i = this.battle.s.intents.find((it) => it.by === u.id);
       if (i) {
         const target = i.target ? this.battle.unit(i.target).name : '누군가';
@@ -565,7 +604,7 @@ export class BattleScene extends Phaser.Scene {
         if (u.down || u.bound) line('넘어졌거나 묶여서 이번 공격은 취소된다.', COLORS.good, 'tiny');
       } else line(u.bound ? '묶여서 이번 턴은 아무것도 못 한다.' : '이번 턴에는 공격하지 않는다(다가오기만).', COLORS.silver);
       if (u.ai) line(`공격: ${SHAPE_NAMES[u.ai.shape]}`, COLORS.dim, 'tiny');
-      if (u.maxMorale) line('버팀이 0이 되면 물러난다. 맞거나 넘어지거나 묶이면 준다.', COLORS.dim, 'tiny');
+      if (u.maxMorale) line(this.battle.s.flee ? '버팀이 0이 되면 달아난다. 맞거나 넘어지면 준다.' : '버팀이 0이 되면 물러난다. 맞거나 넘어지거나 묶이면 준다.', COLORS.dim, 'tiny');
       return;
     }
     if (this.skill) {
@@ -607,7 +646,7 @@ export class BattleScene extends Phaser.Scene {
       ok: v.check.ok,
       why: v.check.why,
       tap: () => this.pickSkill(v.id),
-      hi: v.id === 'ult' && v.check.ok,
+      hi: v.meta.ult && v.check.ok,
     }));
     if (!u.acted) items.push({ label: '대기', ok: true, tap: () => this.waitUnit() });
     const n = items.length;
@@ -888,6 +927,12 @@ export class BattleScene extends Phaser.Scene {
           break;
         case 'gone':
           label(at(f.id), f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? '탈출' : '쓰러짐', '#9fd68a');
+          break;
+        case 'flee':
+          label(at(f.id), '달아난다', '#9fd68a');
+          break;
+        case 'token':
+          label(last, `전공 증표 +1`, '#f0d080');
           break;
         case 'bind':
           label(at(f.id), '묶임', '#b9dcd2');
@@ -1184,12 +1229,28 @@ export class BattleScene extends Phaser.Scene {
         case 'gone': {
           const v = this.unitViews.get(f.id);
           const u = this.battle.unit(f.id);
-          const word = f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? '탈출!' : f.why === 'fell' ? '' : '쓰러짐';
+          const word =
+            f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? (u.side === 'enemy' ? '' : '탈출!') : f.why === 'fell' ? '' : '쓰러짐';
           if (word) this.float(u.pos, word, f.why === 'ko' ? '#ff8a7a' : '#9fd68a', 'body');
           if (v && f.why !== 'fell') await this.tween(v.root, { alpha: 0, y: v.root.y - 20 }, 360);
           if (v) v.root.setVisible(false).setAlpha(1);
           break;
         }
+        case 'flee':
+          this.sfx('whoosh', 1.2);
+          this.float(this.unitPos(f.id), '달아난다!', '#9fd68a', 'body');
+          this.sync();
+          await delay(this, fast ? 60 : 200);
+          break;
+        case 'token':
+          this.sfx('pickup', 0.9);
+          this.floatXY(RIGHT.x + RIGHT.w / 2, RIGHT.y + 150, `전공 증표 ${f.total}`, '#f0d080', 'body');
+          break;
+        case 'reinforce':
+          this.sfx('warn');
+          this.sync();
+          await this.banner(`증원 ${f.ids.length}`, '#ffb0a0');
+          break;
         case 'heal':
           this.sfx('pickup', 0.8);
           this.float(this.unitPos(f.id), `+${f.amount}`, '#9fd68a');
@@ -1257,7 +1318,7 @@ export class BattleScene extends Phaser.Scene {
         case 'morale':
           break;
         case 'ult':
-          await this.cutIn('헤라클레스의 일손');
+          await this.cutIn(f.name ?? '헤라클레스의 일손', `portrait.${this.battle.unit(f.id).token}.base`);
           this.sfx('ult');
           this.shake(300, 0.012);
           break;
@@ -1299,12 +1360,12 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** 필살기 컷인: 초상화가 미끄러져 들어오고 이름이 크게 뜬다 */
-  private cutIn(name: string): Promise<void> {
+  private cutIn(name: string, portrait: string): Promise<void> {
     return new Promise((resolve) => {
       const root = this.add.container(0, 0).setDepth(30);
       root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.6).setOrigin(0));
       root.add(this.add.rectangle(0, H / 2 - 90, W, 180, 0x2a1a08, 0.92).setOrigin(0).setStrokeStyle(3, COLORS.majorHex));
-      const key = this.textures.exists('portrait.chail.base') ? 'portrait.chail.base' : null;
+      const key = this.textures.exists(portrait) ? portrait : null;
       if (key) {
         const img = this.add.image(-200, H / 2 + 60, key).setOrigin(0.5, 0.5);
         img.setScale(420 / img.height);
@@ -1350,8 +1411,8 @@ export class BattleScene extends Phaser.Scene {
     const stats =
       s.kind === 'tutorial'
         ? `${s.round}턴`
-        : `${s.round}턴 · 최고 연쇄 ${Math.max(1, s.stats.maxChain)} · 넘어뜨림 ${s.stats.knockdowns} · 아군 피해 ${s.stats.allyDamage}`;
-    root.add(addText(this, W / 2 + (r.rank ? 60 : 0), H / 2 + 14, stats, { size: 'small', color: COLORS.text, originX: 0.5, originY: 0.5 }));
+        : `${s.round}턴 · 최고 연쇄 ${Math.max(1, s.stats.maxChain)} · 넘어뜨림 ${s.stats.knockdowns} · 아군 피해 ${s.stats.allyDamage}${s.lethal ? `\n전공 증표 ${s.tokens} · 보내 줌 ${s.stats.spared} · 쫓아 벰 ${s.stats.cutFleeing}` : ''}`;
+    root.add(addText(this, W / 2 + (r.rank ? 60 : 0), H / 2 + 14, stats, { size: 'small', color: COLORS.text, originX: 0.5, originY: 0.5, align: 'center', lineSpacing: 6 }));
     const buttons: Array<[string, () => void, boolean]> = [];
     if (r.win) {
       buttons.push(['계속', () => this.leave({ id: this.launch.id, code: r.code, rank: r.rank }), true]);

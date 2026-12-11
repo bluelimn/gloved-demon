@@ -3,7 +3,7 @@ import { playBgm, playSfx } from '../audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { isSeen } from '../game/bookshelf';
 import { loadSave } from '../game/save';
-import { chapterTitle, CHAPTERS } from '../story/routes';
+import { chapterTitle, CHAPTERS, isRouteId, ROUTES } from '../story/routes';
 import { addButton } from '../ui/button';
 import { addText } from '../ui/text';
 import { fitCamera } from '../viewport';
@@ -15,13 +15,15 @@ import { addEmbers } from './TitleScene';
  */
 export class ChapterEndScene extends Phaser.Scene {
   private chapter = 'ch01';
+  private unlocked: string[] = [];
 
   constructor() {
     super('ChapterEnd');
   }
 
-  init(data: { chapter?: string }): void {
+  init(data: { chapter?: string; unlocked?: string[] }): void {
     this.chapter = data?.chapter ?? 'ch01';
+    this.unlocked = data?.unlocked ?? [];
   }
 
   create(): void {
@@ -70,11 +72,14 @@ export class ChapterEndScene extends Phaser.Scene {
     node(y, COLORS.border);
     addText(this, x0 + 30, y, '장의 끝', { size: 'small', color: COLORS.silver, originY: 0.5 });
 
-    const note = addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 128, '이 장의 갈래가 흐름도에 새겨졌다.', {
-      size: 'small',
-      color: COLORS.accent,
-      originX: 0.5,
-    }).setAlpha(0);
+    const names = this.unlocked.filter(isRouteId).map((id) => ROUTES[id].name);
+    const note = addText(
+      this,
+      GAME_WIDTH / 2,
+      GAME_HEIGHT - 128,
+      names.length ? `이 장의 갈래가 흐름도에 새겨졌다. 이름의 벽에 새 이름이 새겨졌다: ${names.join(' · ')}` : '이 장의 갈래가 흐름도에 새겨졌다.',
+      { size: 'small', color: COLORS.accent, originX: 0.5 },
+    ).setAlpha(0);
     this.time.delayedCall(700, () => {
       playSfx('carve');
       this.tweens.add({ targets: note, alpha: 1, duration: 600 });

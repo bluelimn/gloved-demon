@@ -64,7 +64,13 @@
     "as": "portrait",
     "keys": ["portrait.hero_lion.base", "portrait.hero_flame.base", "portrait.hero_trident.base", "portrait.soldier.base"]
   },
-  "portrait.set_war": { "kind": "group", "art": "portrait.set_war", "later": true },
+  "portrait.set_war": {
+    "kind": "sheet",
+    "art": "portrait.set_war",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.orc_warrior.base", "portrait.orc_young.base", "portrait.demon_guard.base", "portrait.old_soldier.base"]
+  },
   "prop.set_village": {
     "kind": "sheet",
     "art": "prop.set_village",

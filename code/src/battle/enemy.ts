@@ -20,7 +20,7 @@ import {
   terrainAt,
   unitAt,
 } from './board';
-import { Ctx, damage, damageProp, LUCK } from './rules';
+import { Ctx, damage, damageProp, goAway, LUCK } from './rules';
 import { PROPS, type AttackShape, type BattleState, type BoardEvent, type BoardEventKind, type Dir, type Intent, type ItemKind, type Pos, type Unit } from './types';
 
 /** 공격 모양이 덮는 칸(벽과 판 밖은 뺀다). line 은 가까운 칸부터. */
@@ -133,6 +133,30 @@ function moveAlong(c: Ctx, e: Unit, path: Pos[]): void {
   c.emit({ t: 'move', id: e.id, path: path.map((p) => ({ ...p })) });
 }
 
+/** 달아나는 적: 판 가장자리에 서 있으면 빠져나가고, 아니면 가장자리 쪽으로 한 걸음 더 멀리 간다 */
+function fleeStep(c: Ctx, e: Unit): void {
+  const s = c.s;
+  const edge = (p: Pos) => Math.min(p.x, p.y, s.w - 1 - p.x, s.h - 1 - p.y);
+  if (edge(e.pos) === 0) {
+    s.stats.spared += 1;
+    c.emit({ t: 'text', at: { ...e.pos }, text: '달아났다', color: '#9fd68a' });
+    goAway(c, e, 'escaped');
+    return;
+  }
+  if (e.bound > 0 || e.rooted) return;
+  let best: Pos[] | null = null;
+  let bestScore = Infinity;
+  for (const path of reach(s, e, e.move + 1).values()) {
+    const at = path[path.length - 1];
+    const score = edge(at) * 100 + (path.length - 1) + idx(s, at) * 0.001;
+    if (score < bestScore) {
+      bestScore = score;
+      best = path;
+    }
+  }
+  if (best) moveAlong(c, e, best);
+}
+
 /** 턴 처음: 적이 움직이고 다음 공격을 예고한다 */
 export function planEnemies(c: Ctx): void {
   const s = c.s;
@@ -140,6 +164,12 @@ export function planEnemies(c: Ctx): void {
   const danger = new Set<string>();
   for (const e of enemies(s)) {
     if (!onBoard(e)) continue;
+    if (e.fleeing) {
+      fleeStep(c, e);
+      e.rooted = false;
+      if (e.bound > 0) e.bound -= 1;
+      continue;
+    }
     if (e.bound > 0) {
       e.bound -= 1;
       c.emit({ t: 'text', at: { ...e.pos }, text: '묶여 있다' });

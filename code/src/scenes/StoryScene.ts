@@ -4,7 +4,7 @@ import { isBgmKey, isSfxKey, playBgm, playJingle, playSfx } from '../audio';
 import { BATTLES } from '../battle/maps';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { DEFENSES } from '../defense/maps';
-import { flushShelf, isRead, isSeen, markCleared, markEnding, markRead, markSeen } from '../game/bookshelf';
+import { flushShelf, isRead, isSeen, markCleared, markEnding, markRead, markSeen, unlock } from '../game/bookshelf';
 import { formatPlayTime, LOG_LIMIT, loadSave, storeSave, type SaveData } from '../game/save';
 import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
 import { chapterTitle, CHAPTERS, MINIGAMES, ROUTES } from '../story/routes';
@@ -304,11 +304,12 @@ export class StoryScene extends Phaser.Scene {
       case 'chapter_end': {
         const id = cmd.args[0] ?? this.save.chapter;
         markCleared(id);
+        const unlocked = unlock(CHAPTERS[id]?.unlocks ?? []);
         this.pending = null;
         this.autosave();
         playJingle('chapter');
         await this.fadeOut(1000);
-        this.scene.start('ChapterEnd', { chapter: id });
+        this.scene.start('ChapterEnd', { chapter: id, unlocked });
         return true;
       }
       case 'minigame': {
@@ -379,6 +380,9 @@ export class StoryScene extends Phaser.Scene {
         return false;
       case 'end_trial':
         this.finishTrial();
+        return true;
+      case 'end_prologue':
+        this.finishPrologue();
         return true;
       default:
         console.warn('알 수 없는 명령', cmd);
@@ -796,17 +800,49 @@ export class StoryScene extends Phaser.Scene {
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.85).setOrigin(0).setInteractive());
     root.add(addText(this, W / 2, H / 2 - 90, '1막 「장갑」은 여기까지입니다.', { size: 'heading', bold: true, originX: 0.5 }));
     root.add(
-      addText(this, W / 2, H / 2 - 30, '2막은 다음 업데이트에서 이어집니다. 흐름도에서 큰 선택으로 돌아가 다른 갈래를 볼 수 있다.', {
+      addText(this, W / 2, H / 2 - 30, '2막은 다음 업데이트에서 이어집니다. 흐름도에서 큰 선택으로 돌아가 다른 갈래를 볼 수 있다.\n이름의 벽에 아서와 마왕의 이름이 새겨졌다. 「새로 시작」에서 그들의 프롤로그를 할 수 있다.', {
         size: 'small',
+        color: COLORS.silver,
+        originX: 0.5,
+        wrap: 900,
+        align: 'center',
+        lineSpacing: 8,
+      }),
+    );
+    root.add(addButton(this, W / 2 - 150, H / 2 + 70, '흐름도 · 엔딩', () => this.scene.start('Flow'), { width: 260, height: 60 }));
+    root.add(addButton(this, W / 2 + 150, H / 2 + 70, '타이틀로', () => this.scene.start('Title'), { width: 260, height: 60, highlight: true }));
+    this.tweens.add({ targets: root, alpha: 1, duration: 700 });
+  }
+
+  /** 프롤로그의 끝(설계서 11.1): 「이 선택은 기억된다」 — 이 프롤로그에서 고른 큰 선택을 새긴다 */
+  private finishPrologue(): void {
+    this.mode = 'done';
+    this.cancelTimers();
+    this.pending = null;
+    this.autosave();
+    flushShelf();
+    playBgm('title');
+    const majors = this.save.choices.filter((r) => r.major);
+    const root = this.add.container(0, 0).setDepth(30).setAlpha(0);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.88).setOrigin(0).setInteractive());
+    root.add(addText(this, W / 2, 150, ROUTES[this.save.route].span, { size: 'small', color: COLORS.accent, originX: 0.5 }));
+    root.add(addText(this, W / 2, 200, '이 선택은 기억된다.', { size: 'title', bold: true, color: COLORS.quote, originX: 0.5 }));
+    majors.forEach((r, i) => {
+      root.add(addText(this, W / 2, 300 + i * 48, `◆ ${r.options[r.chosen]}`, { size: 'small', color: COLORS.text, originX: 0.5, wrap: 980, align: 'center' }));
+    });
+    root.add(
+      addText(this, W / 2, 330 + majors.length * 48, '이 이야기의 다음은 본편에서 이어집니다. 흐름도에서 큰 선택으로 돌아가 다른 갈래를 볼 수 있다.', {
+        size: 'tiny',
         color: COLORS.silver,
         originX: 0.5,
         wrap: 900,
         align: 'center',
       }),
     );
-    root.add(addButton(this, W / 2 - 150, H / 2 + 70, '흐름도 · 엔딩', () => this.scene.start('Flow'), { width: 260, height: 60 }));
-    root.add(addButton(this, W / 2 + 150, H / 2 + 70, '타이틀로', () => this.scene.start('Title'), { width: 260, height: 60, highlight: true }));
-    this.tweens.add({ targets: root, alpha: 1, duration: 700 });
+    root.add(addButton(this, W / 2 - 150, H - 130, '흐름도 · 엔딩', () => this.scene.start('Flow'), { width: 260, height: 60 }));
+    root.add(addButton(this, W / 2 + 150, H - 130, '타이틀로', () => this.scene.start('Title'), { width: 260, height: 60, highlight: true }));
+    playSfx('carve');
+    this.tweens.add({ targets: root, alpha: 1, duration: 900 });
   }
 
   // ───────── 자동 · 건너뛰기 · 저장 ─────────

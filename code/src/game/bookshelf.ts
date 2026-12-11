@@ -135,6 +135,16 @@ export function isUnlocked(id: string): boolean {
   return current().unlocked.includes(id);
 }
 
+/** 이름의 벽에 이름을 새긴다. 새로 새겨진 것만 돌려준다 */
+export function unlock(ids: string[]): string[] {
+  const s = current();
+  const fresh = ids.filter((id) => !s.unlocked.includes(id));
+  if (!fresh.length) return [];
+  s.unlocked.push(...fresh);
+  flushShelf();
+  return fresh;
+}
+
 const RANK_ORDER: Record<Rank, number> = { S: 3, A: 2, B: 1 };
 
 /** 이긴 전투를 기록한다(평가는 더 좋은 쪽만 남긴다) */

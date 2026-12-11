@@ -149,16 +149,22 @@ export class TitleScene extends Phaser.Scene {
       ],
       [`T02 「${BATTLES.T02.name}」`, `8장 · 퍼즐(도린을 업고)  ${record('T02')}`, [['시작', 'Battle', { id: 'T02', from: 'practice' }]]],
       ['MG01 「할당량」', '1장 · 미니게임(도랑 파기)', [['시작', 'Quota', { from: 'practice' }]]],
+      [`B03 「${BATTLES.B03.name}」`, `아서 프롤로그 · 돌파전(물결 · 달아나는 오크)  ${record('B03')}`, [['시작', 'Battle', { id: 'B03', from: 'practice' }]]],
+      [
+        `D02 「${DEFENSES.D02.name}」`,
+        `마왕 프롤로그 · 디펜스전(린덴차인의 자리)  ${record('D02')}`,
+        (['후방', '곁', '선봉'] as const).map((label, n): Go => [label, 'Defense', { id: 'D02', from: 'practice', extra: { linden: n } }]),
+      ],
     ];
     rows.forEach(([title, note, launches], i) => {
-      const y = H / 2 - 222 + i * 74;
+      const y = H / 2 - 246 + i * 61;
       root.add(addText(this, W / 2 - 410, y - 16, title, { size: 'small', bold: true }));
       root.add(addText(this, W / 2 - 410, y + 12, note, { size: 'tiny', color: COLORS.silver }));
       launches.forEach((launch, k) => {
         const x = W / 2 + 410 - (launches.length - 1 - k) * 124 - 56;
-        root.add(addButton(this, x, y, launch[0], () => go(launch), { width: 112, height: 54, size: 'tiny', highlight: launches.length === 1 }));
+        root.add(addButton(this, x, y, launch[0], () => go(launch), { width: 112, height: 50, size: 'tiny', highlight: launches.length === 1 }));
       });
     });
-    root.add(addButton(this, W / 2, H / 2 + 310, '닫기', () => root.destroy(), { width: 220, height: 52, sfx: 'ui.back' }));
+    root.add(addButton(this, W / 2, H / 2 + 316, '닫기', () => root.destroy(), { width: 220, height: 50, sfx: 'ui.back' }));
   }
 }

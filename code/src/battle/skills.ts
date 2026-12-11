@@ -12,6 +12,7 @@ import {
   removeProp,
   damageProp,
   syncCarried,
+  tokenBonus,
 } from './rules';
 import { PROPS, type BattleState, type Dir, type Pos, type Prop, type SkillId, type Unit } from './types';
 
@@ -26,6 +27,8 @@ export interface SkillMeta {
   cooldown?: number;
   /** 대상을 고른 뒤 한 칸을 더 고른다(던질 곳·세울 곳·흘릴 쪽) */
   second?: string;
+  /** 필살기: 기세가 가득 찼을 때만 쓴다(컷인) */
+  ult?: boolean;
 }
 
 export const SKILLS: Record<SkillId, SkillMeta> = {
@@ -51,6 +54,7 @@ export const SKILLS: Record<SkillId, SkillMeta> = {
     name: '헤라클레스의 일손',
     desc: '곁의 사물을 들어 한 줄을 통째로 쓸어 낸다. 맞은 적은 죽지 않고 1 피해 + 넘어짐 + 버팀 -2. 기세가 가득 찼을 때만.',
     second: '쓸어 낼 쪽',
+    ult: true,
   },
   whip: { name: '빛의 채찍', desc: '곁의 적의 공격을 받아 옆으로 2칸 흘려보낸다. 무언가에 부딪히면 넘어진다.', second: '흘려보낼 쪽' },
   bind: { name: '묶기', desc: '2칸 안의 넘어진 적을 빛으로 묶는다. 다음 턴을 통째로 쉬고 버팀 -2.', cooldown: 1 },
@@ -62,6 +66,13 @@ export const SKILLS: Record<SkillId, SkillMeta> = {
   wind: { name: '바람 밀기', desc: '곁의 적을 1칸 밀어낸다. 무언가에 부딪히면 넘어진다.' },
   spear: { name: '창 찌르기', desc: '한 줄 2칸 안의 적에게 1 피해.' },
   bash: { name: '방패 밀치기', desc: '곁의 적을 1칸 밀어낸다. 무언가에 부딪히면 넘어진다.' },
+  slash: { name: '일격', desc: '곁의 적을 벤다. 2 피해. 전공 증표가 쌓일수록 세진다(3개부터 +1, 6개부터 +2).' },
+  mark: {
+    name: '증표의 일격',
+    desc: '둘레 8칸을 한꺼번에 벤다. 2 피해(증표만큼 더). 쓰러뜨린 수만큼 전공 증표가 쌓인다. 기세가 가득 찼을 때만.',
+    ult: true,
+  },
+  shoot: { name: '활쏘기', desc: '한 줄 4칸 안, 처음 닿는 적에게 1 피해.' },
   'item.pickaxe': { name: '곡괭이', desc: '(주운 것, 한 번) 곁의 적을 걸어 넘어뜨리고 1 피해.' },
   'item.rope': { name: '밧줄', desc: '(주운 것, 한 번) 3칸 안 한 줄의 적을 1칸 끌어당기고 넘어뜨린다.' },
   'item.shovel': { name: '삽', desc: '(주운 것, 한 번) 곁의 적에게 흙을 끼얹어 이번 공격을 막는다.' },
@@ -125,6 +136,18 @@ function lineEnemies(s: BattleState, p: Pos, r: number, minDist = 1): Pos[] {
 
 const liftables = (s: BattleState, p: Pos): Pos[] => adjacent(s, p).filter((q) => PROPS[propAt(s, q)?.kind ?? 'rock'].lift && !!propAt(s, q));
 
+/** 둘레 8칸(벽은 빼고) */
+export const ring8 = (s: BattleState, p: Pos): Pos[] => {
+  const out: Pos[] = [];
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const q = { x: p.x + dx, y: p.y + dy };
+      if (inBounds(s, q) && terrainAt(s, q) !== 'wall') out.push(q);
+    }
+  return out;
+};
+
 /** 옆으로 흘릴 두 칸(돕는 사람 → 적 방향의 양옆) */
 function deflectSpots(s: BattleState, helper: Pos, foe: Pos): Pos[] {
   const d = dirTo(helper, foe);
@@ -153,7 +176,7 @@ export function checkSkill(s: BattleState, u: Unit, skill: SkillId): SkillCheck 
   const cd = u.cd[skill] ?? 0;
   if (cd > 0) return { ok: false, why: `${cd}턴 뒤에 다시 쓸 수 있다` };
   if (u.carrying && skill !== 'drop' && skill !== 'shout') return { ok: false, why: '업은 채로는 손을 못 쓴다' };
-  if (skill === 'ult' && s.momentum < LUCK.momentumMax) return { ok: false, why: '기세가 아직 덜 찼다' };
+  if (meta.ult && s.momentum < LUCK.momentumMax) return { ok: false, why: '기세가 아직 덜 찼다' };
   const itemKind = ITEM_SKILLS[skill];
   if (itemKind && u.item !== itemKind) return { ok: false, why: '가진 물건이 아니다' };
   if (!targetsFor(s, u, skill).length) return { ok: false, why: '닿는 대상이 없다' };
@@ -222,7 +245,12 @@ export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
     case 'item.pickaxe':
     case 'wind':
     case 'bash':
+    case 'slash':
       return T(adjacent(s, here).filter((q) => !!enemyAt(s, q)));
+    case 'mark':
+      return ring8(s, here).some((q) => !!enemyAt(s, q)) ? [{ at: { ...here } }] : [];
+    case 'shoot':
+      return T(lineEnemies(s, here, 4));
     case 'item.shovel':
       return T(adjacent(s, here).filter((q) => {
         const e = enemyAt(s, q);
@@ -325,7 +353,7 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
         tiles.push(q);
       }
       s.props = s.props.filter((p) => p.id !== o.id);
-      c.emit({ t: 'ult', id: u.id, tiles });
+      c.emit({ t: 'ult', id: u.id, tiles, name: meta.name });
       for (const q of tiles) {
         const e = unitAt(s, q);
         if (!e || e.side !== 'enemy') continue;
@@ -444,6 +472,25 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
     }
     case 'spear': {
       if (foe) damage(c, foe, 1, { crit: critFor(c) });
+      break;
+    }
+    case 'slash': {
+      if (foe) damage(c, foe, 2 + tokenBonus(s), { crit: critFor(c) });
+      break;
+    }
+    case 'shoot': {
+      if (foe) damage(c, foe, 1, { crit: critFor(c) });
+      break;
+    }
+    case 'mark': {
+      const tiles = ring8(s, u.pos);
+      c.emit({ t: 'ult', id: u.id, tiles, name: meta.name });
+      const dmg = 2 + tokenBonus(s);
+      for (const q of tiles) {
+        const e = unitAt(s, q);
+        if (e && e.side === 'enemy') damage(c, e, dmg, { crit: critFor(c) });
+      }
+      s.momentum = 0;
       break;
     }
   }

@@ -279,7 +279,90 @@ const T02: MapDef = {
   },
 };
 
-export const BATTLES: Record<string, MapDef> = { T01, B01, B02, T02 };
+/** B03 의 오크들. 첫 일격(2)에는 버팀이 꺾여 달아나고, 두 번째에 쓰러진다 — 증표가 쌓이면 첫 일격에 쓰러진다 */
+const orc = (id: string, pos: Pos): UnitSpec =>
+  foe({ id, name: '오크', token: 'orc_young', color: '#8a9a5b', pos, hp: 3, move: 3, skills: [], maxMorale: 2, ai: { shape: 'melee', dmg: 1 } });
+const orcSling = (id: string, pos: Pos): UnitSpec =>
+  foe({ id, name: '돌팔매 오크', token: 'orc_young', color: '#7f8f5a', pos, hp: 2, move: 2, skills: [], maxMorale: 2, ai: { shape: 'line', dmg: 1, targets: ['archer'] } });
+const orcWarrior = (id: string, pos: Pos): UnitSpec =>
+  foe({ id, name: '오크 전사', token: 'orc_warrior', color: '#6f7d45', pos, hp: 7, move: 2, skills: [], maxMorale: 4, ai: { shape: 'sweep', dmg: 2, targets: ['arthur'] } });
+
+/** B03 「첫 증표」(아서 프롤로그, 게임 오리지널): 오크 마을 외곽. 물결을 헤치고 목책 문을 차지한다. */
+const B03: MapDef = {
+  id: 'B03',
+  name: '첫 증표',
+  kind: 'breakthrough',
+  place: '아서 프롤로그 · 오크 숲 마을 외곽',
+  backdrop: 'bg.orc_forest',
+  bgm: 'battle',
+  objective: '증원이 다 온 뒤(5턴부터) 아서가 목책 문(금빛 칸)에 들어선다. 곁 2칸에 버티는 오크가 없어야 한다',
+  rows: [
+    '##.TT.##', //
+    '#..,,..#',
+    '.H.,,.H.',
+    '..R..R..',
+    ',......,',
+    '...,,...',
+    '..L..L..',
+    '........',
+  ],
+  units: () => [
+    { id: 'arthur', name: '아서', side: 'ally', token: 'arthur', color: '#a9b7c9', pos: { x: 3, y: 6 }, hp: 6, move: 3, skills: ['slash', 'bash', 'mark'], vip: true },
+    { id: 'captain', name: '우두머리', side: 'ally', token: 'hero_captain', color: '#c9a37a', pos: { x: 2, y: 7 }, hp: 5, move: 3, skills: ['spear', 'bash'] },
+    { id: 'archer', name: '궁수', side: 'ally', token: 'archer', color: '#9fb07a', pos: { x: 5, y: 7 }, hp: 3, move: 3, skills: ['shoot'] },
+    orc('orc1', { x: 1, y: 3 }),
+    orc('orc2', { x: 3, y: 2 }),
+    orcSling('sling1', { x: 4, y: 1 }),
+    orc('orc4', { x: 6, y: 3 }),
+    orcWarrior('chief', { x: 3, y: 1 }),
+  ],
+  waves: [
+    { round: 3, units: [orc('orc5', { x: 0, y: 4 }), orc('orc6', { x: 0, y: 5 }), orcSling('sling2', { x: 0, y: 6 }), orc('orc7', { x: 0, y: 7 })] },
+    { round: 5, units: [orc('orc8', { x: 7, y: 4 }), orcWarrior('chief2', { x: 7, y: 5 }), orc('orc9', { x: 7, y: 6 }), orcSling('sling3', { x: 7, y: 7 })] },
+  ],
+  flee: true,
+  lethal: true,
+  maxRounds: 9,
+  results: { 1: '목책 문을 차지함(달아나는 오크를 보내 줌)', 2: '목책 문을 차지함(달아나는 오크를 쫓아 벰)' },
+  hints: [
+    {
+      text: '「일격」으로 쓰러뜨리면 전공 증표가 쌓인다. 「방패 밀치기」로 바위·통나무에 부딪히게 하면 버팀이 꺾여 달아난다.',
+      done: (s) => s.tokens > 0 || s.units.some((u) => u.fleeing),
+    },
+    {
+      text: '달아나는 오크(초록 테두리)는 공격하지 않는다. 쫓아가 벨지, 판 밖으로 보내 줄지는 아서가 정한다.',
+      done: (s) => s.stats.spared + s.stats.cutFleeing > 0,
+    },
+    {
+      text: '증원이 다 오면(5턴부터), 아서가 목책 문(금빛 칸)에 들어선다. 곁 2칸 안에 버티는 오크가 없어야 한다.',
+      done: () => false,
+    },
+  ],
+  progress: (s) => `보내 줌 ${s.stats.spared} · 쫓아 벰 ${s.stats.cutFleeing}${s.wavesLeft.length ? ` · 남은 증원 ${s.wavesLeft.length}번` : ''}`,
+  check: (s, when) => {
+    const arthur = getUnit(s, 'arthur');
+    if (when !== 'roundEnd' && !s.wavesLeft.length && !arthur.gone && markAt(s, arthur.pos) === 'target') {
+      const held = !enemies(s).some((e) => !e.fleeing && Math.abs(e.pos.x - arthur.pos.x) + Math.abs(e.pos.y - arthur.pos.y) <= 2);
+      if (held) {
+        const chased = s.stats.cutFleeing > 0 && s.stats.cutFleeing >= s.stats.spared;
+        return {
+          win: true,
+          code: chased ? 2 : 1,
+          title: '목책 문을 차지했다',
+          text: chased
+            ? `달아나는 등까지 벴다. 전공 증표 ${s.tokens}개. 우두머리가 휘파람을 불었다.`
+            : `달아나는 오크들은 숲 안쪽으로 사라졌다. 전공 증표 ${s.tokens}개. 우두머리가 혀를 찼다.`,
+        };
+      }
+    }
+    if (when === 'roundEnd' && s.round >= 9) {
+      return { win: false, code: 0, title: '해가 졌다', text: '9턴 안에 목책 문을 차지하지 못했다. 처음부터 다시 해 보자.' };
+    }
+    return null;
+  },
+};
+
+export const BATTLES: Record<string, MapDef> = { T01, B01, B02, T02, B03 };
 
 export function isBattleId(id: string): boolean {
   return id in BATTLES;

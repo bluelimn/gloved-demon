@@ -55,6 +55,14 @@ export function evaluate(s: BattleState): number {
     const at = soen.carriedBy ? getUnit(s, soen.carriedBy).pos : soen.pos;
     v -= Math.min(dist(at, { x: 3, y: 5 }), dist(at, { x: 4, y: 5 })) * 15;
   }
+  if (s.mapId === 'B03') {
+    const arthur = getUnit(s, 'arthur');
+    const gate = Math.min(dist(arthur.pos, { x: 3, y: 0 }), dist(arthur.pos, { x: 4, y: 0 }));
+    v -= gate * (s.wavesLeft.length ? 2 : 14);
+    v += s.tokens * 3;
+    const held = !s.units.some((u) => u.side === 'enemy' && !u.gone && !u.fleeing && dist(u.pos, arthur.pos) <= 2);
+    if (!s.wavesLeft.length && gate === 0 && held) v += 500;
+  }
   return v;
 }
 

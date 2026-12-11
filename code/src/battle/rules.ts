@@ -55,10 +55,21 @@ export class Ctx {
 }
 
 export function loseMorale(c: Ctx, u: Unit, n: number): void {
-  if (u.morale === undefined || u.gone || n <= 0) return;
+  if (u.morale === undefined || u.gone || n <= 0 || u.fleeing) return;
   u.morale = Math.max(0, u.morale - n);
   c.emit({ t: 'morale', id: u.id, amount: -n });
-  if (u.morale <= 0) goAway(c, u, 'retreat');
+  if (u.morale > 0) return;
+  if (c.s.flee && u.side === 'enemy') startFleeing(c, u);
+  else goAway(c, u, 'retreat');
+}
+
+/** 버팀이 꺾인 적이 달아나기 시작한다: 예고한 공격은 거두고, 다음 턴부터 판 가장자리로 간다 */
+export function startFleeing(c: Ctx, u: Unit): void {
+  if (u.fleeing || u.gone) return;
+  u.fleeing = true;
+  u.down = false;
+  c.s.intents = c.s.intents.filter((i) => i.by !== u.id);
+  c.emit({ t: 'flee', id: u.id });
 }
 
 export function goAway(c: Ctx, u: Unit, why: GoneReason): void {
@@ -90,12 +101,26 @@ export function damage(c: Ctx, u: Unit, base: number, opts: { crit?: number } = 
   if (u.side === 'ally') c.s.stats.allyDamage += dmg;
   else c.gainMomentum(1);
   if (u.hp <= 0) {
+    if (u.side === 'enemy' && c.s.lethal) {
+      // 목숨을 앗는 싸움(B03): 쓰러뜨린 만큼 전공 증표가 쌓인다
+      if (c.source === 'player') {
+        c.s.stats.slain += 1;
+        if (u.fleeing) c.s.stats.cutFleeing += 1;
+        c.s.tokens += 1;
+        c.emit({ t: 'token', id: u.id, total: c.s.tokens });
+      }
+      goAway(c, u, 'ko');
+      return dmg;
+    }
     goAway(c, u, u.side === 'enemy' ? 'retreat' : 'ko');
     return dmg;
   }
   loseMorale(c, u, dmg);
   return dmg;
 }
+
+/** 전공 증표가 쌓일수록 세진다(설계서 3.2 아서): 3개부터 +1, 6개부터 +2 */
+export const tokenBonus = (s: BattleState): number => (s.tokens >= 6 ? 2 : s.tokens >= 3 ? 1 : 0);
 
 /** 아군이 일으킨 피해의 강타 확률(적이 일으킨 피해에는 붙지 않는다) */
 export const critFor = (c: Ctx): number => (c.source === 'player' ? LUCK.crit : 0);

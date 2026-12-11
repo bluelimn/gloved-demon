@@ -83,6 +83,9 @@ export type SkillId =
   | 'wind'
   | 'spear'
   | 'bash'
+  | 'slash'
+  | 'mark'
+  | 'shoot'
   | 'item.pickaxe'
   | 'item.rope'
   | 'item.shovel'
@@ -135,6 +138,8 @@ export interface Unit {
   rooted: boolean;
   /** 그림자 새: 이번 공격이 빗나갈 확률 +50% */
   blind: boolean;
+  /** 버팀이 꺾여 달아나는 중(B03): 공격하지 않고 판 가장자리로 간다. 쫓아 벨 수도, 보내 줄 수도 있다 */
+  fleeing?: boolean;
   item: ItemKind | null;
   carrying: string | null;
   carriedBy: string | null;
@@ -168,6 +173,19 @@ export interface BattleStats {
   allyDamage: number;
   knockdowns: number;
   fell: number;
+  /** 아군이 쓰러뜨린 적(목숨을 앗은 판에서만) */
+  slain: number;
+  /** 달아나다 판 밖으로 빠져나간 적(보내 줌) */
+  spared: number;
+  /** 달아나는 적을 쫓아 벤 수 */
+  cutFleeing: number;
+}
+
+/** 물결 증원(B03): 이 턴이 시작될 때 이 자리에 나타난다(한 턴 전에 예고) */
+export interface WaveSpawn {
+  round: number;
+  at: Pos;
+  name: string;
 }
 
 export type Rank = 'S' | 'A' | 'B';
@@ -200,6 +218,14 @@ export interface BattleState {
   undoLeft: number;
   shoutUsed: boolean;
   momentum: number;
+  /** 전공 증표(아서 프롤로그): 아군이 적을 쓰러뜨릴 때마다 하나 */
+  tokens: number;
+  /** 버팀이 꺾인 적이 물러나지 않고 달아난다 */
+  flee: boolean;
+  /** 체력이 0이 된 적은 물러나지 않고 쓰러진다(목숨을 앗는 싸움) */
+  lethal: boolean;
+  /** 아직 나오지 않은 증원 물결의 순번(map.waves) */
+  wavesLeft: number[];
   stats: BattleStats;
   result: BattleResult | null;
   nextPropId: number;
@@ -238,7 +264,10 @@ export type Fx =
   | { t: 'event'; event: BoardEvent }
   | { t: 'warn'; event: BoardEvent }
   | { t: 'morale'; id: string; amount: number }
-  | { t: 'ult'; id: string; tiles: Pos[] }
+  | { t: 'ult'; id: string; tiles: Pos[]; name?: string }
+  | { t: 'flee'; id: string }
+  | { t: 'reinforce'; ids: string[] }
+  | { t: 'token'; id: string; total: number }
   | { t: 'shout'; id: string; ally: string }
   | { t: 'spawnProp'; prop: number; at: Pos }
   | { t: 'text'; at: Pos; text: string; color?: string }

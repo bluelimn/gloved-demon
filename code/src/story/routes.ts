@@ -1,7 +1,9 @@
+import arthurJson from '../../../story/arthur/main.ink';
 import chailJson from '../../../story/chail/main.ink';
+import maouJson from '../../../story/maou/main.ink';
 
 /** 루트(주인공)와 장 목록. 대본은 story/<루트>/main.ink 하나에 장 파일들이 INCLUDE 로 이어진다. */
-export type RouteId = 'chail';
+export type RouteId = 'chail' | 'arthur' | 'maou';
 
 export interface RouteDef {
   id: RouteId;
@@ -9,10 +11,16 @@ export interface RouteDef {
   /** 왼쪽 초상화 자리에 서는 주인공 */
   protagonist: string;
   json: string;
+  /** 처음 장 */
+  first: string;
+  /** 흐름도에 쓰는 이 루트의 이름(시험판 범위) */
+  span: string;
 }
 
 export const ROUTES: Record<RouteId, RouteDef> = {
-  chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson },
+  chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」' },
+  arthur: { id: 'arthur', name: '아서', protagonist: 'arthur', json: arthurJson, first: 'arthur_p', span: '프롤로그 「첫 증표」' },
+  maou: { id: 'maou', name: '마왕', protagonist: 'maou', json: maouJson, first: 'maou_p1', span: '프롤로그 「왕이 홀로 선 밤」' },
 };
 
 export function isRouteId(v: unknown): v is RouteId {
@@ -20,26 +28,38 @@ export function isRouteId(v: unknown): v is RouteId {
 }
 
 export interface ChapterDef {
+  route: RouteId;
   act: string;
   title: string;
+  /** 원작의 장을 옮긴 장(명대사 2~5개 규칙, 설계서 5.1). 게임 오리지널 장은 원작 문장을 따로 세지 않는다 */
+  original?: boolean;
+  /** 이 장을 끝내면 이름의 벽에 새겨지는 주인공(설계서 3.1 · 15.2) */
+  unlocks?: RouteId[];
 }
 
 export const CHAPTERS: Record<string, ChapterDef> = {
-  ch01: { act: '1막 · 장갑', title: '1장. 개선식' },
-  ch02: { act: '1막 · 장갑', title: '2장. 손에 익다' },
-  ch03: { act: '1막 · 장갑', title: '3장. 두 번째 종' },
-  ch04: { act: '1막 · 장갑', title: '4장. 곡괭이와 밧줄' },
-  ch05: { act: '1막 · 장갑', title: '5장. 물러나는 자들' },
-  ch06: { act: '1막 · 장갑', title: '6장. 뛰어난 전사를 보내겠다' },
-  ch07: { act: '1막 · 장갑', title: '7장. 다섯 개의 그림자' },
-  ch08: { act: '1막 · 장갑', title: '8장. 낫지 않는 것' },
-  ch09: { act: '1막 · 장갑', title: '9장. 셋째와 넷째' },
-  ch10: { act: '1막 · 장갑', title: '10장. 남은 둘이 할 수 있는 일' },
-  ch11: { act: '1막 · 장갑', title: '11장. 숲의 끝에서' },
+  ch01: { route: 'chail', act: '1막 · 장갑', title: '1장. 개선식', original: true },
+  ch02: { route: 'chail', act: '1막 · 장갑', title: '2장. 손에 익다', original: true },
+  ch03: { route: 'chail', act: '1막 · 장갑', title: '3장. 두 번째 종', original: true },
+  ch04: { route: 'chail', act: '1막 · 장갑', title: '4장. 곡괭이와 밧줄', original: true },
+  ch05: { route: 'chail', act: '1막 · 장갑', title: '5장. 물러나는 자들', original: true },
+  ch06: { route: 'chail', act: '1막 · 장갑', title: '6장. 뛰어난 전사를 보내겠다', original: true },
+  ch07: { route: 'chail', act: '1막 · 장갑', title: '7장. 다섯 개의 그림자', original: true },
+  ch08: { route: 'chail', act: '1막 · 장갑', title: '8장. 낫지 않는 것', original: true },
+  ch09: { route: 'chail', act: '1막 · 장갑', title: '9장. 셋째와 넷째', original: true },
+  ch10: { route: 'chail', act: '1막 · 장갑', title: '10장. 남은 둘이 할 수 있는 일', original: true },
+  ch11: { route: 'chail', act: '1막 · 장갑', title: '11장. 숲의 끝에서', original: true, unlocks: ['arthur', 'maou'] },
+  arthur_p: { route: 'arthur', act: '아서 · 몇 년 전, 자플랜', title: '프롤로그. 첫 증표' },
+  maou_p1: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 1. 성벽 위의 밤' },
+  maou_p2: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 2. 왕이 홀로 선 밤' },
 };
 
 export function chapterTitle(id: string): string {
   return CHAPTERS[id]?.title ?? id;
+}
+
+export function routeChapters(route: RouteId): string[] {
+  return Object.keys(CHAPTERS).filter((id) => CHAPTERS[id].route === route);
 }
 
 /**

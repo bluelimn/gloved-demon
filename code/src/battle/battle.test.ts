@@ -147,6 +147,67 @@ describe('격자 전투 규칙', () => {
       expect(JSON.stringify(b.s)).toBe(before);
     }
   });
+
+  describe('목숨을 앗는 싸움(B03): 달아남 · 전공 증표 · 증원', () => {
+    const field = (more: UnitSpec[] = []) =>
+      mini(['.....', '.....', '.....', '.....', '.....'], [
+        ally('a', P(2, 1), ['slash']),
+        ally('b', P(1, 2), ['slash']),
+        foe('e', P(2, 2), { hp: 3, maxMorale: 2, move: 2, ai: { shape: 'melee', dmg: 1 } }),
+        ...more,
+      ], { flee: true, lethal: true, kind: 'breakthrough' });
+
+    it('버팀이 꺾인 적은 공격을 거두고 가장자리로 달아나, 다음 턴에 빠져나간다(보내 줌)', () => {
+      const { b } = actWithoutCrest((seed) => new Battle(field(), { difficulty: 'normal', seed }), (x) => x.act('a', 'slash', P(2, 2)));
+      const e = b.unit('e');
+      expect(e.fleeing).toBe(true);
+      expect(e.hp).toBe(1);
+      expect(b.s.intents.some((i) => i.by === 'e')).toBe(false);
+      b.endTurn();
+      expect(Math.min(e.pos.x, e.pos.y, 4 - e.pos.x, 4 - e.pos.y)).toBe(0);
+      b.endTurn();
+      expect(b.unit('e').gone).toBe('escaped');
+      expect(b.s.stats.spared).toBe(1);
+      expect(b.s.tokens).toBe(0);
+    });
+
+    it('달아나는 적을 쫓아 베면 쓰러지고 전공 증표가 쌓인다', () => {
+      const { b } = actWithoutCrest(
+        (seed) => new Battle(field(), { difficulty: 'normal', seed }),
+        (x) => [...x.act('a', 'slash', P(2, 2)), ...x.act('b', 'slash', P(2, 2))],
+      );
+      expect(b.unit('e').gone).toBe('ko');
+      expect(b.s.stats.cutFleeing).toBe(1);
+      expect(b.s.tokens).toBe(1);
+    });
+
+    it('증표가 셋 쌓이면 일격이 세져 첫 일격에 쓰러뜨린다', () => {
+      const { b } = actWithoutCrest(
+        (seed) => {
+          const x = new Battle(field(), { difficulty: 'normal', seed });
+          x.s.tokens = 3;
+          return x;
+        },
+        (x) => x.act('a', 'slash', P(2, 2)),
+      );
+      expect(b.unit('e').gone).toBe('ko');
+      expect(b.s.tokens).toBe(4);
+    });
+
+    it('증원은 한 턴 전에 예고되고, 그 턴이 되면 판에 나타난다', () => {
+      const b = new Battle(BATTLES.B03, { difficulty: 'normal', seed: 1 });
+      expect(b.incoming()).toEqual([]);
+      for (const u of b.ready()) b.wait(u.id);
+      b.endTurn();
+      expect(b.incoming().map((i) => i.at)).toEqual([P(0, 4), P(0, 5), P(0, 6), P(0, 7)]);
+      const before = b.s.units.length;
+      for (const u of b.ready()) b.wait(u.id);
+      const fx = b.endTurn();
+      expect(fx.some((f) => f.t === 'reinforce')).toBe(true);
+      expect(b.s.units.length).toBe(before + 4);
+      expect(b.s.wavesLeft).toHaveLength(1);
+    });
+  });
 });
 
 describe('시험판 전투판', () => {
@@ -221,6 +282,22 @@ describe('시험판 전투판', () => {
         expect(b.s.round).toBe(6);
       }
     }
+  });
+
+  it('B03: 달아나는 오크를 쫓아 베어도, 보내 주어도 목책 문을 차지할 수 있다', { timeout: 60000 }, () => {
+    const spare = (s: BattleState) =>
+      s.result
+        ? s.result.win
+          ? 1e6 + (s.result.code === 1 ? 10 : 0)
+          : -1e6
+        : evaluate(s) - s.stats.cutFleeing * 300 - s.units.filter((u) => u.fleeing && !u.gone).reduce((n, u) => n + (u.maxHp - u.hp) * 40, 0);
+    for (let seed = 1; seed <= 4; seed++) {
+      const chase = botPlay(new Battle(BATTLES.B03, { difficulty: 'normal', seed }));
+      expect(chase.s.result?.win, `쫓기 ${seed}\n${renderAscii(chase.s)}`).toBe(true);
+    }
+    const spared = [1, 3, 4].map((seed) => botPlay(new Battle(BATTLES.B03, { difficulty: 'normal', seed }), 12, spare));
+    for (const b of spared) expect(b.s.result, renderAscii(b.s)).toMatchObject({ win: true, code: 1 });
+    expect(botPlay(new Battle(BATTLES.B03, { difficulty: 'normal', seed: 1 })).s.result?.code).toBe(2);
   });
 
   it('아무렇게나 두어도(수백 판) 규칙이 깨지지 않는다', () => {

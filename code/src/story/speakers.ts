@@ -26,11 +26,17 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   '사자 문장': { id: 'hero_lion', color: '#d9b45b' },
   '불꽃 문장': { id: 'hero_flame', color: '#e08a5a' },
   '세 갈래 창': { id: 'hero_trident', color: '#c9a37a' },
+  '오크 전사': { id: 'orc_warrior', color: '#8a9a5b' },
+  '젊은 오크': { id: 'orc_young', color: '#9fb07a' },
   마왕: { id: 'maou', color: '#b17ad1', demon: true },
+  린덴차인: { id: 'linden_father', color: '#9aa7b8', demon: true },
+  '린덴차인 부인': { id: 'linden_mother', color: '#a89ab8', demon: true },
+  근위대장: { id: 'demon_guard', color: '#8f7a9a', demon: true },
+  '발렌 용사': { id: 'valen_elder', color: '#e6dcb8' },
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */
-const EXTRAS = ['누군가', '사람들', '전사', '원로', '용사', '병사', '목소리', '일꾼'];
+const EXTRAS = ['누군가', '사람들', '전사', '원로', '용사', '병사', '목소리', '일꾼', '사제', '궁수', '기록관', '전령', '시녀'];
 
 export function speakerByName(name: string): Speaker | null {
   const c = CAST[name];

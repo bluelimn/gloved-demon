@@ -1,5 +1,5 @@
 import { josa } from '../ui/josa';
-import { allies, getUnit, markAt, onBoard, posKey, reach, same } from './board';
+import { allies, dist, getUnit, isOpen, markAt, onBoard, posKey, reach, same } from './board';
 import { applyEvent, executeEnemies, planEnemies, rollEvent, spawnItem, type EventRule, type ItemRule } from './enemy';
 import { Ctx, LUCK, pickUp, syncCarried, type Source } from './rules';
 import { checkSkill, isValidTarget, resolveSkill, SKILLS, skillsOf, targetsFor, type SkillCheck, type SkillMeta, type Target } from './skills';
@@ -45,6 +45,12 @@ export interface MapDef {
   check: (s: BattleState, when: 'action' | 'playerEnd' | 'roundEnd', c: Ctx) => BattleResult | null;
   /** 지금 목표 진행(화면 오른쪽) */
   progress?: (s: BattleState) => string;
+  /** 증원 물결: 그 턴이 시작될 때 나타난다(한 턴 전에 판에 예고) */
+  waves?: Array<{ round: number; units: UnitSpec[] }>;
+  /** 버팀이 꺾인 적이 물러나지 않고 달아난다(쫓아 벨 수 있다) */
+  flee?: boolean;
+  /** 체력이 0이 된 적이 쓰러진다(목숨을 앗는 싸움, 전공 증표) */
+  lethal?: boolean;
 }
 
 export type UnitSpec = Pick<Unit, 'id' | 'name' | 'side' | 'token' | 'color' | 'pos' | 'hp' | 'move' | 'skills'> &
@@ -109,7 +115,11 @@ export function createState(map: MapDef, opts: BattleOptions): BattleState {
     undoLeft: undoPerRound(map.kind, opts.difficulty),
     shoutUsed: false,
     momentum: 0,
-    stats: { maxChain: 0, allyDamage: 0, knockdowns: 0, fell: 0 },
+    tokens: 0,
+    flee: !!map.flee,
+    lethal: !!map.lethal,
+    wavesLeft: (map.waves ?? []).map((_, i) => i),
+    stats: { maxChain: 0, allyDamage: 0, knockdowns: 0, fell: 0, slain: 0, spared: 0, cutFleeing: 0 },
     result: null,
     nextPropId: 1,
   };
@@ -123,25 +133,7 @@ export function createState(map: MapDef, opts: BattleOptions): BattleState {
       if (cell.prop) s.props.push({ id: s.nextPropId++, kind: cell.prop, pos: { x, y }, hp: PROPS[cell.prop].hp, raised: false });
     });
   });
-  for (const spec of map.units(opts.extra ?? {})) {
-    s.units.push({
-      ...spec,
-      pos: { ...spec.pos },
-      maxHp: spec.hp,
-      morale: spec.maxMorale,
-      down: false,
-      bound: 0,
-      rooted: false,
-      blind: false,
-      item: spec.item ?? null,
-      carrying: null,
-      carriedBy: spec.carriedBy ?? null,
-      moved: false,
-      acted: false,
-      cd: {},
-      gone: null,
-    });
-  }
+  for (const spec of map.units(opts.extra ?? {})) s.units.push(makeUnit(spec));
   // 처음부터 업혀 있는 사람(T02 도린)
   for (const u of s.units) {
     if (!u.carriedBy) continue;
@@ -151,6 +143,39 @@ export function createState(map: MapDef, opts: BattleOptions): BattleState {
     u.pos = { ...carrier.pos };
   }
   return s;
+}
+
+function makeUnit(spec: UnitSpec): Unit {
+  return {
+    ...spec,
+    pos: { ...spec.pos },
+    maxHp: spec.hp,
+    morale: spec.maxMorale,
+    down: false,
+    bound: 0,
+    rooted: false,
+    blind: false,
+    item: spec.item ?? null,
+    carrying: null,
+    carriedBy: spec.carriedBy ?? null,
+    moved: false,
+    acted: false,
+    cd: {},
+    gone: null,
+  };
+}
+
+/** 증원이 나올 칸: 정한 칸이 막혀 있으면 가장 가까운 빈칸 */
+function spawnSpot(s: BattleState, want: Pos): Pos | null {
+  if (isOpen(s, want)) return want;
+  let best: Pos | null = null;
+  for (let y = 0; y < s.h; y++)
+    for (let x = 0; x < s.w; x++) {
+      const p = { x, y };
+      if (!isOpen(s, p)) continue;
+      if (!best || dist(p, want) < dist(best, want) || (dist(p, want) === dist(best, want) && p.y * s.w + p.x < best.y * s.w + best.x)) best = p;
+    }
+  return best;
 }
 
 export interface SkillView {
@@ -331,8 +356,36 @@ export class Battle {
     }
     c.emit({ t: 'round', round: s.round });
     spawnItem(c, this.map.items);
+    this.spawnWaves(c);
     planEnemies(c);
     this.warnEvent(c);
+  }
+
+  /** 이번 턴에 나올 증원 물결을 판에 세운다 */
+  private spawnWaves(c: Ctx): void {
+    const s = this.s;
+    const waves = this.map.waves ?? [];
+    const due = s.wavesLeft.filter((i) => waves[i].round <= s.round);
+    if (!due.length) return;
+    s.wavesLeft = s.wavesLeft.filter((i) => !due.includes(i));
+    const ids: string[] = [];
+    for (const i of due) {
+      for (const spec of waves[i].units) {
+        const at = spawnSpot(s, spec.pos);
+        if (!at) continue;
+        s.units.push(makeUnit({ ...spec, pos: at }));
+        ids.push(spec.id);
+      }
+    }
+    if (ids.length) c.emit({ t: 'reinforce', ids });
+  }
+
+  /** 다음 턴에 나올 증원(화면이 판에 예고한다) */
+  incoming(): Array<{ at: Pos; name: string }> {
+    const waves = this.map.waves ?? [];
+    return this.s.wavesLeft
+      .filter((i) => waves[i].round === this.s.round + 1)
+      .flatMap((i) => waves[i].units.map((u) => ({ at: { ...u.pos }, name: u.name })));
   }
 
   private warnEvent(c: Ctx): void {

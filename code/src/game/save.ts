@@ -1,5 +1,5 @@
 import type { Beat } from '../story/runner';
-import { isRouteId, type RouteId } from '../story/routes';
+import { isRouteId, ROUTES, type RouteId } from '../story/routes';
 import { activeSlot, readSlot, writeSlot } from './storage';
 
 /**
@@ -70,7 +70,7 @@ export function newSave(name: string, route: RouteId): SaveData {
     v: 1,
     name,
     route,
-    chapter: 'ch01',
+    chapter: ROUTES[route].first,
     ink: null,
     pending: null,
     view: emptyView(),
@@ -99,7 +99,7 @@ export function normalize(raw: unknown): SaveData | null {
     v: 1,
     name: str(o.name) ?? '이름 없는 기록',
     route: o.route,
-    chapter: str(o.chapter) ?? 'ch01',
+    chapter: str(o.chapter) ?? ROUTES[o.route].first,
     ink: str(o.ink),
     pending: (o.pending as Beat | null) ?? null,
     view: { bg: str(view.bg), cg: str(view.cg), bgm: str(view.bgm), left: portrait(view.left), right: portrait(view.right) },
