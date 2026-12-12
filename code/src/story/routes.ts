@@ -15,11 +15,14 @@ export interface RouteDef {
   first: string;
   /** 흐름도에 쓰는 이 루트의 이름(시험판 범위) */
   span: string;
+  /** 외전(설계서 3.3): 이름의 벽 아래 줄에 새겨진다 */
+  side?: boolean;
 }
 
 export const ROUTES: Record<RouteId, RouteDef> = {
   chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」' },
-  arthur: { id: 'arthur', name: '아서', protagonist: 'arthur', json: arthurJson, first: 'arthur_p', span: '프롤로그 「첫 증표」' },
+  // 아서는 외전(결정 2026-12-12): 차일 일행과 만나기 전의 이야기. 인간 본편 주인공은 새 용사(설계서 3.2)
+  arthur: { id: 'arthur', name: '아서', protagonist: 'arthur', json: arthurJson, first: 'arthur_p', span: '아서 외전 「첫 증표」', side: true },
   maou: { id: 'maou', name: '마왕', protagonist: 'maou', json: maouJson, first: 'maou_p1', span: '프롤로그 「왕이 홀로 선 밤」' },
 };
 
@@ -35,6 +38,8 @@ export interface ChapterDef {
   original?: boolean;
   /** 이 장을 끝내면 이름의 벽에 새겨지는 주인공(설계서 3.1 · 15.2) */
   unlocks?: RouteId[];
+  /** 「만약」 우회 갈래(설계서 4.1): from 장의 큰 선택에서 갈라져 to 장에서 원작 줄기로 돌아온다 */
+  detour?: { from: string; to: string };
 }
 
 export const CHAPTERS: Record<string, ChapterDef> = {
@@ -44,12 +49,14 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   ch04: { route: 'chail', act: '1막 · 장갑', title: '4장. 곡괭이와 밧줄', original: true },
   ch05: { route: 'chail', act: '1막 · 장갑', title: '5장. 물러나는 자들', original: true },
   ch06: { route: 'chail', act: '1막 · 장갑', title: '6장. 뛰어난 전사를 보내겠다', original: true },
+  ch06b: { route: 'chail', act: '1막 · 장갑 · 만약', title: '만약. 남은 일꾼', detour: { from: 'ch06', to: 'ch08' } },
   ch07: { route: 'chail', act: '1막 · 장갑', title: '7장. 다섯 개의 그림자', original: true },
   ch08: { route: 'chail', act: '1막 · 장갑', title: '8장. 낫지 않는 것', original: true },
   ch09: { route: 'chail', act: '1막 · 장갑', title: '9장. 셋째와 넷째', original: true },
   ch10: { route: 'chail', act: '1막 · 장갑', title: '10장. 남은 둘이 할 수 있는 일', original: true },
+  ch10b: { route: 'chail', act: '1막 · 장갑 · 만약', title: '만약. 정령 마을의 경계', detour: { from: 'ch10', to: 'ch11' } },
   ch11: { route: 'chail', act: '1막 · 장갑', title: '11장. 숲의 끝에서', original: true, unlocks: ['arthur', 'maou'] },
-  arthur_p: { route: 'arthur', act: '아서 · 몇 년 전, 자플랜', title: '프롤로그. 첫 증표' },
+  arthur_p: { route: 'arthur', act: '아서 외전 · 몇 년 전, 자플랜', title: '외전. 첫 증표' },
   maou_p1: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 1. 성벽 위의 밤' },
   maou_p2: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 2. 왕이 홀로 선 밤' },
 };
@@ -87,8 +94,74 @@ export const MINIGAMES: Record<string, MinigameDef> = {
   },
 };
 
-/** 엔딩(설계서 4.4). chapter = 그 엔딩으로 갈라지는 큰 선택이 있는 장(돌아가기용). hint = 아직 못 본 엔딩의 한 줄 힌트 */
-export const ENDINGS: Record<string, { name: string; kind: string; route: RouteId; chapter: string; hint: string }> = {
-  quota: { name: '할당량', kind: '이른 엔딩', route: 'chail', chapter: 'ch06', hint: '6장. 정령들이 일꾼을 데려가겠다고 했을 때, 다른 대답.' },
-  forest_edge: { name: '숲의 가장자리', kind: '이른 엔딩', route: 'chail', chapter: 'ch10', hint: '10장. 둘만 남은 밤, 무서운 쪽이 더 컸다면.' },
+/**
+ * 결말(설계서 4.1 · 4.4).
+ *  - 1막 결산: 1막 끝에서 쌓인 손 · 왕 수치로 정해지는 마지막 장면(act1.ink, @end_trial). 프린세스 메이커의 연말 평가처럼 여럿 중 하나를 본다.
+ *  - 이른 엔딩: 우회 갈래에서 돌아갈 기회를 한 번 더 거절했을 때만(@ending).
+ * chapter = 돌아가기용 분기점(그 장의 큰 선택 직전). hint = 아직 못 본 결말의 한 줄 힌트. cg = 엔딩 화면 뒤 그림.
+ */
+export type EndingKind = '1막 결산' | '이른 엔딩';
+
+export interface EndingDef {
+  name: string;
+  kind: EndingKind;
+  route: RouteId;
+  chapter: string;
+  hint: string;
+  /** 본 뒤에 흐름도와 결산 화면에 나오는 한 줄 */
+  about: string;
+  cg?: string;
+}
+
+export const ENDINGS: Record<string, EndingDef> = {
+  act1_open: {
+    name: '여는 손',
+    kind: '1막 결산',
+    route: 'chail',
+    chapter: 'ch11',
+    hint: '덫이든 물러나는 적이든, 부수기보다 열어 준다면.',
+    about: '장갑은 부수기보다 여는 쪽을 먼저 배웠다.',
+  },
+  act1_break: {
+    name: '부수는 손',
+    kind: '1막 결산',
+    route: 'chail',
+    chapter: 'ch11',
+    hint: '쫓고, 끊고, 부순다면.',
+    about: '쫓고, 끊고, 부쉈다. 장갑은 그 힘을 기억한다.',
+  },
+  act1_ask: {
+    name: '묻는 손',
+    kind: '1막 결산',
+    route: 'chail',
+    chapter: 'ch11',
+    hint: '따라가기보다, 누가 왜 그랬는지 묻는다면.',
+    about: '따라가던 손이 묻기 시작했다. 누가, 왜, 무엇을 위해.',
+  },
+  act1_work: {
+    name: '삽을 쥔 손',
+    kind: '1막 결산',
+    route: 'chail',
+    chapter: 'ch11',
+    hint: '어느 쪽으로도 기울지 않는다면.',
+    about: '장갑은 아직 연장이다. 무엇을 만들지는 정하지 않았다.',
+  },
+  quota: {
+    name: '할당량',
+    kind: '이른 엔딩',
+    route: 'chail',
+    chapter: 'ch06b',
+    cg: 'cg.ch06b',
+    hint: '6장에서 남고, 하샨이 돌아와 다시 물어도 끝내 남는다면.',
+    about: '마을에 남아 도랑을 팠다. 삽이 가벼웠다.',
+  },
+  forest_edge: {
+    name: '숲의 가장자리',
+    kind: '이른 엔딩',
+    route: 'chail',
+    chapter: 'ch10b',
+    cg: 'cg.ch10b',
+    hint: '10장에서 돌아서고, 정령 마을의 경계에서도 돌아선다면.',
+    about: '장갑은 다시 도구가 되었다. 회색 지붕은 해마다 가까워졌다.',
+  },
 };

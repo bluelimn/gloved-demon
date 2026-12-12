@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { playSfx } from '../audio';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { isUnlocked, shelfSnapshot } from '../game/bookshelf';
-import { ENDINGS, isRouteId, routeChapters } from '../story/routes';
+import { CHAPTERS, ENDINGS, isRouteId, ROUTES, routeChapters } from '../story/routes';
 import { addButton } from '../ui/button';
 import { addText } from '../ui/text';
 import { showToast } from '../ui/toast';
@@ -19,13 +19,15 @@ interface Slab {
   about: string;
 }
 
-const MAIN: Slab[] = [
+/** 본편 주인공 셋(설계서 3.2). 인간 본편의 용사는 아직 만들지 않아 지워진 이름으로 둔다(결정 2026-12-12). */
+const MAIN: Array<Slab | null> = [
   { id: 'chail', name: '차일', role: '원작의 눈 · 마족 일꾼', about: '누구도 무기로 보지 않은 장갑을,\n단 한 사람만 무기라고 믿었다.' },
-  { id: 'arthur', name: '아서', role: '인간의 눈 · 이름 없는 용사', about: '증표 하나에 한 계단.\n그 계단 아래를 묻는 이는 없었다.' },
+  null,
   { id: 'maou', name: '마왕', role: '왕좌의 눈 · 마족의 왕', about: '마족이라면 누구나 아는 노래가 있다.\n이것은 그 노래가 생기기 전의 밤.' },
 ];
-/** 외전 주인공 자리(설계서 3.3) — 이름은 새겨질 때까지 보이지 않는다 */
-const SIDE_COUNT = 9;
+/** 외전 주인공(설계서 3.3). 새겨진 외전만 이름이 보인다. 나머지 자리는 지워진 이름 */
+const SIDE: Array<{ id: string; name: string }> = [{ id: 'arthur', name: '아서' }];
+const SIDE_COUNT = 10;
 
 export class NameWallScene extends Phaser.Scene {
   constructor() {
@@ -39,9 +41,18 @@ export class NameWallScene extends Phaser.Scene {
     addText(this, GAME_WIDTH / 2, 54, '이름의 벽', { size: 'heading', color: COLORS.accent, bold: true, originX: 0.5 });
     addText(this, GAME_WIDTH / 2, 104, '누구의 눈으로 볼 것인가', { size: 'small', color: COLORS.silver, originX: 0.5 });
 
-    MAIN.forEach((s, i) => this.mainSlab(s, 360 + i * 280, 320));
+    MAIN.forEach((s, i) => {
+      const x = 360 + i * 280;
+      if (s) this.mainSlab(s, x, 320);
+      else this.erased(x, 320, 236, 300, true, '인간의 눈. 아직 새겨지지 않은 이름이다(다음 업데이트).');
+    });
     addText(this, GAME_WIDTH / 2, 540, '외전 — 이야기 속에서 만나면 이름이 새겨진다', { size: 'tiny', color: COLORS.dim, originX: 0.5 });
-    for (let i = 0; i < SIDE_COUNT; i++) this.erased(GAME_WIDTH / 2 + (i - (SIDE_COUNT - 1) / 2) * 118, 620, 100, 84, false);
+    for (let i = 0; i < SIDE_COUNT; i++) {
+      const x = GAME_WIDTH / 2 + (i - (SIDE_COUNT - 1) / 2) * 112;
+      const side = SIDE[i];
+      if (side) this.sideSlab(side, x, 620);
+      else this.erased(x, 620, 100, 84, false);
+    }
 
     addButton(this, 120, GAME_HEIGHT - 44, '돌아가기', () => this.scene.start('Title'), { width: 180, height: 52, sfx: 'ui.back' });
     this.cameras.main.fadeIn(400, 0, 0, 0);
@@ -65,18 +76,37 @@ export class NameWallScene extends Phaser.Scene {
     });
   }
 
-  /** 진행도: 차일은 본 엔딩 수, 프롤로그는 끝냈는지 */
+  /** 외전 자리: 새겨지면 이름과 진행이 보이고, 누르면 그 외전을 시작한다 */
+  private sideSlab(s: { id: string; name: string }, x: number, y: number): void {
+    if (!isUnlocked(s.id) && !DEV_MODE) {
+      this.erased(x, y, 100, 84, false, '차일의 1막을 끝내면 이 이름이 새겨진다.');
+      return;
+    }
+    const slab = this.add.rectangle(x, y, 100, 84, 0x2a2621, 1).setStrokeStyle(2, COLORS.accentHex).setInteractive({ useHandCursor: true });
+    addText(this, x, y - 12, s.name, { size: 'body', bold: true, color: '#e6d3ad', originX: 0.5, originY: 0.5 });
+    addText(this, x, y + 22, this.progressOf(s.id), { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5 });
+    this.tweens.add({ targets: slab, alpha: 0.86, duration: 1400, yoyo: true, repeat: -1 });
+    slab.on('pointerup', () => {
+      playSfx('carve');
+      this.scene.start('Slots', { mode: 'new', route: s.id });
+    });
+  }
+
+  /** 진행도: 차일은 1막의 장과 본 결말 수, 프롤로그 · 외전은 끝냈는지 */
   private progressOf(id: string): string {
     const shelf = shelfSnapshot();
     if (!isRouteId(id)) return '';
     const chapters = routeChapters(id);
     if (id === 'chail') {
+      const main = chapters.filter((c) => !CHAPTERS[c].detour);
       const all = Object.entries(ENDINGS).filter(([, e]) => e.route === id);
       const seen = all.filter(([k]) => shelf.endings.includes(k)).length;
-      const cleared = chapters.filter((c) => shelf.cleared.includes(c)).length;
-      return `1막 ${cleared} / ${chapters.length}장 · 엔딩 ${seen} / ${all.length}`;
+      const cleared = main.filter((c) => shelf.cleared.includes(c)).length;
+      return `1막 ${cleared} / ${main.length}장 · 결말 ${seen} / ${all.length}`;
     }
-    return chapters.every((c) => shelf.cleared.includes(c)) ? '프롤로그 끝냄 ✓' : '프롤로그';
+    const done = chapters.every((c) => shelf.cleared.includes(c));
+    if (ROUTES[id].side) return done ? '외전 ✓' : '외전';
+    return done ? '프롤로그 끝냄 ✓' : '프롤로그';
   }
 
   private erased(x: number, y: number, w: number, h: number, big: boolean, why = '아직 새겨지지 않은 이름이다.'): void {

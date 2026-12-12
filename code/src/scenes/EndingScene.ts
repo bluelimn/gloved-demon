@@ -26,7 +26,7 @@ export class EndingScene extends Phaser.Scene {
     fitCamera(this);
     const def = ENDINGS[data.id];
     this.cameras.main.setBackgroundColor('#000000');
-    const cg = `cg.end_${data.id}`;
+    const cg = def?.cg ?? `cg.end_${data.id}`;
     void loadAssets(this, [cg]).then(() => {
       if (this.textures.exists(cg)) {
         const img = this.add.image(W / 2, H / 2, cg).setAlpha(0.35);

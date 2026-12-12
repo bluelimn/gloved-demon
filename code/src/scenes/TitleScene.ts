@@ -185,7 +185,7 @@ export class TitleScene extends Phaser.Scene {
       ],
       [`T02 「${BATTLES.T02.name}」`, `8장 · 퍼즐(도린을 업고)  ${record('T02')}`, [['시작', 'Battle', { id: 'T02', from: 'practice' }]]],
       ['MG01 「할당량」', '1장 · 미니게임(도랑 파기)', [['시작', 'Quota', { from: 'practice' }]]],
-      [`B03 「${BATTLES.B03.name}」`, `아서 프롤로그 · 돌파전(물결 · 달아나는 오크)  ${record('B03')}`, [['시작', 'Battle', { id: 'B03', from: 'practice' }]]],
+      [`B03 「${BATTLES.B03.name}」`, `아서 외전 · 돌파전(물결 · 달아나는 오크)  ${record('B03')}`, [['시작', 'Battle', { id: 'B03', from: 'practice' }]]],
       [
         `D02 「${DEFENSES.D02.name}」`,
         `마왕 프롤로그 · 디펜스전(린덴차인의 자리)  ${record('D02')}`,

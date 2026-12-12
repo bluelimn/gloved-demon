@@ -84,7 +84,7 @@ function liveness(json: string, route: RouteId): (chapter: string) => string[] {
 }
 
 interface Exploration {
-  /** 닿은 끝: trial(1막 끝) · prologue(프롤로그 끝) · 엔딩 id */
+  /** 닿은 끝: 1막 결산 id · prologue(프롤로그 · 외전 끝) · 엔딩 id */
   outcomes: Set<string>;
   /** 장마다 명대사 수(갈래별로 따로) — [장, 개수] */
   quoteCounts: Array<[string, number]>;
@@ -149,7 +149,10 @@ function explore(route: RouteId): Exploration {
         else if (!JOURNEYS[id].nodes[String(r.getVar(varName))]) fail(`${varName} 가 ${id} 의 노드가 아님: ${String(r.getVar(varName))}`);
         break;
       case 'ending':
-        if (ENDINGS[id]?.route !== route) fail(`엔딩 없음: ${id}`);
+        if (ENDINGS[id]?.route !== route || ENDINGS[id].kind !== '이른 엔딩') fail(`엔딩 없음: ${id}`);
+        break;
+      case 'end_trial':
+        if (id && (ENDINGS[id]?.route !== route || ENDINGS[id].kind !== '1막 결산')) fail(`1막 결산 없음: ${id}`);
         break;
     }
   };
@@ -210,7 +213,8 @@ function explore(route: RouteId): Exploration {
         break;
       }
       if (b.type === 'command' && (b.name === 'end_trial' || b.name === 'end_prologue' || b.name === 'ending')) {
-        out.outcomes.add(b.name === 'ending' ? b.args[0] : b.name === 'end_trial' ? 'trial' : 'prologue');
+        // 1막 끝은 결산 이름(@end_trial act1_…)으로 센다
+        out.outcomes.add(b.name === 'end_prologue' ? 'prologue' : (b.args[0] ?? 'trial'));
         if (q >= 0) out.quoteCounts.push([ch, q]);
         const tail = r.next();
         if (tail.type !== 'end') fail(`${b.name} 다음에 대본이 이어진다 (${ch})`);
@@ -254,18 +258,18 @@ describe('대본 형식', () => {
 });
 
 describe.each([
-  ['chail', 'trial'],
+  ['chail', null],
   ['arthur', 'prologue'],
   ['maou', 'prologue'],
 ] as const)('%s 루트 대본', (route, finish) => {
   const ex = explore(route);
 
-  it('모든 갈래가 끝(1막 끝 · 프롤로그 끝 · 엔딩)에 닿고, 엔딩 목록의 엔딩이 모두 나온다', () => {
+  it('모든 갈래가 끝(1막 결산 · 프롤로그 끝 · 엔딩)에 닿고, 결산 · 엔딩 목록이 모두 나온다', () => {
     expect(ex.errors).toEqual([]);
     const endings = Object.entries(ENDINGS)
       .filter(([, e]) => e.route === route)
       .map(([id]) => id);
-    expect([...ex.outcomes].sort()).toEqual([finish, ...endings].sort());
+    expect([...ex.outcomes].sort()).toEqual([...(finish ? [finish] : []), ...endings].sort());
     expect(ex.states).toBeGreaterThan(route === 'chail' ? 20 : 4);
   });
 
@@ -312,6 +316,37 @@ describe('차일 루트 대본', () => {
     };
     expect(namesAfter(0)).toBe(1);
     expect(namesAfter(2)).toBe(0);
+  });
+
+  it('6장에서 남아도 바로 끝나지 않는다: 우회 갈래를 지나 8장으로 돌아오고, 한 번 더 남아야 「할당량」(설계서 4.1)', () => {
+    const r = new StoryRunner(ROUTES.chail.json);
+    let ch = '';
+    /** 다음 큰 선택까지 간다(작은 선택은 첫째, 놀이 · 전투 결과는 1). 지나간 장을 돌려준다 */
+    const toMajor = (): string[] => {
+      const passed: string[] = [];
+      for (let i = 0; i < 5000; i++) {
+        const b = r.next();
+        if (b.type === 'choices') {
+          if (b.major) return passed;
+          r.choose(b.choices[0].index);
+        } else if (b.type === 'command') {
+          if (b.name === 'chapter') passed.push((ch = b.args[0]));
+          if ((b.name === 'minigame' || b.name === 'battle' || b.name === 'defense') && b.args[1]) r.setVar(b.args[1], 1);
+          if (b.name === 'ending') return [...passed, `ending:${b.args[0]}`];
+        } else if (b.type === 'end') break;
+      }
+      return passed;
+    };
+    toMajor();
+    expect(ch).toBe('ch06');
+    r.choose(1);
+    expect(toMajor()).toEqual(['ch06b']);
+    const second = r.saveState();
+    r.choose(0);
+    expect(toMajor()).toEqual(['ch08', 'ch09', 'ch10']);
+    r.loadState(second);
+    r.choose(1);
+    expect(toMajor()).toEqual(['ending:quota']);
   });
 });
 

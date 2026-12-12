@@ -287,12 +287,12 @@ const orcSling = (id: string, pos: Pos): UnitSpec =>
 const orcWarrior = (id: string, pos: Pos): UnitSpec =>
   foe({ id, name: '오크 전사', token: 'orc_warrior', color: '#6f7d45', pos, hp: 7, move: 2, skills: [], maxMorale: 4, ai: { shape: 'sweep', dmg: 2, targets: ['arthur'] } });
 
-/** B03 「첫 증표」(아서 프롤로그, 게임 오리지널): 오크 마을 외곽. 물결을 헤치고 목책 문을 차지한다. */
+/** B03 「첫 증표」(아서 외전, 게임 오리지널): 오크 마을 외곽. 물결을 헤치고 목책 문을 차지한다. */
 const B03: MapDef = {
   id: 'B03',
   name: '첫 증표',
   kind: 'breakthrough',
-  place: '아서 프롤로그 · 오크 숲 마을 외곽',
+  place: '아서 외전 · 오크 숲 마을 외곽',
   backdrop: 'bg.orc_forest',
   bgm: 'battle',
   objective: '증원이 다 온 뒤(5턴부터) 아서가 목책 문(금빛 칸)에 들어선다. 곁 2칸에 버티는 오크가 없어야 한다',

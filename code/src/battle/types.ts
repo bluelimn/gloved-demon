@@ -218,7 +218,7 @@ export interface BattleState {
   undoLeft: number;
   shoutUsed: boolean;
   momentum: number;
-  /** 전공 증표(아서 프롤로그): 아군이 적을 쓰러뜨릴 때마다 하나 */
+  /** 전공 증표(아서 외전): 아군이 적을 쓰러뜨릴 때마다 하나 */
   tokens: number;
   /** 버팀이 꺾인 적이 물러나지 않고 달아난다 */
   flee: boolean;

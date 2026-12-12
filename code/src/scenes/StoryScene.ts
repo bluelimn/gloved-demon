@@ -7,7 +7,7 @@ import { DEFENSES } from '../defense/maps';
 import { flushShelf, isRead, isSeen, markCleared, markEnding, markRead, markSeen, unlock } from '../game/bookshelf';
 import { formatPlayTime, LOG_LIMIT, loadSave, storeSave, type SaveData } from '../game/save';
 import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
-import { chapterTitle, CHAPTERS, MINIGAMES, ROUTES } from '../story/routes';
+import { chapterTitle, CHAPTERS, ENDINGS, MINIGAMES, ROUTES } from '../story/routes';
 import { StoryRunner, type Beat, type ChoiceBeat, type ChoiceOption, type CommandBeat, type LineBeat, type Tags } from '../story/runner';
 import { addButton } from '../ui/button';
 import { Ambience } from '../ui/ambience';
@@ -258,7 +258,8 @@ export class StoryScene extends Phaser.Scene {
         return;
       }
       if (beat.type === 'end') {
-        this.finishTrial();
+        if (this.save.route === 'chail') this.finishTrial(String(this.runner.getVar('act1') ?? ''));
+        else this.finishPrologue();
         return;
       }
       const stop = await this.runCommand(beat);
@@ -388,9 +389,13 @@ export class StoryScene extends Phaser.Scene {
       case 'wait':
         await delay(this, Number(cmd.args[0]) || 500);
         return false;
-      case 'end_trial':
-        this.finishTrial();
+      case 'end_trial': {
+        // 1막 결산(act1.ink): 결산 이름을 책장에 새긴다
+        const id = cmd.args[0] ?? '';
+        if (ENDINGS[id]) markEnding(id);
+        this.finishTrial(id);
         return true;
+      }
       case 'end_prologue':
         this.finishPrologue();
         return true;
@@ -800,32 +805,46 @@ export class StoryScene extends Phaser.Scene {
     if (this.mode === 'waiting' && this.auto) this.scheduleAuto();
   }
 
-  private finishTrial(): void {
+  /**
+   * 1막 결산(설계서 4.1 · 4.4): 쌓인 것으로 정해진 결산 이름과, 지나온 큰 선택(우회 갈래 포함)을 보여 준다.
+   * 흐름도에서 큰 선택으로 돌아가면 다른 결산을 볼 수 있다.
+   */
+  private finishTrial(id: string): void {
     this.mode = 'done';
     this.cancelTimers();
     this.pending = null;
     this.autosave();
     flushShelf();
     playBgm('title');
+    const def = ENDINGS[id];
+    const majors = this.save.choices.filter((r) => r.major);
     const root = this.add.container(0, 0).setDepth(30).setAlpha(0);
-    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.85).setOrigin(0).setInteractive());
-    root.add(addText(this, W / 2, H / 2 - 90, '1막 「장갑」은 여기까지입니다.', { size: 'heading', bold: true, originX: 0.5 }));
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.88).setOrigin(0).setInteractive());
+    root.add(addText(this, W / 2, 96, '1막 「장갑」 결산', { size: 'small', color: COLORS.accent, originX: 0.5 }));
+    root.add(addText(this, W / 2, 144, def ? `「${def.name}」` : '1막 「장갑」은 여기까지입니다.', { size: 'title', bold: true, color: COLORS.quote, originX: 0.5 }));
+    if (def) root.add(addText(this, W / 2, 236, def.about, { size: 'small', color: COLORS.silver, originX: 0.5, wrap: 960, align: 'center' }));
+    let y = 300;
+    for (const r of majors) {
+      const t = addText(this, W / 2, y, `◆ ${r.options[r.chosen]}`, { size: 'tiny', color: COLORS.text, originX: 0.5, wrap: 960, align: 'center' });
+      root.add(t);
+      y += t.height + 12;
+    }
     root.add(
-      addText(this, W / 2, H / 2 - 30, '2막은 다음 업데이트에서 이어집니다. 흐름도에서 큰 선택으로 돌아가 다른 갈래를 볼 수 있다.\n이름의 벽에 아서와 마왕의 이름이 새겨졌다. 「새로 시작」에서 그들의 프롤로그를 할 수 있다.', {
-        size: 'small',
-        color: COLORS.silver,
-        originX: 0.5,
-        wrap: 900,
-        align: 'center',
-        lineSpacing: 8,
-      }),
+      addText(
+        this,
+        W / 2,
+        Math.max(y + 24, 440),
+        '2막은 다음 업데이트에서 이어집니다. 흐름도에서 큰 선택으로 돌아가면 다른 갈래와 다른 결산을 볼 수 있다.\n이름의 벽에 마왕의 이름과 외전 「아서」가 새겨졌다. 「새로 시작」에서 할 수 있다.',
+        { size: 'tiny', color: COLORS.silver, originX: 0.5, wrap: 960, align: 'center', lineSpacing: 8 },
+      ),
     );
-    root.add(addButton(this, W / 2 - 150, H / 2 + 70, '흐름도 · 엔딩', () => this.scene.start('Flow'), { width: 260, height: 60 }));
-    root.add(addButton(this, W / 2 + 150, H / 2 + 70, '타이틀로', () => this.scene.start('Title'), { width: 260, height: 60, highlight: true }));
-    this.tweens.add({ targets: root, alpha: 1, duration: 700 });
+    root.add(addButton(this, W / 2 - 150, H - 90, '흐름도 · 엔딩', () => this.scene.start('Flow'), { width: 260, height: 60 }));
+    root.add(addButton(this, W / 2 + 150, H - 90, '타이틀로', () => this.scene.start('Title'), { width: 260, height: 60, highlight: true }));
+    if (def) playSfx('carve');
+    this.tweens.add({ targets: root, alpha: 1, duration: 800 });
   }
 
-  /** 프롤로그의 끝(설계서 11.1): 「이 선택은 기억된다」 — 이 프롤로그에서 고른 큰 선택을 새긴다 */
+  /** 프롤로그 · 외전의 끝(설계서 11.1): 「이 선택은 기억된다」 — 여기서 고른 큰 선택을 새긴다 */
   private finishPrologue(): void {
     this.mode = 'done';
     this.cancelTimers();
@@ -842,7 +861,7 @@ export class StoryScene extends Phaser.Scene {
       root.add(addText(this, W / 2, 300 + i * 48, `◆ ${r.options[r.chosen]}`, { size: 'small', color: COLORS.text, originX: 0.5, wrap: 980, align: 'center' }));
     });
     root.add(
-      addText(this, W / 2, 330 + majors.length * 48, '이 이야기의 다음은 본편에서 이어집니다. 흐름도에서 큰 선택으로 돌아가 다른 갈래를 볼 수 있다.', {
+      addText(this, W / 2, 330 + majors.length * 48, ROUTES[this.save.route].side ? '외전에서 고른 것은 본편에서 열쇠가 된다. 흐름도에서 큰 선택으로 돌아가 다른 갈래를 볼 수 있다.' : '이 이야기의 다음은 본편에서 이어집니다. 흐름도에서 큰 선택으로 돌아가 다른 갈래를 볼 수 있다.', {
         size: 'tiny',
         color: COLORS.silver,
         originX: 0.5,

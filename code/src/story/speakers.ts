@@ -36,7 +36,7 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */
-const EXTRAS = ['누군가', '사람들', '전사', '원로', '용사', '병사', '목소리', '일꾼', '사제', '궁수', '기록관', '전령', '시녀'];
+const EXTRAS = ['누군가', '사람들', '전사', '원로', '용사', '병사', '목소리', '일꾼', '사제', '궁수', '기록관', '전령', '시녀', '하샨', '경계의 정령'];
 
 export function speakerByName(name: string): Speaker | null {
   const c = CAST[name];
