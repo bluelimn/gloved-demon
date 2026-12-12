@@ -83,5 +83,55 @@
     "grid": [3, 2],
     "keys": ["prop.rock", "prop.fence", "prop.tent", "prop.bush", "prop.door", "prop.campfire"]
   },
-  "ui.glove_crest": { "kind": "symbol", "art": "ui.glove_crest" }
+  "ui.glove_crest": { "kind": "symbol", "art": "ui.glove_crest" },
+
+  "ui.set_frames": {
+    "kind": "sheet",
+    "art": "ui.set_frames",
+    "grid": [2, 2],
+    "trim": true,
+    "keys": ["ui.frame_dialog", "ui.frame_name", "ui.frame_button", "ui.frame_panel"],
+    "boxes": {
+      "ui.frame_dialog": [0.005, 0.105, 0.695, 0.5],
+      "ui.frame_name": [0.005, 0.545, 0.69, 0.68],
+      "ui.frame_button": [0.065, 0.735, 0.54, 0.91],
+      "ui.frame_panel": [0.705, 0.175, 0.997, 0.895]
+    }
+  },
+  "ui.set_icons": {
+    "kind": "sheet",
+    "art": "ui.set_icons",
+    "grid": [4, 4],
+    "size": 160,
+    "keys": [
+      "icon.pickaxe", "icon.push", "icon.throw", "icon.stakes",
+      "icon.carry", "icon.wait", "icon.undo", "icon.ditch",
+      "icon.crush", "icon.collapse", "icon.ult", "icon.bait",
+      "icon.material", "icon.mana", "icon.log", "icon.menu"
+    ]
+  },
+  "tile.set_battle": {
+    "kind": "sheet",
+    "art": "tile.set_battle",
+    "grid": [3, 3],
+    "opaque": true,
+    "inset": 0.03,
+    "keys": ["tile.ground", "tile.grass", "tile.stone", "tile.water", "tile.pit", "tile.wall", "tile.bridge", "tile.roof", "tile.tent"]
+  },
+  "tower.set_defense": {
+    "kind": "sheet",
+    "art": "tower.set_defense",
+    "grid": [4, 2],
+    "keys": ["tower.sling", "tower.spear", "tower.oil", "tower.cart", "tower.archers", "tower.lance", "tower.obelisk", "tower.barrier"],
+    "boxes": {
+      "tower.sling": [0, 0, 0.25, 0.5],
+      "tower.spear": [0.25, 0, 0.5, 0.5],
+      "tower.oil": [0.5, 0, 0.734, 0.5],
+      "tower.cart": [0.734, 0, 1, 0.5],
+      "tower.archers": [0, 0.5, 0.25, 1],
+      "tower.lance": [0.25, 0.5, 0.5, 1],
+      "tower.obelisk": [0.5, 0.5, 0.734, 1],
+      "tower.barrier": [0.734, 0.5, 1, 1]
+    }
+  }
 }

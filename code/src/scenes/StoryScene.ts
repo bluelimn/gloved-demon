@@ -14,6 +14,7 @@ import { statDelta, type Stats } from '../story/trace';
 import { addButton } from '../ui/button';
 import { Ambience } from '../ui/ambience';
 import { addCrest } from '../ui/crest';
+import { addFrame, addPanel } from '../ui/frame';
 import { backdropPlaceholder, portraitPlaceholder } from '../ui/placeholder';
 import { openSettings } from '../ui/settings';
 import { addText } from '../ui/text';
@@ -56,7 +57,8 @@ export class StoryScene extends Phaser.Scene {
   private ambience!: Ambience;
   private slots: Record<Side, PortraitSlot | null> = { left: null, right: null };
   private nameplate!: Phaser.GameObjects.Container;
-  private nameBg!: Phaser.GameObjects.Rectangle;
+  /** 이름표 너비를 글자에 맞춘다(틀 그림이 있으면 틀을, 없으면 네모를) */
+  private fitName!: (textWidth: number) => void;
   private nameText!: Phaser.GameObjects.Text;
   private body!: Phaser.GameObjects.Text;
   private quoteMark!: Phaser.GameObjects.Text;
@@ -142,12 +144,24 @@ export class StoryScene extends Phaser.Scene {
   // ───────── 화면 짓기 ─────────
 
   private buildDialogBox(): void {
-    this.add.rectangle(BOX.x, BOX.y, BOX.w, BOX.h, 0x0e0c0a, 0.9).setOrigin(0).setStrokeStyle(2, COLORS.border).setDepth(10);
-    this.add.rectangle(BOX.x + 20, BOX.y + 6, BOX.w - 40, 1, COLORS.accentHex, 0.35).setOrigin(0).setDepth(10);
-    this.nameBg = this.add.rectangle(0, 0, 200, 50, COLORS.panelLight, 0.97).setOrigin(0, 0.5).setStrokeStyle(2, COLORS.accentHex);
-    this.nameText = addText(this, 26, 0, '', { px: 24, bold: true, originY: 0.5 });
-    this.nameplate = this.add.container(BOX.x + 30, BOX.y - 4, [this.nameBg, this.nameText]).setDepth(11).setVisible(false);
-    this.quoteMark = addText(this, BOX.x + 18, BOX.y + 16, '❝', { px: 40, color: COLORS.quote }).setDepth(11).setAlpha(0.6).setVisible(false);
+    const box = addFrame(this, BOX.x, BOX.y, BOX.w, BOX.h, 'dialog', { scale: 0.42, originX: 0, originY: 0 });
+    if (box) box.obj.setDepth(10).setAlpha(0.96);
+    else {
+      this.add.rectangle(BOX.x, BOX.y, BOX.w, BOX.h, 0x0e0c0a, 0.9).setOrigin(0).setStrokeStyle(2, COLORS.border).setDepth(10);
+      this.add.rectangle(BOX.x + 20, BOX.y + 6, BOX.w - 40, 1, COLORS.accentHex, 0.35).setOrigin(0).setDepth(10);
+    }
+    const tag = addFrame(this, 0, 0, 200, 50, 'name', { originX: 0, originY: 0.5 });
+    const pad = tag ? 36 : 26;
+    const nameBg = tag ? tag.obj : this.add.rectangle(0, 0, 200, 50, COLORS.panelLight, 0.97).setOrigin(0, 0.5).setStrokeStyle(2, COLORS.accentHex);
+    this.fitName = (textWidth) => {
+      const w = Math.ceil(textWidth) + pad * 2;
+      if (tag) tag.setWidth(w);
+      else (nameBg as Phaser.GameObjects.Rectangle).width = w;
+    };
+    this.nameText = addText(this, pad, 0, '', { px: 24, bold: true, originY: 0.5 });
+    this.nameplate = this.add.container(BOX.x + 30, BOX.y - 4, [nameBg, this.nameText]).setDepth(11).setVisible(false);
+    // 틀 그림의 모서리 장식을 피해 따옴표를 조금 안쪽 아래에 둔다
+    this.quoteMark = addText(this, BOX.x + (box ? 22 : 18), BOX.y + (box ? 30 : 16), '❝', { px: 40, color: COLORS.quote }).setDepth(11).setAlpha(0.6).setVisible(false);
     this.body = addText(this, BOX.x + 56, BOX.y + 42, '', { px: TEXT_SIZES[getOptions().textSize], wrap: BOX.w - 112, lineSpacing: 10 }).setDepth(11);
     this.more = addText(this, BOX.x + BOX.w - 34, BOX.y + BOX.h - 22, '▼', { size: 'small', color: COLORS.accent, originX: 1, originY: 1 })
       .setDepth(11)
@@ -188,19 +202,19 @@ export class StoryScene extends Phaser.Scene {
 
   private drawTopBar(): void {
     this.topBar?.destroy();
-    const items: Array<[string, () => void, boolean]> = [
-      ['기록', () => this.openLog(), false],
+    const items: Array<[string, () => void, boolean, string?]> = [
+      ['기록', () => this.openLog(), false, 'icon.log'],
       [this.auto ? '자동 ■' : '자동 ▶', () => this.toggleAuto(), this.auto],
       [this.skip ? '건너뛰기 ■' : '건너뛰기 ▶▶', () => this.toggleSkip(), this.skip],
-      ['메뉴', () => this.openMenu(), false],
+      ['메뉴', () => this.openMenu(), false, 'icon.menu'],
     ];
     const widths = [100, 112, 150, 100];
     let x = W - 30;
     const buttons: Phaser.GameObjects.GameObject[] = [];
     for (let i = items.length - 1; i >= 0; i--) {
-      const [label, onTap, on] = items[i];
+      const [label, onTap, on, icon] = items[i];
       x -= widths[i] / 2;
-      buttons.push(addButton(this, x, 36, label, onTap, { width: widths[i], height: 46, size: 'tiny', highlight: on }));
+      buttons.push(addButton(this, x, 36, label, onTap, { width: widths[i], height: 46, size: 'tiny', highlight: on, icon }));
       x -= widths[i] / 2 + 10;
     }
     this.topBar = this.add.container(0, 0, buttons).setDepth(12);
@@ -269,7 +283,7 @@ export class StoryScene extends Phaser.Scene {
     this.nameplate.setVisible(!!last.name);
     if (last.name) {
       this.nameText.setText(last.name).setColor(COLORS.accent);
-      this.nameBg.width = Math.ceil(this.nameText.width) + 52;
+      this.fitName(this.nameText.width);
     }
     this.quoteMark.setVisible(!!last.quote);
     this.body.setColor(last.quote ? COLORS.quote : COLORS.text).setText(this.body.getWrappedText(last.text).join('\n'));
@@ -475,7 +489,7 @@ export class StoryScene extends Phaser.Scene {
 
     if (beat.speaker) {
       this.nameText.setText(beat.speaker.name).setColor(beat.speaker.color);
-      this.nameBg.width = Math.ceil(this.nameText.width) + 52;
+      this.fitName(this.nameText.width);
       this.nameplate.setVisible(true);
     } else {
       this.nameplate.setVisible(false);
@@ -841,7 +855,7 @@ export class StoryScene extends Phaser.Scene {
     this.autosave();
     const root = this.add.container(0, 0).setDepth(30);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.8).setOrigin(0).setInteractive());
-    root.add(this.add.rectangle(W / 2, H / 2, 520, 540, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
+    root.add(addPanel(this, W / 2, H / 2, 520, 540, { alpha: 0.97 }));
     root.add(addText(this, W / 2, H / 2 - 236, chapterTitle(this.save.chapter), { size: 'body', bold: true, color: COLORS.accent, originX: 0.5 }));
     root.add(addText(this, W / 2, H / 2 - 196, `${this.save.name} · 놀이 ${formatPlayTime(this.save.playMs)}`, { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
     const items: Array<[string, () => void]> = [

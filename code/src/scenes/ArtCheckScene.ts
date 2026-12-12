@@ -12,7 +12,7 @@ import { fitCamera } from '../viewport';
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
 
-type Cat = 'cg' | 'bg' | 'portrait' | 'token' | 'prop' | 'ui';
+type Cat = 'cg' | 'bg' | 'portrait' | 'token' | 'prop' | 'ui' | 'screen';
 
 interface Spec {
   kind: string;
@@ -35,6 +35,7 @@ const CATS: Array<{ id: Cat; name: string; cols: number; rows: number }> = [
   { id: 'token', name: '말', cols: 8, rows: 3 },
   { id: 'prop', name: '소품', cols: 8, rows: 3 },
   { id: 'ui', name: '문양', cols: 8, rows: 3 },
+  { id: 'screen', name: '화면', cols: 8, rows: 3 },
 ];
 
 /** 이야기 화면과 같은 자리(StoryScene 의 BOX · SIDE_X · PORTRAIT_H) */
@@ -50,6 +51,8 @@ const BOARD_SIZES = [
 function catOf(key: string): Cat {
   const head = key.split('.')[0];
   if (head === 'title') return 'cg';
+  // 화면 그림(설계서 8.5): 틀 · 아이콘 · 바닥 · 탑
+  if (head === 'icon' || head === 'tile' || head === 'tower' || key.startsWith('ui.frame_')) return 'screen';
   return head as Cat;
 }
 
@@ -125,12 +128,12 @@ export class ArtCheckScene extends Phaser.Scene {
       const all = this.items.filter((x) => x.cat === c.id);
       const real = all.filter((x) => hasAsset(x.key)).length;
       list.push(
-        addButton(this, 140 + i * 200, 96, `${c.name} ${real}/${all.length}`, () => {
+        addButton(this, 120 + i * 173, 96, `${c.name} ${real}/${all.length}`, () => {
           this.cat = c.id;
           this.page = 0;
           this.drawTabs();
           void this.drawGrid();
-        }, { width: 186, height: 46, size: 'small', highlight: c.id === this.cat }),
+        }, { width: 162, height: 46, size: 'tiny', highlight: c.id === this.cat }),
       );
     });
     this.tabs = this.add.container(0, 0, list);
@@ -170,7 +173,7 @@ export class ArtCheckScene extends Phaser.Scene {
       img.setScale(Math.min((cw - 20) / img.width, (ch - 48) / img.height));
       if (!real) img.setAlpha(0.55);
       root.add(img);
-      const label = item.key.replace(/^(portrait|token|prop|cg|bg|ui)\./, '');
+      const label = item.key.replace(/^(portrait|token|prop|cg|bg|ui|icon|tile|tower)\./, '');
       root.add(addText(this, x + 12, y + ch - 30, label, { size: 'tiny', color: real ? COLORS.text : COLORS.dim }));
       if (!real) root.add(addText(this, x + cw - 12, y + ch - 30, '임시', { size: 'tiny', color: COLORS.bad, originX: 1 }));
     });

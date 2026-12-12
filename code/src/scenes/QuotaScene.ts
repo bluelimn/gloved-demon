@@ -6,6 +6,7 @@ import { QUOTA, QuotaGame, type QuotaJudge } from '../minigame/quota';
 import { fxOn, getOptions, setOptions } from '../options';
 import { MINIGAMES } from '../story/routes';
 import { addButton } from '../ui/button';
+import { addPanel } from '../ui/frame';
 import { backdropPlaceholder } from '../ui/placeholder';
 import { addText } from '../ui/text';
 import { fitCamera } from '../viewport';
@@ -182,7 +183,7 @@ export class QuotaScene extends Phaser.Scene {
     };
     const root = this.add.container(0, 0).setDepth(60);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.72).setOrigin(0).setInteractive());
-    root.add(this.add.rectangle(W / 2, H / 2, 760, 360, COLORS.panel, 0.97).setStrokeStyle(3, 0x4a8ac8));
+    root.add(addPanel(this, W / 2, H / 2, 760, 360, { alpha: 0.97, stroke: 0x4a8ac8, strokeWidth: 3, tint: 0xb0c8f0 }));
     root.add(addText(this, W / 2, H / 2 - 130, '물이 저장고 길을 덮었다', { size: 'heading', bold: true, color: '#9fc8e8', originX: 0.5 }));
     root.add(
       addText(this, W / 2, H / 2 - 64, `${this.game2.dug} / ${QUOTA.digs}삽에서 멈췄다. 할당량을 못 채웠다.\n초록 칸을 기다렸다가 — 마구 두드리면 삽을 다시 드는 데 오래 걸린다.`, {

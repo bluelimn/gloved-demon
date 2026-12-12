@@ -9,6 +9,7 @@ import { recordBattle } from '../game/bookshelf';
 import { DIFFICULTY_NAMES, fxOn, getOptions, setOptions } from '../options';
 import { burst } from '../ui/ambience';
 import { addButton } from '../ui/button';
+import { addPanel } from '../ui/frame';
 import { josa } from '../ui/josa';
 import { backdropPlaceholder } from '../ui/placeholder';
 import { addText } from '../ui/text';
@@ -48,6 +49,17 @@ const SHOT_COLOR: Record<TowerKind | 'ally' | 'hero', number> = {
   ally: 0x8ec8ea,
   hero: 0xb17ad1,
 };
+
+/** 손 단추 · 자원 아이콘(화면 그림 U02) */
+const ABILITY_ICONS: Record<AbilityId, string> = {
+  throw: 'icon.throw',
+  ditch: 'icon.ditch',
+  ult: 'icon.ult',
+  crush: 'icon.crush',
+  collapse: 'icon.collapse',
+  bait: 'icon.bait',
+};
+const CURRENCY_ICONS: Record<string, string> = { 자재: 'icon.material', 마력: 'icon.mana' };
 
 /**
  * 실시간 디펜스전 화면(설계서 6.12): 타워 디펜스.
@@ -225,7 +237,7 @@ export class DefenseScene extends Phaser.Scene {
     const map = this.d.map;
     const root = this.add.container(0, 0).setDepth(50);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.6).setOrigin(0).setInteractive());
-    root.add(this.add.rectangle(W / 2, H / 2, 960, 520, COLORS.panel, 0.96).setStrokeStyle(2, COLORS.accentHex));
+    root.add(addPanel(this, W / 2, H / 2, 960, 520));
     root.add(addText(this, W / 2, H / 2 - 230, `디펜스전 「${map.name}」`, { size: 'heading', bold: true, color: COLORS.accent, originX: 0.5 }));
     const how = [map.objective, '', ...map.how];
     if (this.d.canCast('bait')) how.push('• 「린덴차인을 미끼로」: 물결이 크게 늦어진다. 대신 그들은 돌아오지 못한다.');
@@ -472,12 +484,20 @@ export class DefenseScene extends Phaser.Scene {
       if (fxOn()) this.tweens.add({ targets: aura, alpha: 0.5, duration: 900, yoyo: true, repeat: -1 });
     }
     parts.push(this.add.ellipse(0, 22, 54, 14, 0x000000, 0.45));
-    if (t.name) parts.push(this.token('elder_war', { name: t.name, color: '#c48b6a' }, 25));
-    else parts.push(this.add.circle(0, 0, 25, def.color, 0.9));
-    parts.push(this.add.circle(0, 0, 26).setStrokeStyle(3, t.level >= 2 ? 0xf0c56c : 0x2a1d16));
-    if (!t.name) parts.push(addText(this, 0, 0, def.glyph, { size: 'small', bold: true, color: '#1a120c', originX: 0.5, originY: 0.5, shadow: false }));
+    const art = `tower.${t.kind}`;
+    if (this.textures.exists(art)) {
+      // 탑 그림(화면 그림 U04): 밑동이 그림자에 닿게 세운다. 2단계부터 발밑이 금빛으로 빛난다
+      if (t.level >= 1) parts.push(this.add.ellipse(0, 22, 64, 18, 0xf0c56c, t.level >= 2 ? 0.35 : 0.18));
+      parts.push(this.add.image(0, 28, art).setOrigin(0.5, 0.9).setDisplaySize(78, 78));
+      if (t.name) parts.push(this.token('elder_war', { name: t.name, color: '#c48b6a' }, 14).setPosition(-30, -40));
+    } else {
+      if (t.name) parts.push(this.token('elder_war', { name: t.name, color: '#c48b6a' }, 25));
+      else parts.push(this.add.circle(0, 0, 25, def.color, 0.9));
+      parts.push(this.add.circle(0, 0, 26).setStrokeStyle(3, t.level >= 2 ? 0xf0c56c : 0x2a1d16));
+      if (!t.name) parts.push(addText(this, 0, 0, def.glyph, { size: 'small', bold: true, color: '#1a120c', originX: 0.5, originY: 0.5, shadow: false }));
+    }
     for (let i = 0; i < 3; i++) parts.push(this.add.circle(-12 + i * 12, 34, 4, i <= t.level ? 0xf0c56c : 0x3a3128).setStrokeStyle(1, 0x000000, 0.6));
-    if (t.name) parts.push(addText(this, 0, -40, t.name, { size: 'tiny', bold: true, color: COLORS.quote, originX: 0.5, originY: 0.5 }));
+    if (t.name) parts.push(addText(this, this.textures.exists(art) ? 6 : 0, this.textures.exists(art) ? -48 : -40, t.name, { size: 'tiny', bold: true, color: COLORS.quote, originX: 0.5, originY: 0.5 }));
     const c = this.add.container(p.x, p.y, parts).setDepth(6);
     c.setData('level', t.level);
     c.setSize(60, 60).setInteractive({ useHandCursor: true });
@@ -513,12 +533,14 @@ export class DefenseScene extends Phaser.Scene {
     const hp = this.add.rectangle(-28, 40, 56, 6, b.strongOnly ? 0xb17ad1 : 0xd9a85b).setOrigin(0, 0.5);
     const parts: Phaser.GameObjects.GameObject[] = [];
     if (b.strongOnly) {
-      const glyph = this.add.ellipse(0, 0, 30, 84, 0x6a3a9a, 0.35).setStrokeStyle(3, 0xd7b0ff);
+      const glyph = this.textures.exists('tower.barrier')
+        ? this.add.image(0, 30, 'tower.barrier').setOrigin(0.5, 0.9).setDisplaySize(84, 84)
+        : this.add.ellipse(0, 0, 30, 84, 0x6a3a9a, 0.35).setStrokeStyle(3, 0xd7b0ff);
       parts.push(glyph);
       if (fxOn()) this.tweens.add({ targets: glyph, alpha: 0.55, duration: 700, yoyo: true, repeat: -1 });
     } else if (!b.allyId) {
       const art = PROP_ART.cart;
-      const tex = art && this.textures.exists(art.key) ? art.key : propPlaceholder(this, 'cart');
+      const tex = this.textures.exists('tower.cart') ? 'tower.cart' : art && this.textures.exists(art.key) ? art.key : propPlaceholder(this, 'cart');
       const img = this.add.image(0, 0, tex);
       img.setScale(76 / Math.max(img.width, img.height));
       parts.push(img);
@@ -587,7 +609,7 @@ export class DefenseScene extends Phaser.Scene {
     const t = this.d.towerAt(spotId);
     const cur = this.d.map.currency.name;
     const pw = 330;
-    const rows: Array<{ label: string; note: string; ok: boolean; why: string; tap: () => void; major?: boolean }> = [];
+    const rows: Array<{ label: string; note: string; ok: boolean; why: string; tap: () => void; major?: boolean; icon?: string }> = [];
     let title: string;
     let info: string;
     if (t) {
@@ -616,7 +638,7 @@ export class DefenseScene extends Phaser.Scene {
       for (const kind of this.d.buildable(spotId)) {
         const def = TOWERS[kind];
         const cost = def.levels[0].cost;
-        rows.push({ label: def.name, note: `${cur} ${cost}`, ok: this.d.canBuild(spotId, kind), why: `${cur}이 모자란다(${cost} 필요)`, tap: () => this.doBuild(spotId, kind) });
+        rows.push({ label: def.name, note: `${cur} ${cost}`, ok: this.d.canBuild(spotId, kind), why: `${cur}이 모자란다(${cost} 필요)`, tap: () => this.doBuild(spotId, kind), icon: `tower.${kind}` });
       }
       const first = this.d.buildable(spotId).map((k) => TOWERS[k].levels[0].range).find((r) => r > 0);
       this.rangeRing.setPosition(at.x, at.y).setRadius(first ?? 1).setVisible(!!first);
@@ -632,9 +654,9 @@ export class DefenseScene extends Phaser.Scene {
     if (px + pw > BX + 1000) px = at.x - 46 - pw;
     const py = Math.max(BY + 4, Math.min(BY + 560 - ph - 4, at.y - ph / 2));
     const root = this.add.container(px, py).setDepth(30);
-    root.add(this.add.rectangle(0, 0, pw, ph, COLORS.panel, 0.96).setOrigin(0).setStrokeStyle(2, COLORS.accentHex).setInteractive());
-    root.add(addText(this, 14, 10, title, { size: 'small', bold: true, color: COLORS.accent }));
-    root.add(addText(this, 14, 40, info, { size: 'tiny', color: COLORS.silver, wrap: pw - 28, lineSpacing: 2 }));
+    root.add(addPanel(this, 0, 0, pw, ph, { originX: 0, originY: 0, interactive: true, scale: 0.24 }));
+    root.add(addText(this, 20, 12, title, { size: 'small', bold: true, color: COLORS.accent }));
+    root.add(addText(this, 20, 42, info, { size: 'tiny', color: COLORS.silver, wrap: pw - 40, lineSpacing: 2 }));
     const top = 96 + (t ? 24 : 0);
     rows.forEach((r, i) => {
       root.add(
@@ -646,11 +668,12 @@ export class DefenseScene extends Phaser.Scene {
           right: r.note,
           disabled: !r.ok,
           major: r.major && r.ok,
+          icon: r.icon,
           onDisabledTap: () => showToast(this, r.why),
         }),
       );
     });
-    const close = addText(this, pw - 20, 20, '✕', { size: 'small', bold: true, color: COLORS.silver, originX: 0.5, originY: 0.5 });
+    const close = addText(this, pw - 26, 24, '✕', { size: 'small', bold: true, color: COLORS.silver, originX: 0.5, originY: 0.5 });
     close.setInteractive({ useHandCursor: true }).on('pointerup', () => {
       playSfx('ui.back');
       this.closePanel();
@@ -772,7 +795,7 @@ export class DefenseScene extends Phaser.Scene {
     this.paused = true;
     const root = this.add.container(0, 0).setDepth(45);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.7).setOrigin(0).setInteractive());
-    root.add(this.add.rectangle(W / 2, H / 2, 760, 330, COLORS.panel, 0.97).setStrokeStyle(3, 0xb17ad1));
+    root.add(addPanel(this, W / 2, H / 2, 760, 330, { alpha: 0.97, stroke: 0xb17ad1, strokeWidth: 3, tint: 0xd8c0ff }));
     root.add(addText(this, W / 2, H / 2 - 120, '린덴차인을 미끼로 보낸다', { size: 'heading', bold: true, color: '#d7b0ff', originX: 0.5 }));
     root.add(
       addText(this, W / 2, H / 2 - 56, `인간의 얼굴은 인간의 눈을 끈다. 모든 물결이 ${DEF.baitDelay}초 늦어지고, 다가오던 적이 뒤로 끌려간다.\n대신 그들은 돌아오지 못한다.`, {
@@ -820,7 +843,10 @@ export class DefenseScene extends Phaser.Scene {
       h.add(this.add.rectangle(430 + i * cell, 60, cell - 3, 14, i < d.goalHp ? 0xd9a85b : 0x3a3128).setOrigin(0, 0.5));
     }
     // 자원
-    h.add(addText(this, 690, 10, `${d.map.currency.name} ${d.gold}`, { size: 'heading', bold: true, color: '#f0d080' }));
+    const coin = CURRENCY_ICONS[d.map.currency.name];
+    const coinX = coin && this.textures.exists(coin) ? 736 : 690;
+    if (coinX > 690) h.add(this.add.image(710, 30, coin).setDisplaySize(42, 42));
+    h.add(addText(this, coinX, 10, `${d.map.currency.name} ${d.gold}`, { size: 'heading', bold: true, color: '#f0d080' }));
     h.add(addText(this, 692, 54, `쓰러뜨리면 얻는다 · ${d.map.currency.trickle.every}초마다 +${d.map.currency.trickle.amount}`, { size: 'tiny', color: COLORS.dim }));
     // 다음 물결(정찰이 있으면 더 멀리), 우두머리가 판에 있으면 그 체력
     const boss = d.boss;
@@ -886,6 +912,7 @@ export class DefenseScene extends Phaser.Scene {
             disabled: !x.ok && !on,
             major: x.major,
             highlight: on,
+            icon: ABILITY_ICONS[x.id],
             onDisabledTap: () => showToast(this, this.whyNot(x.id)),
           }),
         );
@@ -897,7 +924,7 @@ export class DefenseScene extends Phaser.Scene {
       });
       b.add(addButton(this, 880, BAR_Y, this.paused ? '▶ 계속' : 'Ⅱ 멈춤', () => this.togglePause(), { width: 160, height: 72, highlight: this.paused }));
       b.add(addButton(this, 1045, BAR_Y, `빠르기 ${this.speed}×`, () => this.toggleSpeed(), { width: 150, height: 72, size: 'small' }));
-      b.add(addButton(this, 1190, BAR_Y, '메뉴', () => this.openMenu(), { width: 110, height: 72, size: 'small' }));
+      b.add(addButton(this, 1190, BAR_Y, '메뉴', () => this.openMenu(), { width: 110, height: 72, size: 'small', icon: 'icon.menu' }));
     }
     for (const [id, t] of this.cdTexts) {
       const cd = d.cds[id] ?? 0;
@@ -930,7 +957,7 @@ export class DefenseScene extends Phaser.Scene {
     this.paused = true;
     const root = this.add.container(0, 0).setDepth(40);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.75).setOrigin(0).setInteractive());
-    root.add(this.add.rectangle(W / 2, H / 2, 480, 360, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
+    root.add(addPanel(this, W / 2, H / 2, 480, 360, { alpha: 0.97 }));
     const items: Array<[string, () => void]> = [
       ['처음부터 다시', () => this.scene.restart({ ...this.launch })],
       [this.launch.from === 'practice' ? '연습 그만두기' : '타이틀로(이 전투부터 이어짐)', () => (this.launch.from === 'practice' ? this.scene.start('Title') : (this.scene.stop('Story'), this.scene.start('Title')))],

@@ -12,6 +12,7 @@ import { recordBattle } from '../game/bookshelf';
 import { DIFFICULTY_NAMES, fxOn, getOptions, setOptions } from '../options';
 import { addButton } from '../ui/button';
 import { burst } from '../ui/ambience';
+import { addPanel, hasFrame } from '../ui/frame';
 import { josa } from '../ui/josa';
 import { backdropPlaceholder } from '../ui/placeholder';
 import { openSettings } from '../ui/settings';
@@ -51,6 +52,21 @@ const SHAPE_NAMES: Record<AttackShape, string> = {
   lunge: '꿰찌르기(앞 2칸을 꿰뚫음)',
   line: '불길(한 줄 3칸, 처음 맞는 것까지)',
   sweep: '휩쓸기(앞 칸과 그 양옆)',
+};
+
+/** 기술 단추의 아이콘(화면 그림 U02). 아이콘이 없는 기술은 글자만 */
+const SKILL_ICONS: Partial<Record<SkillId, string>> = {
+  trip: 'icon.pickaxe',
+  'item.pickaxe': 'icon.pickaxe',
+  push: 'icon.push',
+  wind: 'icon.push',
+  bash: 'icon.push',
+  throw: 'icon.throw',
+  raise: 'icon.stakes',
+  carry: 'icon.carry',
+  drop: 'icon.carry',
+  ult: 'icon.ult',
+  'item.shovel': 'icon.ditch',
 };
 
 type Mode = 'busy' | 'idle' | 'unit' | 'target' | 'target2' | 'confirm' | 'done';
@@ -483,6 +499,12 @@ export class BattleScene extends Phaser.Scene {
     this.hintBox.add([bg, t]);
   }
 
+  /** 옆 정보판 바탕. 틀 그림이 있으면 모서리 장식이 글자를 덮지 않게 조금 바깥으로 넓힌다 */
+  private sidePanel(x: number, y: number, w: number): Phaser.GameObjects.GameObject {
+    const o = hasFrame(this, 'panel') ? 6 : 0;
+    return addPanel(this, x - o, y - 6 - o, w + o * 2, 486 + o * 2, { originX: 0, originY: 0, alpha: 0.88, stroke: COLORS.border, strokeWidth: 1, scale: 0.22 });
+  }
+
   private refreshRight(): void {
     const p = this.rightPanel;
     p.removeAll(true);
@@ -490,7 +512,7 @@ export class BattleScene extends Phaser.Scene {
     const map = this.battle.map;
     const x = RIGHT.x;
     let y = RIGHT.y;
-    p.add(this.add.rectangle(x, y - 6, RIGHT.w, 486, COLORS.panel, 0.88).setOrigin(0).setStrokeStyle(1, COLORS.border));
+    p.add(this.sidePanel(x, y, RIGHT.w));
     p.add(addText(this, x + 14, y + 4, '목표', { size: 'tiny', color: COLORS.accent, bold: true }));
     const obj = addText(this, x + 14, y + 26, map.objective, { size: 'small', wrap: RIGHT.w - 28, lineSpacing: 4 });
     p.add(obj);
@@ -550,6 +572,7 @@ export class BattleScene extends Phaser.Scene {
         width: RIGHT.w - 28,
         height: 56,
         disabled: !this.battle.canUndo() || this.mode === 'busy' || this.mode === 'done',
+        icon: 'icon.undo',
         onDisabledTap: () => showToast(this, s.undoLeft <= 0 ? '이번 턴에는 더 되돌릴 수 없다' : '되돌릴 것이 없다'),
       }),
     );
@@ -568,7 +591,7 @@ export class BattleScene extends Phaser.Scene {
     if (noneLeft && this.mode !== 'busy' && this.mode !== 'done') {
       this.endPulse = this.tweens.add({ targets: this.endBtn, scale: 1.04, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
-    p.add(addButton(this, x + RIGHT.w / 2, by + 140, '메뉴', () => this.openMenu(), { width: RIGHT.w - 28, height: 48, size: 'small' }));
+    p.add(addButton(this, x + RIGHT.w / 2, by + 140, '메뉴', () => this.openMenu(), { width: RIGHT.w - 28, height: 48, size: 'small', icon: 'icon.menu' }));
   }
 
   private refreshLeft(): void {
@@ -576,7 +599,7 @@ export class BattleScene extends Phaser.Scene {
     p.removeAll(true);
     const x = LEFT.x;
     const y = LEFT.y;
-    p.add(this.add.rectangle(x, y - 6, LEFT.w, 486, COLORS.panel, 0.88).setOrigin(0).setStrokeStyle(1, COLORS.border));
+    p.add(this.sidePanel(x, y, LEFT.w));
     const id = this.inspected ?? this.selected;
     if (!id) {
       const ready = this.battle.ready();
@@ -651,14 +674,15 @@ export class BattleScene extends Phaser.Scene {
     if (!this.selected) return;
     const u = this.battle.unit(this.selected);
     const views = this.battle.skills(u.id);
-    const items: Array<{ label: string; ok: boolean; why?: string; tap: () => void; hi?: boolean }> = views.map((v) => ({
+    const items: Array<{ label: string; ok: boolean; why?: string; tap: () => void; hi?: boolean; icon?: string }> = views.map((v) => ({
       label: v.meta.name,
       ok: v.check.ok,
       why: v.check.why,
       tap: () => this.pickSkill(v.id),
       hi: v.meta.ult && v.check.ok,
+      icon: SKILL_ICONS[v.id],
     }));
-    if (!u.acted) items.push({ label: '대기', ok: true, tap: () => this.waitUnit() });
+    if (!u.acted) items.push({ label: '대기', ok: true, tap: () => this.waitUnit(), icon: 'icon.wait' });
     const n = items.length;
     const gap = 8;
     const bw = Math.min(180, (BAR_W - gap * (n - 1)) / n);
@@ -673,6 +697,7 @@ export class BattleScene extends Phaser.Scene {
           disabled: !it.ok,
           highlight: it.hi,
           major: it.hi,
+          icon: it.icon,
           onDisabledTap: () => showToast(this, it.why ?? '지금은 못 한다'),
         }),
       );
@@ -1443,7 +1468,7 @@ export class BattleScene extends Phaser.Scene {
     }
     const root = this.add.container(0, 0).setDepth(40).setAlpha(0);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.72).setOrigin(0).setInteractive());
-    root.add(this.add.rectangle(W / 2, H / 2, 760, 470, COLORS.panel, 0.97).setStrokeStyle(3, r.win ? COLORS.majorHex : 0xa04a3a));
+    root.add(addPanel(this, W / 2, H / 2, 760, 470, { alpha: 0.97, stroke: r.win ? COLORS.majorHex : 0xa04a3a, strokeWidth: 3, tint: r.win ? 0xffe2a8 : 0xf0a090 }));
     root.add(addText(this, W / 2, H / 2 - 190, r.win ? '승리' : '패배', { size: 'small', color: r.win ? COLORS.accent : COLORS.bad, bold: true, originX: 0.5 }));
     root.add(addText(this, W / 2, H / 2 - 150, r.title, { size: 'heading', bold: true, color: r.win ? COLORS.quote : COLORS.text, originX: 0.5 }));
     root.add(addText(this, W / 2, H / 2 - 92, r.text, { size: 'small', color: COLORS.silver, originX: 0.5, wrap: 660, align: 'center', lineSpacing: 6 }));
@@ -1497,7 +1522,7 @@ export class BattleScene extends Phaser.Scene {
     this.mode = 'busy';
     const root = this.add.container(0, 0).setDepth(30);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.75).setOrigin(0).setInteractive());
-    root.add(this.add.rectangle(W / 2, H / 2, 520, 520, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
+    root.add(addPanel(this, W / 2, H / 2, 520, 520, { alpha: 0.97 }));
     root.add(addText(this, W / 2, H / 2 - 226, this.battle.map.name, { size: 'body', bold: true, color: COLORS.accent, originX: 0.5 }));
     const close = () => {
       root.destroy();

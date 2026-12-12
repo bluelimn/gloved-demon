@@ -2,6 +2,7 @@
 
 읽는 곳
   - art_orders/완성/<키>.png : 다른 PC에서 ChatGPT로 그려 온 그림(이름 끝이 _old 인 파일은 쓰지 않는다)
+  - ui_orders/완성/<키>.png  : 화면 그림(틀·아이콘·바닥·탑·지도, 다른 계정으로 따로 주문, 설계서 8.5)
   - ../img/<번호>.png        : 원작 삽화
 쓰는 곳
   - img/<종류>/<키>.webp, img/manifest.json, code/public/icons/*.png
@@ -12,16 +13,18 @@
   - 초상화: 2:3 그대로 800×1200 으로 줄여 투명 WebP.
   - 표정 편집 그림(alphaFrom): ChatGPT 가 투명 배경을 검게 채워 돌려주므로, 기본 초상화의 투명 윤곽을 그대로 씌운다(기본 초상화가 단색 바탕이면 먼저 지운다).
     윤곽 안쪽(불투명)은 편집 그림의 색, 가장자리(반투명)는 기본 초상화의 색을 쓴다. 두 그림이 어긋나 있으면 경고한다.
+    자세가 크게 바뀐(평균 차이 > 80) 밝은 단색 바탕 그림은 기본 윤곽 대신 그 바탕을 직접 지운다.
   - 원본이 없는 키는 manifest 에 넣지 않는다 — 게임이 임시 그림(실루엣·어두운 바탕)을 대신 보여 준다.
   - 묶음 그림(sheet): 한 장에 여러 개를 그린 그림(소품 6개, 조연 4명)을 칸(grid)대로 잘라 keys 의 이름으로 낸다.
     ChatGPT 는 「투명 배경」을 체크무늬로 그려 오기도 하므로, 테두리에 이어진 밝은 무채색(체크무늬·회색)을 지운다.
+    화면 그림 묶음: 틀(trim, 비율 그대로) · 아이콘(size) · 바닥(opaque, 칸 안쪽만) · 탑. 키 앞부분이 폴더(ui/icon/tile/tower).
   - 말(token.<인물>): 전투판의 둥근 말. 초상화의 얼굴 부분을 둥글게 잘라 자동으로 만든다(그림을 따로 그리지 않음).
   - 문양(symbol): 바탕을 지우고 512×512 안에 넣는다(ui/).
 
 그림 받기(설계서 12.5) — 그림이 올 때마다 이것 하나만 돌린다
   - 완성/ 의 png·webp·jpg 를 읽는다(대소문자 무관). 이름이 주문서에 없으면 가장 비슷한 저장 이름을 알려 준다.
   - tools/art_state.json 과 비교해 새로 들어온 그림 · 바뀐 그림을 보고한다.
-  - art_orders/00_먼저_읽기.md 진행표의 상태(대기 → 완료 → 적용)를 고친다.
+  - art_orders · ui_orders 의 00_먼저_읽기.md 진행표의 상태(대기 → 완료 → 적용)를 고친다.
   - 새로 들어온·바뀐 그림을 게임에서 쓰는 모양으로 모아 art_orders/확인/ 에 확인용 그림(jpg)을 만든다. --all 이면 전부.
   - manifest 에 받은 그림 수(art.received / art.total)를 적는다(타이틀에 「그림 n/56」).
 
@@ -48,6 +51,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 GAME = Path(__file__).resolve().parent.parent
 ART = GAME / "art_orders" / "완성"
 README = GAME / "art_orders" / "00_먼저_읽기.md"
+# 화면 그림(틀·아이콘·바닥·탑·지도)은 다른 계정으로 따로 주문한다(설계서 8.5). 이름이 겹치지 않으므로 같은 목록으로 읽는다.
+UI_ART = GAME / "ui_orders" / "완성"
+UI_README = GAME / "ui_orders" / "00_먼저_읽기.md"
 CHECK = GAME / "art_orders" / "확인"
 STATE = GAME / "tools" / "art_state.json"
 NOVEL = GAME.parent / "img"
@@ -60,7 +66,7 @@ PORTRAIT_SIZE = (800, 1200)
 PROP_SIZE = 256
 TOKEN_SIZE = 256
 SYMBOL_SIZE = 512
-WEBP_Q = {"cg": 82, "bg": 82, "portrait": 88, "prop": 88, "token": 88, "ui": 90}
+WEBP_Q = {"cg": 82, "bg": 82, "portrait": 88, "prop": 88, "token": 88, "ui": 90, "icon": 90, "tile": 86, "tower": 88}
 
 ART_FILES: dict[str, Path] = {}
 WARNINGS: list[str] = []
@@ -73,18 +79,19 @@ def warn(key: str, msg: str) -> None:
 def scan_art() -> dict[str, Path]:
     """완성/ 의 그림: 이름(확장자 뺀 것) → 경로. _old 는 빼고, 같은 이름이 여럿이면 png → webp → jpg 순."""
     found: dict[str, Path] = {}
-    if not ART.exists():
-        return found
-    for p in sorted(ART.iterdir()):
-        ext = p.suffix.lower()
-        if not p.is_file() or ext not in EXTS:
+    for folder in (ART, UI_ART):
+        if not folder.exists():
             continue
-        stem = p.name[: -len(p.suffix)]
-        if stem.endswith("_old"):
-            continue
-        prev = found.get(stem)
-        if prev is None or EXTS.index(ext) < EXTS.index(prev.suffix.lower()):
-            found[stem] = p
+        for p in sorted(folder.iterdir()):
+            ext = p.suffix.lower()
+            if not p.is_file() or ext not in EXTS:
+                continue
+            stem = p.name[: -len(p.suffix)]
+            if stem.endswith("_old"):
+                continue
+            prev = found.get(stem)
+            if prev is None or EXTS.index(ext) < EXTS.index(prev.suffix.lower()):
+                found[stem] = p
     return found
 
 
@@ -157,6 +164,10 @@ def apply_base_alpha(edit: Image.Image, base: Image.Image, key: str) -> Image.Im
     if solid.any():
         diff = np.abs(b[..., :3].astype(int) - e.astype(int)).sum(-1)[solid].mean()
         if diff > 80:
+            # 자세가 바뀐 그림에 기본 윤곽을 씌우면 바뀐 자리에 편집 그림의 바탕이 남는다(흰 얼룩)
+            if not has_transparency(edit.convert("RGBA")) and light_border_share(edit) >= 0.6:
+                warn(key, f"기본 초상화와 많이 다르다(평균 차이 {diff:.0f}) — 기본 윤곽 대신 이 그림의 밝은 바탕을 직접 지웠다. 가장자리 확인")
+                return remove_flat_background(edit)
             warn(key, f"기본 초상화와 많이 다르다(평균 차이 {diff:.0f}) — 자세가 바뀌었는지 확인")
     rgb = np.where(solid[..., None], e, b[..., :3])
     return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
@@ -166,6 +177,14 @@ def has_transparency(img: Image.Image) -> bool:
     if img.mode != "RGBA":
         return False
     return int(np.asarray(img)[..., 3].min()) < 200
+
+
+def light_border_share(img: Image.Image) -> float:
+    """테두리 픽셀 중 밝은 무채색(흰·밝은 회색 바탕)의 비율"""
+    rgb = np.asarray(img.convert("RGB")).astype(np.int16)
+    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+    mx, mn = border.max(-1), border.min(-1)
+    return float(((mn > 170) & ((mx - mn) < 20)).mean())
 
 
 def remove_flat_background(img: Image.Image, props: bool = False) -> Image.Image:
@@ -281,18 +300,25 @@ def split_sheet(src: Path, spec: dict, name: str) -> list[tuple[str, Image.Image
     """
     묶음 그림을 칸대로 잘라 (키, 그림) 목록으로. as = portrait 이면 초상화 규격(아래 가운데 정렬).
     칸 경계에 그림이 걸쳐 있으면(잘렸을 수 있음) 경고하고, 칸 가장자리의 작은 조각은 지운다. boxes 로 칸 대신 네모를 줄 수 있다.
+    화면 그림: opaque = 바탕을 지우지 않고 칸을 inset 만큼 안쪽으로 잘라 size×size(전투판 바닥),
+    trim = 그림 둘레에 맞춰 잘라 비율을 지킴(늘려 쓰는 틀), size = 정사각 칸 크기(기본 256).
     """
-    sheet = remove_flat_background(Image.open(src), props=spec.get("as") != "portrait")
+    opaque = bool(spec.get("opaque"))
+    raw = Image.open(src)
+    sheet = raw.convert("RGBA") if opaque else remove_flat_background(raw, props=spec.get("as") != "portrait")
     cols, rows = spec["grid"]
     cw, ch = sheet.width / cols, sheet.height / rows
     boxes: dict = spec.get("boxes", {})
+    size = int(spec.get("size", PROP_SIZE))
     a = np.asarray(sheet.getchannel("A"))
-    for c in range(1, cols):
+    # 꽉 찬 묶음(바닥)은 칸 경계에 그림이 걸쳐 있는 것이 정상이고, 모든 키에 boxes 가 있으면 칸 경계는 쓰지 않는다
+    check = not opaque and not all(k in boxes for k in spec["keys"] if k)
+    for c in range(1, cols) if check else ():
         x = round(c * cw)
         band = a[:, max(0, x - 1) : x + 2] > 120
         if band.any(1).mean() > 0.06:
             warn(name, f"세로 칸 경계 {c}에 그림이 걸쳐 있다 — 가장자리 작은 조각은 지웠다. 잘린 것이 없는지 확인(필요하면 boxes 로 조정)")
-    for r in range(1, rows):
+    for r in range(1, rows) if check else ():
         y = round(r * ch)
         band = a[max(0, y - 1) : y + 2, :] > 120
         if band.any(0).mean() > 0.06:
@@ -307,14 +333,23 @@ def split_sheet(src: Path, spec: dict, name: str) -> list[tuple[str, Image.Image
         else:
             c, r = i % cols, i // cols
             box = (round(c * cw), round(r * ch), round((c + 1) * cw), round((r + 1) * ch))
+        if opaque:
+            inset = float(spec.get("inset", 0.03))
+            dx, dy = round((box[2] - box[0]) * inset), round((box[3] - box[1]) * inset)
+            cell = sheet.crop((box[0] + dx, box[1] + dy, box[2] - dx, box[3] - dy))
+            out.append((key, cell.resize((size, size), Image.LANCZOS)))
+            continue
         cell = drop_edge_bits(sheet.crop(box), loose=0 if spec.get("as") == "portrait" else 0.01)
-        if cell.getchannel("A").getbbox() is None:
+        bbox = cell.getchannel("A").getbbox()
+        if bbox is None:
             warn(key, "칸이 비어 있다")
             continue
         if spec.get("as") == "portrait":
             out.append((key, fit_center(cell, PORTRAIT_SIZE, anchor_bottom=True, pad=0.0)))
+        elif spec.get("trim"):
+            out.append((key, cell.crop(bbox)))
         else:
-            out.append((key, fit_center(cell, (PROP_SIZE, PROP_SIZE))))
+            out.append((key, fit_center(cell, (size, size))))
     return out
 
 
@@ -389,8 +424,9 @@ def make_icons(base_portrait: Path) -> None:
 
 
 ORDER_ROW = re.compile(r"^\|\s*(\d{2})\s*\|\s*(\d+)\s*\|\s*([A-Z]+\d+)\s*\|\s*([^|]+?)\s*\|\s*`([^`]+)`\s*\|\s*([^|]*?)\s*\|\s*$")
+ORDER_BOOKS = (("art", README), ("ui", UI_README))
 FOLDER = {"cg": "cg", "bg": "bg", "portrait": "portrait", "symbol": "ui"}
-OUT_FOLDERS = ("cg", "bg", "portrait", "prop", "token", "ui")
+OUT_FOLDERS = ("cg", "bg", "portrait", "prop", "token", "ui", "icon", "tile", "tower")
 
 
 def strip_ext(name: str) -> str:
@@ -400,17 +436,20 @@ def strip_ext(name: str) -> str:
     return name
 
 
-def read_orders() -> tuple[list[str], list[dict]]:
-    """진행표(00_먼저_읽기.md 7장)의 줄: 일차 · 순서 · ID · 그림 · 저장 이름 · 상태."""
-    if not README.exists():
-        return [], []
-    lines = README.read_text(encoding="utf-8").splitlines()
+def read_orders() -> tuple[dict[Path, list[str]], list[dict]]:
+    """진행표(그림 주문 · 화면 그림 주문의 00_먼저_읽기.md)의 줄: 일차 · 순서 · ID · 그림 · 저장 이름 · 상태."""
+    books: dict[Path, list[str]] = {}
     orders = []
-    for i, line in enumerate(lines):
-        m = ORDER_ROW.match(line)
-        if m:
-            orders.append({"line": i, "day": m[1], "id": m[3], "title": m[4], "name": strip_ext(m[5]), "status": m[6]})
-    return lines, orders
+    for book, path in ORDER_BOOKS:
+        if not path.exists():
+            continue
+        lines = path.read_text(encoding="utf-8").splitlines()
+        books[path] = lines
+        for i, line in enumerate(lines):
+            m = ORDER_ROW.match(line)
+            if m:
+                orders.append({"book": book, "path": path, "line": i, "day": m[1], "id": m[3], "title": m[4], "name": strip_ext(m[5]), "status": m[6]})
+    return books, orders
 
 
 def order_status(o: dict, applied: set[str]) -> str:
@@ -421,16 +460,16 @@ def order_status(o: dict, applied: set[str]) -> str:
     return "적용" if o["name"] in applied else "완료"
 
 
-def update_orders(lines: list[str], orders: list[dict], applied: set[str]) -> None:
-    changed = False
+def update_orders(books: dict[Path, list[str]], orders: list[dict], applied: set[str]) -> None:
+    dirty: set[Path] = set()
     for o in orders:
         status = order_status(o, applied)
         if status != o["status"]:
-            lines[o["line"]] = re.sub(r"\|\s*[^|]*?\s*\|\s*$", f"| {status} |", lines[o["line"]])
+            books[o["path"]][o["line"]] = re.sub(r"\|\s*[^|]*?\s*\|\s*$", f"| {status} |", books[o["path"]][o["line"]])
             o["status"] = status
-            changed = True
-    if changed:
-        README.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            dirty.add(o["path"])
+    for path in dirty:
+        path.write_text("\n".join(books[path]) + "\n", encoding="utf-8")
 
 
 def file_sha(p: Path) -> str:
@@ -551,7 +590,7 @@ def main() -> int:
     global ART_FILES
     ART_FILES = scan_art()
     sources: dict = json.loads((OUT / "sources.json").read_text(encoding="utf-8"))
-    lines, orders = read_orders()
+    books, orders = read_orders()
     order_by_name = {o["name"]: o for o in orders}
 
     state: dict = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
@@ -665,15 +704,16 @@ def main() -> int:
                 f.unlink()
                 stale.append(f"{folder}/{f.name}")
 
-    received = sum(1 for o in orders if o["name"] in ART_FILES)
-    manifest = {"art": {"received": received, "total": len(orders)}, "images": dict(sorted(images.items()))}
+    art_orders = [o for o in orders if o["book"] == "art"]
+    received = sum(1 for o in art_orders if o["name"] in ART_FILES)
+    manifest = {"art": {"received": received, "total": len(art_orders)}, "images": dict(sorted(images.items()))}
     (OUT / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     base = art_path("portrait.chail.base")
     if base:
         make_icons(base)
 
-    update_orders(lines, orders, applied)
+    update_orders(books, orders, applied)
     STATE.write_text(json.dumps(dict(sorted(cur.items())), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     # ───────── 보고 ─────────
@@ -708,14 +748,21 @@ def main() -> int:
 
     waiting = [o for o in orders if o["name"] not in ART_FILES]
     print("\n── 진행 ──")
-    n_ref = sum(1 for o in orders if o["status"] == "완료(참조용)")
-    n_applied = sum(1 for o in orders if o["status"] == "적용")
-    print(f"받은 그림 {received}/{len(orders)} (게임에 적용 {n_applied} · 참조용 {n_ref}) · 게임 그림 키 {len(images)}개 · 아직 임시 그림 {len(missing)}개")
-    if waiting:
+    n_ref = sum(1 for o in art_orders if o["status"] == "완료(참조용)")
+    n_applied = sum(1 for o in art_orders if o["status"] == "적용")
+    print(f"받은 그림 {received}/{len(art_orders)} (게임에 적용 {n_applied} · 참조용 {n_ref}) · 게임 그림 키 {len(images)}개 · 아직 임시 그림 {len(missing)}개")
+    ui_orders = [o for o in orders if o["book"] == "ui"]
+    if ui_orders:
+        ui_got = sum(1 for o in ui_orders if o["name"] in ART_FILES)
+        ui_applied = sum(1 for o in ui_orders if o["status"] == "적용")
+        print(f"화면 그림 {ui_got}/{len(ui_orders)} (게임에 적용 {ui_applied})")
+    for book, title in (("art", "남은 주문"), ("ui", "남은 화면 그림")):
         days: dict[str, list[str]] = {}
         for o in waiting:
-            days.setdefault(o["day"], []).append(o["id"])
-        print("남은 주문: " + " · ".join(f"{d}일차 {len(ids)}장" for d, ids in sorted(days.items())))
+            if o["book"] == book:
+                days.setdefault(o["day"], []).append(o["id"])
+        if days:
+            print(f"{title}: " + " · ".join(f"{d}일차 {len(ids)}장" for d, ids in sorted(days.items())))
     if later:
         print("처리 방식이 아직 없는 그림: " + ", ".join(later))
 

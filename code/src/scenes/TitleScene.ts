@@ -12,6 +12,7 @@ import { applyUpdate, onUpdateReady, takeNewArt } from '../pwa';
 import { chapterTitle } from '../story/routes';
 import { speakerNameOf } from '../story/speakers';
 import { addButton } from '../ui/button';
+import { addPanel } from '../ui/frame';
 import { backdropPlaceholder } from '../ui/placeholder';
 import { openSettings } from '../ui/settings';
 import { addText } from '../ui/text';
@@ -156,7 +157,7 @@ export class TitleScene extends Phaser.Scene {
     const H = GAME_HEIGHT;
     const root = this.add.container(0, 0).setDepth(50);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.8).setOrigin(0).setInteractive());
-    root.add(this.add.rectangle(W / 2, H / 2, 900, 700, COLORS.panel, 0.97).setStrokeStyle(2, COLORS.accentHex));
+    root.add(addPanel(this, W / 2, H / 2, 900, 700, { alpha: 0.97 }));
     root.add(addText(this, W / 2, H / 2 - 330, '연습 (시험용)', { size: 'heading', bold: true, color: COLORS.accent, originX: 0.5 }));
     root.add(
       addText(this, W / 2, H / 2 - 288, `난이도 「${DIFFICULTY_NAMES[getOptions().difficulty]}」 — 설정에서 바꿀 수 있다`, {

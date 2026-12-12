@@ -5,7 +5,7 @@ import { FONT_FAMILY } from '../fonts';
 
 /**
  * 전투판을 코드로 그린다(설계서 6.1: 말은 초상화를 원형으로 잘라 쓰고, 판·사물은 그림이 없으면 코드로).
- * 판은 흙·풀·물 칸을 한 장의 캔버스에 그리고(다리가 생기면 다시 그림), 말·사물은 키마다 한 번 만든다.
+ * 판은 칸을 한 장의 캔버스에 그리고(바닥 그림 U03 이 있으면 그 결로, 다리가 생기면 다시 그림), 말·사물은 키마다 한 번 만든다.
  */
 function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, redraw = false): string {
   if (scene.textures.exists(key)) {
@@ -154,6 +154,34 @@ const TERRAIN_COLORS: Record<string, [string, string]> = {
   bridge: ['#2c4a5c', '#24404f'],
 };
 
+/** 바닥 그림(화면 그림 U03). 결이 고른 바닥은 칸마다 그림의 다른 곳을 잘라 써서 줄지어도 똑같아 보이지 않게 한다 */
+const TILE_ART: Record<string, { key: string; vary: boolean }> = {
+  ground: { key: 'tile.ground', vary: true },
+  grass: { key: 'tile.grass', vary: true },
+  stone: { key: 'tile.stone', vary: true },
+  water: { key: 'tile.water', vary: true },
+  pit: { key: 'tile.pit', vary: false },
+  wall: { key: 'tile.wall', vary: true },
+  bridge: { key: 'tile.bridge', vary: false },
+  roof: { key: 'tile.roof', vary: true },
+  tent: { key: 'tile.tent', vary: true },
+};
+
+function tileSource(scene: Phaser.Scene, kind: string): CanvasImageSource | null {
+  const art = TILE_ART[kind];
+  return art && scene.textures.exists(art.key) ? (scene.textures.get(art.key).getSourceImage() as CanvasImageSource) : null;
+}
+
+function drawTile(ctx: CanvasRenderingContext2D, src: CanvasImageSource, vary: boolean, rnd: () => number, px: number, py: number, tw: number, th: number): void {
+  const iw = (src as { width: number }).width;
+  const ih = (src as { height: number }).height;
+  const sw = iw * (vary ? 0.78 : 1);
+  const sh = Math.min(ih, (sw * th) / tw);
+  const sx = vary ? rnd() * (iw - sw) : 0;
+  const sy = vary ? rnd() * (ih - sh) : (ih - sh) / 2;
+  ctx.drawImage(src, sx, sy, sw, sh, px, py, tw, th);
+}
+
 /**
  * 판 한 장(타일 크기 tw×th). 아래쪽에 두께를 그려 보드게임 판처럼 보이게 한다.
  * 같은 판이라도 다리가 생기면 다시 그린다(redraw).
@@ -182,13 +210,29 @@ export function boardTexture(scene: Phaser.Scene, s: BattleState, tw: number, th
           const [a, b] = TERRAIN_COLORS[t];
           const px = x * tw;
           const py = y * th;
-          ctx.fillStyle = (x + y) % 2 ? a : b;
-          ctx.fillRect(px, py, tw, th);
-          for (let i = 0; i < 26; i++) {
-            ctx.fillStyle = `rgba(${rnd() < 0.5 ? '255,235,200' : '0,0,0'},${0.04 + rnd() * 0.06})`;
-            ctx.fillRect(px + rnd() * tw, py + rnd() * th, 2 + rnd() * 4, 2 + rnd() * 3);
+          const mark = s.marks[idx(s, { x, y })];
+          const tile = tileSource(scene, t);
+          if (tile) {
+            drawTile(ctx, tile, TILE_ART[t].vary, rnd, px, py, tw, th);
+            // 지붕 아래 · 천막 칸(무너지거나 불이 번질 수 있는 곳)은 그 결을 옅게 얹어 알린다
+            const over = mark === 'roof' || mark === 'tent' ? tileSource(scene, mark) : null;
+            if (over) {
+              ctx.globalAlpha = 0.5;
+              drawTile(ctx, over, true, rnd, px, py, tw, th);
+              ctx.globalAlpha = 1;
+            }
+            // 체스판처럼 한 칸 걸러 살짝 어둡게(칸을 세기 쉽게). 바닥 그림은 낮 빛깔이라 게임의 어두운 분위기에 맞게 전체를 조금 누른다
+            ctx.fillStyle = `rgba(20,12,6,${(x + y) % 2 ? 0.3 : 0.2})`;
+            ctx.fillRect(px, py, tw, th);
+          } else {
+            ctx.fillStyle = (x + y) % 2 ? a : b;
+            ctx.fillRect(px, py, tw, th);
+            for (let i = 0; i < 26; i++) {
+              ctx.fillStyle = `rgba(${rnd() < 0.5 ? '255,235,200' : '0,0,0'},${0.04 + rnd() * 0.06})`;
+              ctx.fillRect(px + rnd() * tw, py + rnd() * th, 2 + rnd() * 4, 2 + rnd() * 3);
+            }
           }
-          if (t === 'water' || t === 'bridge') {
+          if (!tile && (t === 'water' || t === 'bridge')) {
             ctx.strokeStyle = 'rgba(180,220,240,0.18)';
             ctx.lineWidth = 2;
             for (let k = 0; k < 3; k++) {
@@ -199,20 +243,20 @@ export function boardTexture(scene: Phaser.Scene, s: BattleState, tw: number, th
               ctx.stroke();
             }
           }
-          if (t === 'bridge') {
+          if (!tile && t === 'bridge') {
             for (let k = 0; k < 4; k++) {
               ctx.fillStyle = k % 2 ? '#8a6a45' : '#7a5c3a';
               ctx.fillRect(px + 4, py + 6 + k * ((th - 12) / 4), tw - 8, (th - 12) / 4 - 3);
             }
           }
-          if (t === 'pit') {
+          if (!tile && t === 'pit') {
             const r = ctx.createRadialGradient(px + tw / 2, py + th / 2, 4, px + tw / 2, py + th / 2, tw * 0.6);
             r.addColorStop(0, 'rgba(0,0,0,0.9)');
             r.addColorStop(1, 'rgba(60,45,30,0.6)');
             ctx.fillStyle = r;
             ctx.fillRect(px + 3, py + 3, tw - 6, th - 6);
           }
-          if (t === 'wall') {
+          if (!tile && t === 'wall') {
             ctx.fillStyle = '#5b5045';
             ctx.fillRect(px + 2, py + 2, tw - 4, th * 0.62);
             ctx.fillStyle = 'rgba(255,230,190,0.08)';
@@ -225,7 +269,6 @@ export function boardTexture(scene: Phaser.Scene, s: BattleState, tw: number, th
           ctx.strokeStyle = 'rgba(0,0,0,0.22)';
           ctx.lineWidth = 1;
           ctx.strokeRect(px + 0.5, py + 0.5, tw - 1, th - 1);
-          const mark = s.marks[idx(s, { x, y })];
           if (mark === 'target') {
             ctx.strokeStyle = 'rgba(240,197,108,0.9)';
             ctx.setLineDash([8, 6]);

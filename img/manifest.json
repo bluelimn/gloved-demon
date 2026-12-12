@@ -1,6 +1,6 @@
 {
   "art": {
-    "received": 19,
+    "received": 24,
     "total": 56
   },
   "images": {
@@ -18,6 +18,16 @@
       "file": "cg/cg.ch02.webp",
       "w": 1280,
       "h": 768
+    },
+    "cg.ch03": {
+      "file": "cg/cg.ch03.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.ch04": {
+      "file": "cg/cg.ch04.webp",
+      "w": 1536,
+      "h": 922
     },
     "cg.ch05": {
       "file": "cg/cg.ch05.webp",
@@ -38,6 +48,86 @@
       "file": "cg/cg.ch09.webp",
       "w": 1152,
       "h": 691
+    },
+    "icon.bait": {
+      "file": "icon/icon.bait.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.carry": {
+      "file": "icon/icon.carry.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.collapse": {
+      "file": "icon/icon.collapse.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.crush": {
+      "file": "icon/icon.crush.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.ditch": {
+      "file": "icon/icon.ditch.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.log": {
+      "file": "icon/icon.log.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.mana": {
+      "file": "icon/icon.mana.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.material": {
+      "file": "icon/icon.material.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.menu": {
+      "file": "icon/icon.menu.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.pickaxe": {
+      "file": "icon/icon.pickaxe.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.push": {
+      "file": "icon/icon.push.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.stakes": {
+      "file": "icon/icon.stakes.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.throw": {
+      "file": "icon/icon.throw.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.ult": {
+      "file": "icon/icon.ult.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.undo": {
+      "file": "icon/icon.undo.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.wait": {
+      "file": "icon/icon.wait.webp",
+      "w": 160,
+      "h": 160
     },
     "portrait.chail.base": {
       "file": "portrait/portrait.chail.base.webp",
@@ -66,6 +156,11 @@
     },
     "portrait.dorin.base": {
       "file": "portrait/portrait.dorin.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.dorin.grey": {
+      "file": "portrait/portrait.dorin.grey.webp",
       "w": 800,
       "h": 1200
     },
@@ -99,8 +194,18 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.pei.grey": {
+      "file": "portrait/portrait.pei.grey.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.sarai.base": {
       "file": "portrait/portrait.sarai.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.sarai.grey": {
+      "file": "portrait/portrait.sarai.grey.webp",
       "w": 800,
       "h": 1200
     },
@@ -156,6 +261,51 @@
     },
     "prop.wheel": {
       "file": "prop/prop.wheel.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tile.bridge": {
+      "file": "tile/tile.bridge.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tile.grass": {
+      "file": "tile/tile.grass.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tile.ground": {
+      "file": "tile/tile.ground.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tile.pit": {
+      "file": "tile/tile.pit.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tile.roof": {
+      "file": "tile/tile.roof.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tile.stone": {
+      "file": "tile/tile.stone.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tile.tent": {
+      "file": "tile/tile.tent.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tile.wall": {
+      "file": "tile/tile.wall.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tile.water": {
+      "file": "tile/tile.water.webp",
       "w": 256,
       "h": 256
     },
@@ -223,6 +373,66 @@
       "file": "token/token.tobi.webp",
       "w": 256,
       "h": 256
+    },
+    "tower.archers": {
+      "file": "tower/tower.archers.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tower.barrier": {
+      "file": "tower/tower.barrier.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tower.cart": {
+      "file": "tower/tower.cart.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tower.lance": {
+      "file": "tower/tower.lance.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tower.obelisk": {
+      "file": "tower/tower.obelisk.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tower.oil": {
+      "file": "tower/tower.oil.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tower.sling": {
+      "file": "tower/tower.sling.webp",
+      "w": 256,
+      "h": 256
+    },
+    "tower.spear": {
+      "file": "tower/tower.spear.webp",
+      "w": 256,
+      "h": 256
+    },
+    "ui.frame_button": {
+      "file": "ui/ui.frame_button.webp",
+      "w": 710,
+      "h": 167
+    },
+    "ui.frame_dialog": {
+      "file": "ui/ui.frame_dialog.webp",
+      "w": 1045,
+      "h": 387
+    },
+    "ui.frame_name": {
+      "file": "ui/ui.frame_name.webp",
+      "w": 1033,
+      "h": 126
+    },
+    "ui.frame_panel": {
+      "file": "ui/ui.frame_panel.webp",
+      "w": 434,
+      "h": 725
     }
   }
 }

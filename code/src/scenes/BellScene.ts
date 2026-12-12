@@ -6,6 +6,7 @@ import { BELL, BellGame, type BellEvent, type BellHappening } from '../minigame/
 import { fxOn, getOptions, setOptions } from '../options';
 import { MINIGAMES } from '../story/routes';
 import { addButton } from '../ui/button';
+import { addPanel } from '../ui/frame';
 import { josa } from '../ui/josa';
 import { addText } from '../ui/text';
 import { fitCamera } from '../viewport';
@@ -296,7 +297,7 @@ export class BellScene extends Phaser.Scene {
     this.time.delayedCall(700, () => {
       const root = this.add.container(0, 0).setDepth(60);
       root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.72).setOrigin(0).setInteractive());
-      root.add(this.add.rectangle(W / 2, H / 2, 760, 380, COLORS.panel, 0.97).setStrokeStyle(3, 0xe8664a));
+      root.add(addPanel(this, W / 2, H / 2, 760, 380, { alpha: 0.97, stroke: 0xe8664a, strokeWidth: 3, tint: 0xf0a090 }));
       root.add(addText(this, W / 2, H / 2 - 140, '불길에 휩싸였다', { size: 'heading', bold: true, color: COLORS.bad, originX: 0.5 }));
       root.add(
         addText(this, W / 2, H / 2 - 70, `구한 사람 ${this.g.saved.length}명 · 넘어짐 ${this.g.hits} · 실랑이 ${this.g.wrong.length}\n멈추지 말고, 갇힌 사람(붉은 테두리)에게만.`, {

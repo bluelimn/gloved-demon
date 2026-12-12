@@ -4,6 +4,16 @@
     "sha": "aff1e8ef98898802",
     "since": "2026-12-11"
   },
+  "cg.ch03": {
+    "file": "cg.ch03.png",
+    "sha": "6199a7bcdfec1c10",
+    "since": "2026-12-12"
+  },
+  "cg.ch04": {
+    "file": "cg.ch04.png",
+    "sha": "fa4645b42d46ef49",
+    "since": "2026-12-12"
+  },
   "portrait.chail.base": {
     "file": "portrait.chail.base.png",
     "sha": "201b2ee629e49116",
@@ -34,6 +44,11 @@
     "sha": "9d93ed66bcedf1ed",
     "since": "2026-12-11"
   },
+  "portrait.dorin.grey": {
+    "file": "portrait.dorin.grey.png",
+    "sha": "da0c8edecb7ad90e",
+    "since": "2026-12-12"
+  },
   "portrait.elder_war.base": {
     "file": "portrait.elder_war.base.png",
     "sha": "cec52df7186e324e",
@@ -49,10 +64,20 @@
     "sha": "c0d3e6486c0bbb00",
     "since": "2026-12-11"
   },
+  "portrait.pei.grey": {
+    "file": "portrait.pei.grey.png",
+    "sha": "4c2a74ff4d59e918",
+    "since": "2026-12-12"
+  },
   "portrait.sarai.base": {
     "file": "portrait.sarai.base.png",
     "sha": "8e53e3743f8efcf8",
     "since": "2026-12-11"
+  },
+  "portrait.sarai.grey": {
+    "file": "portrait.sarai.grey.png",
+    "sha": "1e20f5c27ea1d75c",
+    "since": "2026-12-12"
   },
   "portrait.set_heroes": {
     "file": "portrait.set_heroes.png",
@@ -93,5 +118,25 @@
     "file": "ref.soen.png",
     "sha": "f87b54460ed2f5d4",
     "since": "2026-12-11"
+  },
+  "tile.set_battle": {
+    "file": "tile.set_battle.png",
+    "sha": "6ca9eec6a09546fe",
+    "since": "2026-12-12"
+  },
+  "tower.set_defense": {
+    "file": "tower.set_defense.png",
+    "sha": "fe9011793e70c140",
+    "since": "2026-12-12"
+  },
+  "ui.set_frames": {
+    "file": "ui.set_frames.png",
+    "sha": "ec7877c9a0ccb538",
+    "since": "2026-12-12"
+  },
+  "ui.set_icons": {
+    "file": "ui.set_icons.png",
+    "sha": "a1b0cbbc9f36026e",
+    "since": "2026-12-12"
   }
 }

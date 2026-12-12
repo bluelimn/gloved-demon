@@ -41,11 +41,21 @@ export function hasAsset(key: string): boolean {
   return !!urlFor(key);
 }
 
+/** 화면 그림(틀 · 아이콘 · 바닥 · 탑, 설계서 8.5): 작고 모든 화면에서 쓰므로 처음에 다 불러 두고 내리지 않는다 */
+export function isUiArt(key: string): boolean {
+  return /^(ui\.frame_|icon\.|tile\.|tower\.)/.test(key);
+}
+
+export function uiArtKeys(): string[] {
+  return allImageKeys().filter(isUiArt);
+}
+
 /** 한 번에 메모리에 둘 큰 그림 수(장면 2~3 + 초상화 몇 장) */
 const KEEP = 10;
 const used: string[] = [];
 
 function touch(key: string): void {
+  if (isUiArt(key)) return;
   const i = used.indexOf(key);
   if (i >= 0) used.splice(i, 1);
   used.push(key);
