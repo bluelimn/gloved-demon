@@ -328,7 +328,7 @@ export class BellScene extends Phaser.Scene {
       `대피로에서 함께 싸울 늙은 전사: ${warriors}명`,
     ].filter(Boolean);
     resultPanel(this, `「${MINIGAMES.MG03.name}」 끝`, MINIGAMES.MG03.results[r], lines.join('\n'), [
-      ['계속', () => returnToStory(this, this.launch.from ?? 'story', { result: r, extra: { warriors } })],
+      ['계속', () => returnToStory(this, this.launch.from ?? 'story', { result: r, extra: { warriors, saved: this.g.savedMask } })],
     ]);
   }
 }

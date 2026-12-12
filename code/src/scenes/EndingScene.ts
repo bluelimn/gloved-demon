@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { loadAssets } from '../assets';
 import { playBgm, playSfx } from '../audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { markArtSeen } from '../game/bookshelf';
 import { loadSave, rewindTo, storeSave } from '../game/save';
 import { ENDINGS } from '../story/routes';
 import { addButton } from '../ui/button';
@@ -29,6 +30,7 @@ export class EndingScene extends Phaser.Scene {
     const cg = def?.cg ?? `cg.end_${data.id}`;
     void loadAssets(this, [cg]).then(() => {
       if (this.textures.exists(cg)) {
+        markArtSeen(cg);
         const img = this.add.image(W / 2, H / 2, cg).setAlpha(0.35);
         img.setScale(Math.max(W / img.width, H / img.height));
       }

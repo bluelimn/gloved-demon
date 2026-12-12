@@ -132,8 +132,16 @@ function kill(v: Live, now: number): void {
   }
 }
 
+/** playSfx 를 부를 때마다 듣는다(진동 등, 소리를 끈 때도). 그만 들으려면 돌려준 함수를 부른다. */
+const sfxListeners = new Set<(key: SfxKey) => void>();
+export function onSfx(cb: (key: SfxKey) => void): () => void {
+  sfxListeners.add(cb);
+  return () => sfxListeners.delete(cb);
+}
+
 /** 효과음 한 번. 음소거거나 오디오가 아직 안 깨어났으면 아무것도 안 한다. 동시 12개를 넘으면 가장 오래된 것을 끊는다. */
 export function playSfx(key: SfxKey, opts: SfxOptions = {}): void {
+  sfxListeners.forEach((cb) => cb(key));
   const g = readyGraph();
   const tones = SFX[key];
   if (!g || !tones || getSoundSettings().muted) return;

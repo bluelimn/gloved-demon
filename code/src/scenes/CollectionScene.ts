@@ -1,0 +1,241 @@
+import * as Phaser from 'phaser';
+import { allImageKeys, loadAssets, trimTextures } from '../assets';
+import { BGM_KEYS, currentBgm, playBgm, type BgmKey } from '../audio';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { shelfSnapshot } from '../game/bookshelf';
+import { LORE, NAMES, SONGS } from '../game/codex';
+import { chapterTitle, CHAPTERS } from '../story/routes';
+import { speakerNameOf } from '../story/speakers';
+import { addButton } from '../ui/button';
+import { addText } from '../ui/text';
+import { fitCamera } from '../viewport';
+
+const W = GAME_WIDTH;
+const H = GAME_HEIGHT;
+
+type Tab = 'art' | 'music' | 'names' | 'lore';
+const TABS: Array<[Tab, string]> = [
+  ['art', '그림'],
+  ['music', '음악'],
+  ['names', '이름 수첩'],
+  ['lore', '사전'],
+];
+
+const PER_PAGE = 8;
+
+/** 모음에 넣는 그림: 타이틀 · 장면 · 배경 · 인물(기본 초상화). 받은 그림만, 본 적 없으면 「???」 */
+export function galleryKeys(): string[] {
+  const rank = (k: string) => (k === 'title.bg' ? 0 : k.startsWith('cg.') ? 1 : k.startsWith('bg.') ? 2 : 3);
+  return allImageKeys()
+    .filter((k) => k === 'title.bg' || k.startsWith('cg.') || k.startsWith('bg.') || (k.startsWith('portrait.') && k.endsWith('.base')))
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+/** 장 제목으로 이름을 붙일 수 없는 그림(배경, 외전·마왕 장면) */
+const ART_LABELS: Record<string, string> = {
+  'bg.village_ditch': '배경 · 마을 도랑',
+  'bg.village_square': '배경 · 마을 광장',
+  'bg.forest_camp': '배경 · 숲길의 야영지',
+  'bg.zaflan_camp': '배경 · 자플랜 용사 진영',
+  'bg.orc_forest': '배경 · 연기 낀 오크 숲',
+  'bg.morhan_wall': '배경 · 모르한 성벽',
+  'cg.arthur_p1': '외전. 첫 증표 · 진영',
+  'cg.arthur_p2': '외전. 첫 증표 · 새벽 숲',
+  'cg.arthur_p3': '외전. 첫 증표 · 젊은 오크',
+  'cg.maou_p1': '프롤로그 1. 성벽 위의 밤',
+  'cg.maou_p2': '프롤로그 1. 결계 앞의 검',
+  'cg.maou_p3': '프롤로그 2. 강보의 아기',
+};
+
+function artLabel(key: string): string {
+  if (key === 'title.bg') return '타이틀';
+  if (ART_LABELS[key]) return ART_LABELS[key];
+  const [kind, id] = key.split('.');
+  if (kind === 'portrait') return speakerNameOf(id);
+  if (kind === 'cg' && CHAPTERS[id]) return chapterTitle(id);
+  return kind === 'bg' ? '배경' : '장면';
+}
+
+/**
+ * 모음(설계서 16.2 · 16.5): 게임에서 본 그림, 들어 본 곡, 이름 수첩, 사전.
+ * 모두 책장(이 기기)에 쌓이므로 슬롯을 지워도 남는다.
+ */
+export class CollectionScene extends Phaser.Scene {
+  private tab: Tab = 'art';
+  private page = 0;
+  private body: Phaser.GameObjects.Container | null = null;
+  private tabBar: Phaser.GameObjects.Container | null = null;
+  private count!: Phaser.GameObjects.Text;
+  private drawSeq = 0;
+
+  constructor() {
+    super('Collection');
+  }
+
+  create(data?: { tab?: Tab }): void {
+    fitCamera(this);
+    this.tab = data?.tab ?? 'art';
+    this.page = 0;
+    this.body = null;
+    this.tabBar = null;
+    this.cameras.main.setBackgroundColor(COLORS.bg);
+    this.add.image(0, 0, 'ph.stone').setOrigin(0).setDisplaySize(W, H).setAlpha(0.3);
+    this.add.image(0, 0, 'fx.vignette').setOrigin(0).setDisplaySize(W, H);
+    addText(this, 40, 24, '모음', { size: 'heading', bold: true, color: COLORS.accent });
+    this.count = addText(this, W - 40, 40, '', { size: 'small', color: COLORS.silver, originX: 1 });
+    addButton(this, 110, H - 44, '돌아가기', () => this.scene.start('Title'), { width: 180, height: 52, sfx: 'ui.back' });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (this.tab === 'music') playBgm('title');
+    });
+    this.draw();
+    this.cameras.main.fadeIn(400, 0, 0, 0);
+  }
+
+  private draw(): void {
+    this.tabBar?.destroy();
+    this.tabBar = this.add.container(0, 0);
+    TABS.forEach(([id, label], i) => {
+      this.tabBar!.add(
+        addButton(this, W / 2 + (i - 1.5) * 200, 96, label, () => this.switchTab(id), { width: 184, height: 50, size: 'small', highlight: id === this.tab }),
+      );
+    });
+    this.body?.destroy();
+    this.body = this.add.container(0, 0);
+    const seq = ++this.drawSeq;
+    if (this.tab === 'art') void this.drawArt(seq);
+    else if (this.tab === 'music') this.drawMusic();
+    else if (this.tab === 'names') this.drawNames();
+    else this.drawLore();
+  }
+
+  private switchTab(tab: Tab): void {
+    if (tab === this.tab) return;
+    if (this.tab === 'music') playBgm('title');
+    this.tab = tab;
+    this.page = 0;
+    this.draw();
+  }
+
+  // ───────── 그림 ─────────
+
+  private async drawArt(seq: number): Promise<void> {
+    const shelf = shelfSnapshot();
+    const keys = galleryKeys();
+    const seen = keys.filter((k) => shelf.art.includes(k));
+    this.count.setText(`본 그림 ${seen.length} / 받은 그림 ${keys.length}`);
+    const pages = Math.max(1, Math.ceil(keys.length / PER_PAGE));
+    this.page = Math.min(this.page, pages - 1);
+    const onPage = keys.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE);
+    if (!keys.length) {
+      this.body!.add(addText(this, W / 2, 360, '아직 받은 그림이 없다.', { size: 'small', color: COLORS.dim, originX: 0.5 }));
+      return;
+    }
+    await loadAssets(this, onPage.filter((k) => shelf.art.includes(k)));
+    if (seq !== this.drawSeq || !this.body) return;
+    onPage.forEach((key, i) => {
+      const x = 190 + (i % 4) * 300;
+      const y = 250 + Math.floor(i / 4) * 220;
+      const known = shelf.art.includes(key) && this.textures.exists(key);
+      const frame = this.add.rectangle(x, y, 272, 158, 0x1a1612).setStrokeStyle(2, known ? COLORS.accentHex : COLORS.border);
+      this.body!.add(frame);
+      if (known) {
+        const img = this.add.image(x, y, key);
+        const k = Math.min(264 / img.width, 150 / img.height);
+        img.setScale(k);
+        this.body!.add(img);
+        frame.setInteractive({ useHandCursor: true }).on('pointerup', () => this.viewArt(key));
+      } else {
+        this.body!.add(addText(this, x, y, '???', { size: 'heading', color: COLORS.dim, originX: 0.5, originY: 0.5 }));
+      }
+      this.body!.add(addText(this, x, y + 96, known ? artLabel(key) : '아직 보지 못한 그림', { size: 'tiny', color: known ? COLORS.text : COLORS.dim, originX: 0.5 }));
+    });
+    if (pages > 1) {
+      this.body!.add(addButton(this, W / 2 - 150, 640, '◀', () => this.turn(-1, pages), { width: 90, height: 48, disabled: this.page === 0 }));
+      this.body!.add(addText(this, W / 2, 640, `${this.page + 1} / ${pages}`, { size: 'small', color: COLORS.silver, originX: 0.5, originY: 0.5 }));
+      this.body!.add(addButton(this, W / 2 + 150, 640, '▶', () => this.turn(1, pages), { width: 90, height: 48, disabled: this.page >= pages - 1 }));
+    }
+    trimTextures(this, onPage);
+  }
+
+  private turn(dir: -1 | 1, pages: number): void {
+    this.page = Math.max(0, Math.min(pages - 1, this.page + dir));
+    this.draw();
+  }
+
+  /** 누르면 화면 가득. 아무 데나 누르면 닫는다 */
+  private viewArt(key: string): void {
+    const root = this.add.container(0, 0).setDepth(50);
+    const bg = this.add.rectangle(0, 0, W, H, 0x000000, 0.96).setOrigin(0).setInteractive();
+    const img = this.add.image(W / 2, H / 2, key);
+    img.setScale(Math.min((W - 40) / img.width, (H - 70) / img.height));
+    root.add([bg, img, addText(this, W / 2, H - 20, `${artLabel(key)} · 누르면 닫는다`, { size: 'tiny', color: COLORS.silver, originX: 0.5, originY: 1 })]);
+    bg.on('pointerup', () => root.destroy());
+  }
+
+  // ───────── 음악 ─────────
+
+  private drawMusic(): void {
+    const heard = shelfSnapshot().bgm;
+    const keys = BGM_KEYS as readonly BgmKey[];
+    this.count.setText(`들어 본 곡 ${keys.filter((k) => heard.includes(k)).length} / ${keys.length}`);
+    keys.forEach((key, i) => {
+      const x = 340 + (i % 2) * 600;
+      const y = 190 + Math.floor(i / 2) * 104;
+      const known = heard.includes(key);
+      const playing = currentBgm() === key;
+      this.body!.add(this.add.rectangle(x, y, 560, 88, 0x1a1612, 0.92).setStrokeStyle(2, playing ? COLORS.majorHex : COLORS.border));
+      this.body!.add(addText(this, x - 250, y - 14, known ? `「${SONGS[key].title}」` : '「???」', { size: 'body', bold: true, color: known ? COLORS.quote : COLORS.dim, originY: 0.5 }));
+      this.body!.add(addText(this, x - 250, y + 22, known ? SONGS[key].where : '아직 들어 보지 못한 곡', { size: 'tiny', color: COLORS.silver, originY: 0.5 }));
+      if (known) {
+        this.body!.add(
+          addButton(this, x + 200, y, playing ? '■ 듣는 중' : '▶ 듣기', () => (playBgm(key), this.draw()), { width: 140, height: 48, size: 'small', highlight: playing }),
+        );
+      }
+    });
+    this.body!.add(addText(this, W / 2, 620, '이야기에서 한 번 들은 곡만 다시 들을 수 있다.', { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
+  }
+
+  // ───────── 이름 수첩 ─────────
+
+  private drawNames(): void {
+    const known = shelfSnapshot().names;
+    this.count.setText(`부른 이름 ${NAMES.filter((n) => known.includes(n.id)).length} / ${NAMES.length}`);
+    NAMES.forEach((n, i) => {
+      const x = 175 + (i % 4) * 310;
+      const y = 200 + Math.floor(i / 4) * 128;
+      const has = known.includes(n.id);
+      this.body!.add(this.add.rectangle(x, y, 296, 118, has ? 0x2a2621 : 0x1a1714, 0.95).setStrokeStyle(has ? 2 : 1, has ? COLORS.accentHex : 0x3a352e));
+      if (has) {
+        this.body!.add(addText(this, x - 134, y - 42, n.name, { size: 'body', bold: true, color: '#e6d3ad' }));
+        this.body!.add(addText(this, x + 134, y - 34, n.where, { size: 'tiny', color: COLORS.dim, originX: 1 }));
+        this.body!.add(addText(this, x - 134, y - 4, n.about, { size: 'tiny', color: COLORS.silver, wrap: 268, lineSpacing: 2 }));
+      } else {
+        const g = this.add.graphics();
+        g.lineStyle(2, 0x4a443b, 0.8);
+        for (let k = 0; k < 3; k++) g.lineBetween(x - 90, y - 16 + k * 14, x + 90, y - 20 + k * 14);
+        this.body!.add(g);
+        this.body!.add(addText(this, x, y + 38, '— 아직 부르지 못한 이름 —', { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5 }));
+      }
+    });
+  }
+
+  // ───────── 사전 ─────────
+
+  private drawLore(): void {
+    const cleared = shelfSnapshot().cleared;
+    const open = (chapter: string) => cleared.includes(chapter);
+    this.count.setText(`열린 항목 ${LORE.filter((l) => open(l.chapter)).length} / ${LORE.length}`);
+    LORE.forEach((l, i) => {
+      const x = 230 + (i % 3) * 410;
+      const y = 200 + Math.floor(i / 3) * 128;
+      const has = open(l.chapter);
+      this.body!.add(this.add.rectangle(x, y, 396, 118, has ? 0x2a2621 : 0x1a1714, 0.95).setStrokeStyle(has ? 2 : 1, has ? COLORS.accentHex : 0x3a352e));
+      if (has) {
+        this.body!.add(addText(this, x - 182, y - 44, l.title, { size: 'small', bold: true, color: COLORS.quote }));
+        this.body!.add(addText(this, x - 182, y - 12, l.text, { size: 'tiny', color: COLORS.silver, wrap: 364, lineSpacing: 2 }));
+      } else {
+        this.body!.add(addText(this, x, y, '???', { size: 'heading', color: COLORS.dim, originX: 0.5, originY: 0.5 }));
+      }
+    });
+  }
+}

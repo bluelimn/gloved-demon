@@ -58,5 +58,9 @@ export function inkPlugin(): Plugin {
       for (const w of result.warnings) this.warn(w);
       return { code: `export default ${JSON.stringify(result.json)};`, map: null };
     },
+    // Vitest 의 파일 캐시는 main.ink 내용만 보고 INCLUDE 한 장 파일의 변경을 모른다 — 대본은 캐시하지 않는다
+    configureVitest(ctx) {
+      ctx.defineCacheKeyGenerator(({ id }) => (id.split('?')[0].endsWith('.ink') ? false : undefined));
+    },
   };
 }

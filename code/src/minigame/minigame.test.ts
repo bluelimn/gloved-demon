@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BELL, BellGame, type BellEvent, type Lane } from './bell';
+import { BELL, BellGame, TRAPPED_IDS, type BellEvent, type Lane } from './bell';
 import { needleAt, QUOTA, QuotaGame } from './quota';
 
 describe('MG01 할당량', () => {
@@ -95,6 +95,16 @@ describe('MG03 두 번째 종', () => {
       expect(g.result, d).toBe(2);
       expect(g.warriors, d).toBe(2);
     }
+  });
+
+  it('구한 갇힌 사람은 비트 합(mg_saved)으로 돌아간다: 그라브 4 · 모르크 16 은 늙은 전사 수와 맞다', () => {
+    const g = new BellGame('normal');
+    run(g, toTrapped);
+    const expected = g.saved.reduce((m, e) => m | (1 << TRAPPED_IDS.indexOf(e.id as (typeof TRAPPED_IDS)[number])), 0);
+    expect(g.savedMask).toBe(expected);
+    expect(((g.savedMask >> 2) & 1) + ((g.savedMask >> 4) & 1)).toBe(g.warriors);
+    expect(new BellGame().savedMask).toBe(0);
+    expect(g.events.filter((e) => e.trapped).map((e) => e.id)).toEqual([...TRAPPED_IDS]);
   });
 
   it('가만히 가운데만 달리면 불길에 따라잡힌다', () => {

@@ -37,6 +37,14 @@ export interface MajorSnap {
   log: LogEntry[];
   choices: ChoiceRecord[];
   journeys: Record<string, string[]>;
+  mark?: StatMark | null;
+}
+
+/** 장이 시작될 때의 숨은 수치(장 끝 「선택의 흔적」, 설계서 16.1) */
+export interface StatMark {
+  hand: number;
+  king: number;
+  names: number;
 }
 
 export interface SaveData {
@@ -53,6 +61,8 @@ export interface SaveData {
   journeys: Record<string, string[]>;
   /** 장 → 그 장의 큰 선택 직전 */
   snaps: Record<string, MajorSnap>;
+  /** 지금 장이 시작될 때의 숨은 수치 */
+  mark: StatMark | null;
   playMs: number;
   createdAt: number;
   updatedAt: number;
@@ -78,6 +88,7 @@ export function newSave(name: string, route: RouteId): SaveData {
     choices: [],
     journeys: {},
     snaps: {},
+    mark: null,
     playMs: 0,
     createdAt: now,
     updatedAt: now,
@@ -88,6 +99,10 @@ const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const portrait = (v: unknown): ViewState['left'] => {
   const o = v as { id?: unknown; face?: unknown } | null;
   return o && typeof o.id === 'string' && typeof o.face === 'string' ? { id: o.id, face: o.face } : null;
+};
+const statMark = (v: unknown): StatMark | null => {
+  const o = v as Partial<StatMark> | null;
+  return o && typeof o.hand === 'number' && typeof o.king === 'number' && typeof o.names === 'number' ? { hand: o.hand, king: o.king, names: o.names } : null;
 };
 
 /** 읽어 온 저장본을 지금 형식으로 맞춘다. 알아볼 수 없으면 null. */
@@ -107,6 +122,7 @@ export function normalize(raw: unknown): SaveData | null {
     choices: Array.isArray(o.choices) ? o.choices : [],
     journeys: o.journeys && typeof o.journeys === 'object' ? o.journeys : {},
     snaps: o.snaps && typeof o.snaps === 'object' ? o.snaps : {},
+    mark: statMark(o.mark),
     playMs: typeof o.playMs === 'number' ? o.playMs : 0,
     createdAt: typeof o.createdAt === 'number' ? o.createdAt : Date.now(),
     updatedAt: typeof o.updatedAt === 'number' ? o.updatedAt : Date.now(),
@@ -138,6 +154,7 @@ export function rewindTo(save: SaveData, chapter: string): boolean {
   save.log = snap.log.map((e) => ({ ...e }));
   save.choices = snap.choices.map((r) => ({ ...r, options: [...r.options] }));
   save.journeys = JSON.parse(JSON.stringify(snap.journeys)) as SaveData['journeys'];
+  save.mark = statMark(snap.mark);
   const order = Object.keys(save.snaps);
   for (const k of order.slice(order.indexOf(chapter) + 1)) delete save.snaps[k];
   return true;

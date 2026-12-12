@@ -18,11 +18,19 @@ export interface BellEvent {
   lane: Lane;
   kind: BellKind;
   name?: string;
+  /** 갇힌 사람의 이름 수첩 id(설계서 16.2) */
+  id?: string;
   /** 불길에 갇힌 사람(구해야 할 사람). false 면 스스로 피할 수 있는 사람 */
   trapped?: boolean;
   /** 늙은 전사(구하면 대피로에서 함께 싸운다) */
   warrior?: boolean;
 }
+
+/**
+ * 갇힌 사람 6명의 이름 수첩 id. 순서가 곧 비트 자리다: 구한 사람 = 1 << 순서의 합(대본 변수 mg_saved).
+ * 대본은 `(mg_saved / 2^순서) % 2 == 1` 로 한 사람씩 읽는다.
+ */
+export const TRAPPED_IDS = ['nia', 'orban', 'grab', 'twins', 'mork', 'berk'] as const;
 
 export type BellOutcome = 'saved' | 'wrong' | 'hit';
 
@@ -71,21 +79,22 @@ export function bellCourse(): BellEvent[] {
   const ev: BellEvent[] = [];
   const pillar = (at: number, ...lanes: Lane[]) => lanes.forEach((lane) => ev.push({ at, lane, kind: 'pillar' }));
   const cart = (at: number, lane: Lane) => ev.push({ at, lane, kind: 'cart' });
-  const trapped = (at: number, lane: Lane, name: string, warrior = false) => ev.push({ at, lane, kind: 'person', name, trapped: true, warrior });
+  const trapped = (at: number, lane: Lane, id: (typeof TRAPPED_IDS)[number], name: string, warrior = false) =>
+    ev.push({ at, lane, kind: 'person', name, id, trapped: true, warrior });
   const walker = (at: number, lane: Lane, name: string) => ev.push({ at, lane, kind: 'person', name, trapped: false });
 
   // 첫 구간: 규칙을 익힌다
-  trapped(30, 1, '울고 있는 아이');
+  trapped(30, 1, 'nia', '울던 아이 니아');
   pillar(55, 1);
   pillar(75, 0);
   walker(95, 1, '짐을 챙기는 상인');
-  trapped(120, 0, '다리를 다친 노인');
+  trapped(120, 0, 'orban', '오르반 할아버지');
   walker(120, 2, '물동이를 진 아낙');
   pillar(140, 1);
   // 둘째 구간: 두 줄 기둥, 지그재그(두 번 연달아 옮겨야 한다), 불수레
   pillar(160, 0, 1);
   pillar(173, 1, 2);
-  trapped(190, 0, '늙은 전사 그라브', true);
+  trapped(190, 0, 'grab', '늙은 전사 그라브', true);
   walker(190, 2, '도망치는 장정');
   pillar(208, 0);
   cart(222, 1);
@@ -94,7 +103,7 @@ export function bellCourse(): BellEvent[] {
   walker(265, 1, '빵집 아주머니');
   pillar(288, 1, 2);
   pillar(299, 0, 1);
-  trapped(312, 2, '쌍둥이 형제');
+  trapped(312, 2, 'twins', '쌍둥이 토르와 토렌');
   walker(312, 0, '수레를 끄는 농부');
   // 셋째 구간: 빠르고, 예고가 짧고, 지그재그가 촘촘하다
   pillar(340, 1);
@@ -103,14 +112,14 @@ export function bellCourse(): BellEvent[] {
   walker(388, 1, '말을 끄는 마부');
   pillar(398, 1, 2);
   pillar(408, 0, 2);
-  trapped(430, 0, '늙은 전사 모르크', true);
+  trapped(430, 0, 'mork', '늙은 전사 모르크', true);
   walker(430, 1, '닭을 쫓는 소년');
   pillar(450, 0);
   cart(465, 1);
   pillar(480, 2);
   pillar(492, 1, 2);
   pillar(501, 0, 1);
-  trapped(520, 0, '절름발이 대장장이');
+  trapped(520, 0, 'berk', '대장장이 베르크');
   walker(520, 2, '토비네 염소');
   pillar(540, 1);
   cart(553, 2);
@@ -183,6 +192,14 @@ export class BellGame {
 
   get warriors(): number {
     return this.saved.filter((e) => e.warrior).length;
+  }
+
+  /** 구한 갇힌 사람(TRAPPED_IDS 의 비트 합). 대본 변수 mg_saved 로 돌아간다(설계서 16.2) */
+  get savedMask(): number {
+    return this.saved.reduce((m, e) => {
+      const bit = TRAPPED_IDS.indexOf(e.id as (typeof TRAPPED_IDS)[number]);
+      return bit >= 0 ? m | (1 << bit) : m;
+    }, 0);
   }
 
   move(dir: -1 | 1): void {

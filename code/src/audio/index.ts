@@ -15,9 +15,9 @@ import { stopAllSfx } from './sfx';
 export { installAudioUnlock, isAudioReady, unlockAudio } from './context';
 export { getSoundSettings, onSoundSettingsChange, setMuted, setVolume, toggleMuted } from './settings';
 export type { SoundSettings, VolumeKind } from './settings';
-export { isSfxKey, playSfx, SFX_KEYS } from './sfx';
+export { isSfxKey, onSfx, playSfx, SFX_KEYS } from './sfx';
 export type { SfxKey, SfxOptions } from './sfx';
-export { currentBgm, playBgm, playJingle } from './bgm';
+export { currentBgm, onBgm, playBgm, playJingle } from './bgm';
 export { BGM_KEYS, JINGLE_KEYS } from './music';
 export type { BgmKey, JingleKey } from './music';
 

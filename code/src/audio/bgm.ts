@@ -142,12 +142,20 @@ function sync(): void {
 
 onAudioReady(sync);
 
+/** 배경음악이 바뀔 때마다 듣는다(모음 화면의 「들어 본 곡」). 그만 들으려면 돌려준 함수를 부른다. */
+const bgmListeners = new Set<(key: BgmKey) => void>();
+export function onBgm(cb: (key: BgmKey) => void): () => void {
+  bgmListeners.add(cb);
+  return () => bgmListeners.delete(cb);
+}
+
 /**
  * 배경음악을 튼다. 같은 곡이면 그대로 둔다(처음부터 다시 틀지 않음), 다른 곡이면 크로스페이드, null 이면 페이드아웃.
  * 오디오가 잠겨 있을 때 불러도 곡을 기억해 두었다가 깨는 순간 튼다.
  */
 export function playBgm(key: BgmKey | null): void {
   wanted = key !== null && (BGM_KEYS as readonly string[]).includes(key) ? key : null;
+  if (wanted) bgmListeners.forEach((cb) => cb(wanted!));
   sync();
 }
 

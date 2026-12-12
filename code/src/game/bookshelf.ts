@@ -7,6 +7,7 @@ import { storage } from './storage';
  *  - read: 읽은 문장(건너뛰기용)  - seen: 본 선택지(흐름도에서 「???」를 걷어 냄)
  *  - endings: 본 엔딩  - cleared: 끝낸 장  - unlocked: 이름의 벽에 새겨진 주인공
  *  - battles: 전투 기록(이긴 횟수·가장 좋은 평가·본 결과) — 엔딩 목록 옆 「전투 기록」(설계서 6.5)
+ *  - names · art · bgm: 이름 수첩 · 본 그림 · 들어 본 곡 — 모음 화면(설계서 16.2 · 16.5)
  * 읽은 문장은 자주 바뀌므로 모아 두었다가 2초 뒤에 한 번에 쓴다.
  */
 export interface BattleRecord {
@@ -24,6 +25,12 @@ interface Shelf {
   cleared: string[];
   unlocked: string[];
   battles: Record<string, BattleRecord>;
+  /** 이름 수첩에 새겨진 이름(codex.ts NAMES 의 id, 설계서 16.2) */
+  names: string[];
+  /** 게임에서 본 그림 키(모음 화면의 그림, 설계서 16.5) */
+  art: string[];
+  /** 들어 본 배경음악(모음 화면의 음악) */
+  bgm: string[];
 }
 
 const KEY = 'glove-bookshelf';
@@ -57,9 +64,12 @@ function load(): Shelf {
       cleared: arr(o.cleared, isStr),
       unlocked: [...new Set([...DEFAULT_UNLOCKED, ...unlocked])],
       battles,
+      names: arr(o.names, isStr),
+      art: arr(o.art, isStr),
+      bgm: arr(o.bgm, isStr),
     };
   } catch {
-    return { v: 1, read: [], seen: [], endings: [], cleared: [], unlocked: [...DEFAULT_UNLOCKED], battles: {} };
+    return { v: 1, read: [], seen: [], endings: [], cleared: [], unlocked: [...DEFAULT_UNLOCKED], battles: {}, names: [], art: [], bgm: [] };
   }
 }
 
@@ -159,6 +169,31 @@ export function recordBattle(id: string, code: number, rank?: Rank): void {
 
 export function battleRecord(id: string): BattleRecord | null {
   return current().battles[id] ?? null;
+}
+
+/** 이름 수첩에 새긴다. 처음 새긴 것이면 true */
+export function markName(id: string): boolean {
+  const s = current();
+  if (s.names.includes(id)) return false;
+  s.names.push(id);
+  later();
+  return true;
+}
+
+/** 모음 화면: 게임에서 본 그림(진짜 그림만 부른다) */
+export function markArtSeen(key: string): void {
+  const s = current();
+  if (s.art.includes(key)) return;
+  s.art.push(key);
+  later();
+}
+
+/** 모음 화면: 들어 본 배경음악 */
+export function markBgmHeard(key: string): void {
+  const s = current();
+  if (s.bgm.includes(key)) return;
+  s.bgm.push(key);
+  later();
 }
 
 export function shelfSnapshot(): Readonly<Omit<Shelf, 'read'>> & { readCount: number } {

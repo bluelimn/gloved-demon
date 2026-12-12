@@ -30,6 +30,19 @@ export function isRouteId(v: unknown): v is RouteId {
   return typeof v === 'string' && v in ROUTES;
 }
 
+/**
+ * 다른 눈을 본 뒤에만 보이는 줄(설계서 16.3): 책장의 「끝낸 장」을 대본 변수(true/false)로 넘긴다.
+ * 이야기를 열 때마다 다시 넣으므로, 다른 루트를 끝내고 돌아오면 이어하던 저장본에도 바로 보인다.
+ */
+export const SHELF_VARS: Record<RouteId, Array<{ name: string; cleared: string }>> = {
+  chail: [
+    { name: 'seen_maou', cleared: 'maou_p2' },
+    { name: 'seen_arthur', cleared: 'arthur_p' },
+  ],
+  arthur: [],
+  maou: [],
+};
+
 export interface ChapterDef {
   route: RouteId;
   act: string;
@@ -90,7 +103,11 @@ export const MINIGAMES: Record<string, MinigameDef> = {
     how: '쫓아오는 불길보다 빨리 달려, 기둥을 피하고 불길에 갇힌 사람을 구한다',
     scene: 'Bell',
     results: ['거의 못 구함', '몇 사람을 구함', '여럿을 구함'],
-    outs: { warriors: { values: [0, 1, 2], skip: 1 } },
+    outs: {
+      warriors: { values: [0, 1, 2], skip: 1 },
+      // 구한 갇힌 사람(비트 합, minigame/bell.ts TRAPPED_IDS). 건너뛰면 니아 · 오르반 · 그라브 · 쌍둥이(4명 = 「몇 사람을 구함」)
+      saved: { values: [0, 63], skip: 15 },
+    },
   },
 };
 

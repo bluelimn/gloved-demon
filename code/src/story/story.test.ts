@@ -5,9 +5,11 @@ import { SFX_KEYS } from '../audio/sfx';
 import { BATTLES } from '../battle/maps';
 import { DEFENSES } from '../defense/maps';
 import { JOURNEYS, neighbors } from '../journey/maps';
-import { CHAPTERS, ENDINGS, MINIGAMES, ROUTES, routeChapters, type RouteId } from './routes';
+import { CHAPTERS, ENDINGS, MINIGAMES, ROUTES, routeChapters, SHELF_VARS, type RouteId } from './routes';
 import { parseTags, StoryRunner, type Beat } from './runner';
 import { parseSpeaker } from './speakers';
+import { statDelta, traceLines } from './trace';
+import { isNameId } from '../game/codex';
 
 /** 그림 키: sources.json 의 항목 이름 + 한 장을 나눈 그림(sheet)의 keys */
 const declared = new Set<string>();
@@ -93,6 +95,10 @@ interface Exploration {
   states: number;
   /** 들른 여정 노드 「지도:노드」 */
   journeyNodes: Set<string>;
+  /** 대본이 이름 수첩에 새기는 이름 */
+  names: Set<string>;
+  /** 나온 줄(다른 눈을 본 뒤에만 보이는 줄을 찾는 데 쓴다) */
+  texts: Set<string>;
   errors: string[];
 }
 
@@ -105,13 +111,20 @@ function explore(route: RouteId): Exploration {
   const json = ROUTES[route].json;
   const r = new StoryRunner(json);
   const liveAt = liveness(json, route);
-  const out: Exploration = { outcomes: new Set(), quoteCounts: [], unknownNames: [], states: 0, journeyNodes: new Set(), errors: [] };
+  const out: Exploration = { outcomes: new Set(), quoteCounts: [], unknownNames: [], states: 0, journeyNodes: new Set(), names: new Set(), texts: new Set(), errors: [] };
   const bgm = new Set<string>([...BGM_KEYS, 'none']);
   const sfx = new Set<string>(SFX_KEYS);
   const fail = (msg: string) => out.errors.push(msg);
   const seen = new Set<string>();
   // q = 지금 장의 명대사 수(-1 = 장이 이미 닫힘)
-  const stack: Array<{ state: string; ch: string; q: number }> = [{ state: r.saveState(), ch: '', q: -1 }];
+  // 책장에서 넣는 변수(다른 눈을 본 뒤의 줄, SHELF_VARS)는 모든 짝에서 시작한다
+  const stack: Array<{ state: string; ch: string; q: number }> = [];
+  const shelfVars = SHELF_VARS[route];
+  for (let mask = 0; mask < 1 << shelfVars.length; mask++) {
+    const start = new StoryRunner(json);
+    shelfVars.forEach((v, i) => start.setVar(v.name, ((mask >> i) & 1) === 1));
+    stack.push({ state: start.saveState(), ch: '', q: -1 });
+  }
 
   const checkBeat = (b: Beat) => {
     if (b.type === 'end' || b.type === 'choices') return;
@@ -153,6 +166,10 @@ function explore(route: RouteId): Exploration {
         break;
       case 'end_trial':
         if (id && (ENDINGS[id]?.route !== route || ENDINGS[id].kind !== '1막 결산')) fail(`1막 결산 없음: ${id}`);
+        break;
+      case 'name':
+        if (!id || !isNameId(id)) fail(`이름 수첩에 없는 이름: ${id}`);
+        out.names.add(id);
         break;
     }
   };
@@ -198,6 +215,7 @@ function explore(route: RouteId): Exploration {
       }
       const b = r.next();
       checkBeat(b);
+      if (b.type === 'line') out.texts.add(b.text);
       if (b.type === 'line' && 'quote' in b.tags) q += 1;
       if (b.type === 'command' && b.name === 'chapter') {
         ch = b.args[0];
@@ -277,6 +295,15 @@ describe.each([
     expect(ex.unknownNames).toEqual([]);
   });
 
+  it('대본이 이름 수첩에 새기는 이름(설계서 16.2)', () => {
+    const expected: Record<RouteId, string[]> = {
+      chail: ['berk', 'dorin', 'grab', 'hashan', 'kardan', 'mork', 'nia', 'orban', 'pei', 'sarai', 'soen', 'tobi', 'twins'],
+      arthur: ['kruk'],
+      maou: ['linden', 'valen'],
+    };
+    expect([...ex.names].sort()).toEqual(expected[route]);
+  });
+
   it('원작을 옮긴 장은 명대사가 2~5개, 게임 오리지널 장은 5개 이하(설계서 5.1)', () => {
     const chapters = new Set(ex.quoteCounts.map(([ch]) => ch));
     expect([...chapters].sort()).toEqual(routeChapters(route).sort());
@@ -347,6 +374,35 @@ describe('차일 루트 대본', () => {
     r.loadState(second);
     r.choose(1);
     expect(toMajor()).toEqual(['ending:quota']);
+  });
+
+  it('다른 눈의 줄은 그 루트를 끝내야 보인다(설계서 16.3)', () => {
+    const songLine = (seenMaou: boolean) => {
+      const r = new StoryRunner(ROUTES.chail.json);
+      r.setVar('seen_maou', seenMaou);
+      for (let i = 0; i < 400; i++) {
+        const b = r.next();
+        if (b.type === 'choices') r.choose(b.choices[0].index);
+        else if (b.type === 'line' && b.text.includes('「왕이 홀로 선 밤」이었다')) return true;
+        else if (b.type === 'command' && b.name === 'minigame') return false;
+      }
+      return false;
+    };
+    expect(songLine(false)).toBe(false);
+    expect(songLine(true)).toBe(true);
+    // 아서 외전을 본 사람의 줄도 어딘가의 갈래에 있다
+    expect([...ex.texts].some((t) => t.includes('증표를 받아 본 사람'))).toBe(true);
+  });
+});
+
+describe('선택의 흔적(설계서 16.1)', () => {
+  it('장에서 움직인 수치만, 숫자 없이 방향으로 말한다', () => {
+    const d = statDelta({ hand: 2, king: 0, names: 4 }, { hand: 1, king: 1, names: 2 });
+    expect(d).toEqual({ hand: 1, king: -1, names: 2 });
+    expect(traceLines('chail', d)).toEqual(['손이 여는 쪽으로 기울었다', '따르는 마음이 굳었다', '부를 이름이 늘었다']);
+    expect(traceLines('maou', { hand: -1, king: 1, names: 0 })).toEqual(['짓누르는 손이 무거워졌다', '움켜쥔 것을 조금 내려놓았다']);
+    // 장의 시작 기록이 없으면(옛 저장본) 아무것도 말하지 않는다
+    expect(traceLines('chail', statDelta({ hand: 3, king: 1, names: 5 }, null))).toEqual([]);
   });
 });
 

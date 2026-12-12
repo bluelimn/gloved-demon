@@ -22,8 +22,27 @@
 -
 도망치는 게 맞지만, 그래도 무언가는 할 수 있지 않을까. # quote
 차일은 곡괭이를 고쳐 쥐고, 불길 속으로 뛰었다. # face: resolve
-@minigame MG03 mg_bell warriors=mg_warriors
+@minigame MG03 mg_bell warriors=mg_warriors saved=mg_saved
 ~ names += mg_bell
+// 이름 수첩(설계서 16.2): 구한 사람의 이름이 새겨진다
+{ mg_saved % 2 == 1:
+    @name nia
+}
+{ (mg_saved / 2) % 2 == 1:
+    @name orban
+}
+{ (mg_saved / 4) % 2 == 1:
+    @name grab
+}
+{ (mg_saved / 8) % 2 == 1:
+    @name twins
+}
+{ (mg_saved / 16) % 2 == 1:
+    @name mork
+}
+{ (mg_saved / 32) % 2 == 1:
+    @name berk
+}
 -> alley
 
 = alley

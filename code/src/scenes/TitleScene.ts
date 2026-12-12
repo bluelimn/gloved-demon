@@ -1,10 +1,10 @@
 import * as Phaser from 'phaser';
-import { artProgress } from '../assets';
+import { artProgress, hasAsset } from '../assets';
 import { playBgm } from '../audio';
 import { BATTLES } from '../battle/maps';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH, VERSION } from '../config';
 import { DEFENSES } from '../defense/maps';
-import { battleRecord } from '../game/bookshelf';
+import { battleRecord, markArtSeen } from '../game/bookshelf';
 import { formatPlayTime, loadSave } from '../game/save';
 import { activeSlot } from '../game/storage';
 import { DIFFICULTY_NAMES, fxOn, getOptions } from '../options';
@@ -96,11 +96,10 @@ export class TitleScene extends Phaser.Scene {
       ['이어하기', () => this.leave(() => this.scene.start('Story')), !!save],
       ['새로 시작', () => this.leave(() => this.scene.start('NameWall')), true],
       ['불러오기 · 슬롯', () => this.leave(() => this.scene.start('Slots', { mode: 'load' })), true],
-      ['흐름도 · 엔딩', () => this.leave(() => this.scene.start('Flow', { back: 'Title' })), true],
       ['설정', () => void openSettings(this).then(() => this.scene.restart()), true],
     ];
     menu.forEach(([label, onTap, enabled], i) =>
-      addButton(this, 250, 330 + i * 68, label, onTap, {
+      addButton(this, 250, 330 + (i === 3 ? 4 : i) * 68, label, onTap, {
         width: 300,
         height: 56,
         size: 'body',
@@ -108,6 +107,10 @@ export class TitleScene extends Phaser.Scene {
         highlight: i === 0 && enabled,
       }).setDepth(3),
     );
+    // 넷째 줄: 흐름도 · 엔딩 | 모음(그림 · 음악 · 이름 수첩 · 사전, 설계서 16.5)
+    addButton(this, 174, 330 + 3 * 68, '흐름도 · 엔딩', () => this.leave(() => this.scene.start('Flow', { back: 'Title' })), { width: 148, height: 56, size: 'small' }).setDepth(3);
+    addButton(this, 326, 330 + 3 * 68, '모음', () => this.leave(() => this.scene.start('Collection')), { width: 148, height: 56, size: 'small' }).setDepth(3);
+    if (this.textures.exists('title.bg') && hasAsset('title.bg')) markArtSeen('title.bg');
     if (save) {
       addText(this, 420, 330, `${save.name}\n${chapterTitle(save.chapter)} · ${formatPlayTime(save.playMs)}`, {
         size: 'tiny',

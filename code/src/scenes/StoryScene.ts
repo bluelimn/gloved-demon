@@ -4,13 +4,16 @@ import { isBgmKey, isSfxKey, playBgm, playJingle, playSfx } from '../audio';
 import { BATTLES } from '../battle/maps';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { DEFENSES } from '../defense/maps';
-import { flushShelf, isRead, isSeen, markCleared, markEnding, markRead, markSeen, unlock } from '../game/bookshelf';
+import { flushShelf, isRead, isSeen, markArtSeen, markCleared, markEnding, markName, markRead, markSeen, shelfSnapshot, unlock } from '../game/bookshelf';
+import { NAMES } from '../game/codex';
 import { formatPlayTime, LOG_LIMIT, loadSave, storeSave, type SaveData } from '../game/save';
 import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
-import { chapterTitle, CHAPTERS, ENDINGS, MINIGAMES, ROUTES } from '../story/routes';
+import { chapterTitle, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, SHELF_VARS } from '../story/routes';
 import { StoryRunner, type Beat, type ChoiceBeat, type ChoiceOption, type CommandBeat, type LineBeat, type Tags } from '../story/runner';
+import { statDelta, type Stats } from '../story/trace';
 import { addButton } from '../ui/button';
 import { Ambience } from '../ui/ambience';
+import { addCrest } from '../ui/crest';
 import { backdropPlaceholder, portraitPlaceholder } from '../ui/placeholder';
 import { openSettings } from '../ui/settings';
 import { addText } from '../ui/text';
@@ -59,6 +62,9 @@ export class StoryScene extends Phaser.Scene {
   private quoteMark!: Phaser.GameObjects.Text;
   private more!: Phaser.GameObjects.Text;
   private chapterLabel!: Phaser.GameObjects.Text;
+  /** 차일 루트: 장갑 손등 문양(선택의 흔적, 설계서 16.1) */
+  private crest: Phaser.GameObjects.Container | null = null;
+  private crestHand = 0;
   private topBar: Phaser.GameObjects.Container | null = null;
 
   private mode: Mode = 'busy';
@@ -105,6 +111,7 @@ export class StoryScene extends Phaser.Scene {
     this.auto = false;
     this.skip = false;
     this.slots = { left: null, right: null };
+    this.crest = null;
     this.backdrop = null;
     this.backdropKey = null;
     this.linesSinceSave = 0;
@@ -120,6 +127,7 @@ export class StoryScene extends Phaser.Scene {
       if (CHAPTERS[save.chapter]) this.runner.story.ChoosePathString(save.chapter);
       this.save.pending = null;
     }
+    this.applyShelfVars();
 
     this.add.image(0, 0, 'fx.vignette').setOrigin(0).setDisplaySize(W, H).setDepth(2);
     this.ambience = new Ambience(this, 1);
@@ -145,7 +153,37 @@ export class StoryScene extends Phaser.Scene {
       .setDepth(11)
       .setVisible(false);
     this.tweens.add({ targets: this.more, alpha: 0.25, duration: 450, yoyo: true, repeat: -1 });
-    this.chapterLabel = addText(this, 36, 30, '', { size: 'tiny', color: COLORS.silver }).setDepth(11);
+    this.chapterLabel = addText(this, this.save.route === 'chail' ? 70 : 36, 30, '', { size: 'tiny', color: COLORS.silver }).setDepth(11);
+  }
+
+  /** 지금 숨은 수치(손 · 왕 · 이름). 대본에 없으면 0 */
+  private stats(): Stats {
+    const n = (k: string) => Number(this.runner.getVar(k)) || 0;
+    return { hand: n('hand'), king: n('king'), names: n('names') };
+  }
+
+  /** 다른 눈을 본 뒤에만 보이는 줄(설계서 16.3): 책장의 끝낸 장을 대본 변수로 */
+  private applyShelfVars(): void {
+    const cleared = shelfSnapshot().cleared;
+    for (const v of SHELF_VARS[this.save.route] ?? []) {
+      try {
+        this.runner.setVar(v.name, cleared.includes(v.cleared));
+      } catch {
+        // 변수가 없는 옛 대본이면 넘어간다
+      }
+    }
+  }
+
+  /** 차일 루트의 장갑 문양: 쌓인 「손」이 바뀌면 빛깔을 다시 칠한다 */
+  private refreshCrest(): void {
+    if (this.save.route !== 'chail') return;
+    const hand = this.stats().hand;
+    if (this.crest && hand === this.crestHand) return;
+    const changed = !!this.crest;
+    this.crest?.destroy();
+    this.crestHand = hand;
+    this.crest = addCrest(this, 46, 40, 14, hand).setDepth(11);
+    if (changed && fxOn()) this.tweens.add({ targets: this.crest, scale: { from: 1.6, to: 1 }, duration: 500, ease: 'Back.easeOut' });
   }
 
   private drawTopBar(): void {
@@ -201,11 +239,13 @@ export class StoryScene extends Phaser.Scene {
       back,
       v.left && this.portraitAssetKey(v.left.id, v.left.face),
       v.right && this.portraitAssetKey(v.right.id, v.right.face),
+      this.save.route === 'chail' ? 'ui.glove_crest' : null,
     ]);
     if (!this.alive) return;
     if (back) this.setBackdrop(back, true);
     if (v.left) this.placePortrait('left', v.left.id, v.left.face, true);
     if (v.right) this.placePortrait('right', v.right.id, v.right.face, true);
+    this.refreshCrest();
     playBgm(v.bgm && isBgmKey(v.bgm) ? v.bgm : null);
     this.chapterLabel.setText(chapterTitle(this.save.chapter));
     this.cameras.main.fadeIn(500, 0, 0, 0);
@@ -299,6 +339,8 @@ export class StoryScene extends Phaser.Scene {
       case 'chapter': {
         const id = cmd.args[0];
         this.save.chapter = id;
+        // 장 끝 「선택의 흔적」은 이때부터 움직인 만큼(설계서 16.1)
+        this.save.mark = this.stats();
         this.chapterLabel.setText(chapterTitle(id));
         await this.chapterCard(id);
         this.pending = null;
@@ -309,12 +351,23 @@ export class StoryScene extends Phaser.Scene {
         const id = cmd.args[0] ?? this.save.chapter;
         markCleared(id);
         const unlocked = unlock(CHAPTERS[id]?.unlocks ?? []);
+        const now = this.stats();
+        const trace = statDelta(now, this.save.mark);
         this.pending = null;
         this.autosave();
         playJingle('chapter');
         await this.fadeOut(1000);
-        this.scene.start('ChapterEnd', { chapter: id, unlocked });
+        this.scene.start('ChapterEnd', { chapter: id, unlocked, trace, hand: now.hand, route: this.save.route });
         return true;
+      }
+      case 'name': {
+        // 이름 수첩(설계서 16.2): 처음 새겨지는 이름이면 살짝 알린다
+        const id = cmd.args[0];
+        if (id && markName(id)) {
+          const entry = NAMES.find((n) => n.id === id);
+          if (entry && !this.skip) showToast(this, `이름 수첩에 새겨졌다 — ${entry.name}`, 1800);
+        }
+        return false;
       }
       case 'minigame': {
         const [id, varName, ...outs] = cmd.args;
@@ -408,6 +461,7 @@ export class StoryScene extends Phaser.Scene {
   // ───────── 대사 ─────────
 
   private async presentLine(beat: LineBeat): Promise<void> {
+    this.refreshCrest();
     const id = beat.speaker?.id ?? null;
     if (id) {
       const face = beat.tags.face || 'base';
@@ -518,6 +572,7 @@ export class StoryScene extends Phaser.Scene {
     this.backdrop = img;
     this.backdropKey = key;
     this.ambience.set(key);
+    if (hasAsset(key)) markArtSeen(key);
     if (DEV_MODE && !hasAsset(key)) showToast(this, `그림 준비 중: ${key}`);
     trimTextures(this, [key, this.slots.left?.image.texture.key, this.slots.right?.image.texture.key]);
   }
@@ -531,6 +586,7 @@ export class StoryScene extends Phaser.Scene {
 
   private placePortrait(side: Side, id: string, face: string, instant: boolean): void {
     const key = this.portraitAssetKey(id, face);
+    if (hasAsset(`portrait.${id}.base`)) markArtSeen(`portrait.${id}.base`);
     const tex = key && this.textures.exists(key) ? key : portraitPlaceholder(this, id);
     const slot = this.slots[side];
     if (slot && slot.id === id && slot.image.texture.key === tex) {
@@ -664,6 +720,7 @@ export class StoryScene extends Phaser.Scene {
       log: s.log.slice(-40),
       choices: s.choices.map((r) => ({ ...r, options: [...r.options] })),
       journeys: JSON.parse(JSON.stringify(s.journeys)) as SaveData['journeys'],
+      mark: s.mark ? { ...s.mark } : null,
     };
   }
 
@@ -820,6 +877,7 @@ export class StoryScene extends Phaser.Scene {
     const majors = this.save.choices.filter((r) => r.major);
     const root = this.add.container(0, 0).setDepth(30).setAlpha(0);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.88).setOrigin(0).setInteractive());
+    root.add(addCrest(this, W / 2, 50, 24, this.stats().hand));
     root.add(addText(this, W / 2, 96, '1막 「장갑」 결산', { size: 'small', color: COLORS.accent, originX: 0.5 }));
     root.add(addText(this, W / 2, 144, def ? `「${def.name}」` : '1막 「장갑」은 여기까지입니다.', { size: 'title', bold: true, color: COLORS.quote, originX: 0.5 }));
     if (def) root.add(addText(this, W / 2, 236, def.about, { size: 'small', color: COLORS.silver, originX: 0.5, wrap: 960, align: 'center' }));

@@ -27,6 +27,11 @@ VAR kardan_pun = -1
 VAR mg_bell = -1
 // 3장 MG03 에서 실제로 구한 늙은 전사 수(그라브 · 모르크) — D01 · B02 에서 함께 싸운다
 VAR mg_warriors = 0
+// 3장 MG03 에서 구한 갇힌 사람(비트 합: 니아 1 · 오르반 2 · 그라브 4 · 쌍둥이 8 · 모르크 16 · 베르크 32). 뒷장에 다시 나온다(설계서 16.2)
+VAR mg_saved = 0
+// 다른 눈을 본 뒤에만 보이는 줄(설계서 16.3): 이야기를 열 때 게임이 책장에서 넣는다(routes.ts SHELF_VARS)
+VAR seen_maou = false
+VAR seen_arthur = false
 VAR spirit_pun = -1
 VAR end_dig = -1
 // 전투·디펜스전 결과(이기면 1 이상)
