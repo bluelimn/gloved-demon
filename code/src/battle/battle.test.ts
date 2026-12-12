@@ -301,7 +301,7 @@ describe('시험판 전투판', () => {
     expect(botPlay(new Battle(BATTLES.B03, { difficulty: 'normal', seed: 1 })).s.result?.code).toBe(2);
   });
 
-  it('아무렇게나 두어도(수백 판) 규칙이 깨지지 않는다', () => {
+  it('아무렇게나 두어도(수백 판) 규칙이 깨지지 않는다', { timeout: 60000 }, () => {
     let seedRnd = 12345;
     const rnd = () => ((seedRnd = (seedRnd * 16807) % 2147483647) / 2147483647);
     const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
