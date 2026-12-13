@@ -1,6 +1,7 @@
 import arthurJson from '../../../story/arthur/main.ink';
 import chailJson from '../../../story/chail/main.ink';
 import maouJson from '../../../story/maou/main.ink';
+import { HEEDED_VALUES } from '../minigame/camp';
 
 /** 루트(주인공)와 장 목록. 대본은 story/<루트>/main.ink 하나에 장 파일들이 INCLUDE 로 이어진다. */
 export type RouteId = 'chail' | 'arthur' | 'maou';
@@ -142,6 +143,16 @@ export const MINIGAMES: Record<string, MinigameDef> = {
       warriors: { values: [0, 1, 2], skip: 1 },
       // 구한 갇힌 사람(비트 합, minigame/bell.ts TRAPPED_IDS). 건너뛰면 니아 · 오르반 · 그라브 · 쌍둥이(4명 = 「몇 사람을 구함」)
       saved: { values: [0, 63], skip: 15 },
+    },
+  },
+  MG04: {
+    name: '야영지 고르기',
+    how: '두 동료에게만 물어, 물길 · 땅 · 바람 · 먹을 것이 모두 좋은 불 피울 자리를 찾는다',
+    scene: 'Camp',
+    results: ['밤새 투덜투덜', '그럭저럭 하룻밤', '모두 푹 잤다'],
+    outs: {
+      // 물어본 사람 중 고른 자리가 그 사람 몫에서 좋았던 사람(비트 합: 소엔 1 · 드위크 2 · 에이리스 4 · 샘 8, minigame/camp.ts HEEDED_VALUES)
+      heeded: { values: HEEDED_VALUES, skip: 0 },
     },
   },
 };

@@ -1,6 +1,72 @@
 import { describe, expect, it } from 'vitest';
 import { BELL, BellGame, TRAPPED_IDS, type BellEvent, type Lane } from './bell';
+import { ADVISORS, ASPECTS, CAMP_LAYOUTS, CampGame, HEEDED_VALUES, scoreOf, type Aspect } from './camp';
 import { needleAt, QUOTA, QuotaGame } from './quota';
+
+describe('MG04 야영지 고르기', () => {
+  const PAIRS: Aspect[][] = ASPECTS.flatMap((a, i) => ASPECTS.slice(i + 1).map((b) => [a, b]));
+  /** 아는 것만으로 고르는 사람: 드러난 × 가 없는 자리 중 분명한 ○ 가 가장 많은 곳(같으면 앞의 것) */
+  const smartPick = (g: CampGame) => {
+    const known = (i: number) => ASPECTS.filter((a) => g.shown(i, a) === 'good').length;
+    const alive = g.spots.map((_, i) => i).filter((i) => ASPECTS.every((a) => g.shown(i, a) !== 'bad'));
+    const best = alive.reduce((p, i) => (known(i) > known(p) ? i : p), alive[0]);
+    const certain = alive.length === 1 || known(best) === ASPECTS.length;
+    return { best, alive, certain };
+  };
+
+  it('배치마다 넷 다 좋은 자리는 하나뿐이고, 겉보기만으로는 그 자리를 알 수 없다', () => {
+    for (const layout of CAMP_LAYOUTS) {
+      const perfect = layout.spots.filter((s) => scoreOf(s) === 4);
+      expect(perfect, layout.name).toHaveLength(1);
+      expect(ASPECTS.some((a) => perfect[0].seen[a] === '?'), layout.name).toBe(true);
+      // 겉보기에 × 가 없는 자리가 여럿(함정이 섞여 있다)
+      expect(layout.spots.filter((s) => ASPECTS.every((a) => s.seen[a] !== 'bad')).length, layout.name).toBeGreaterThanOrEqual(3);
+      for (const s of layout.spots) for (const a of ASPECTS) if (s.seen[a] === '?') expect(s.hidden[a]?.[1], `${s.name} ${a}`).toBeTruthy();
+    }
+  });
+
+  it('맞는 두 사람에게 물으면 반드시 찾고, 누구에게 물어도 아는 대로 고르면 적어도 「그럭저럭」', () => {
+    for (let k = 0; k < CAMP_LAYOUTS.length; k++) {
+      let certainPairs = 0;
+      for (const pair of PAIRS) {
+        const g = new CampGame(k);
+        pair.forEach((a) => g.ask(a));
+        const { best, certain } = smartPick(g);
+        expect(g.pick(best)).toBe(true);
+        expect(g.result, `${CAMP_LAYOUTS[k].name} ${pair.join('+')}`).toBeGreaterThanOrEqual(1);
+        if (certain) {
+          certainPairs += 1;
+          expect(g.result, `${CAMP_LAYOUTS[k].name} ${pair.join('+')}`).toBe(2);
+        }
+      }
+      expect(certainPairs, CAMP_LAYOUTS[k].name).toBeGreaterThanOrEqual(1);
+      expect(certainPairs, CAMP_LAYOUTS[k].name).toBeLessThan(PAIRS.length);
+    }
+  });
+
+  it('두 사람에게 물어야 고를 수 있고, 세 번째는 물을 수 없다. 물은 몫의 「?」만 드러난다', () => {
+    const g = new CampGame(0);
+    expect(g.pick(1)).toBe(false);
+    const told = g.ask('ground');
+    expect(told?.map((t) => t.spot)).toEqual([0]);
+    expect(told?.[0].good).toBe(false);
+    expect(g.ask('ground')).toBeNull();
+    expect(g.shown(1, 'wind')).toBe('?');
+    g.ask('wind');
+    expect(g.shown(1, 'wind')).toBe('good');
+    expect(g.ask('food')).toBeNull();
+    expect(g.heardMask).toBe(ADVISORS.ground.bit | ADVISORS.wind.bit);
+    expect(g.pick(0)).toBe(true);
+    // 너럭바위: 땅은 나빴고(드위크의 말을 안 따름) 바람은 좋았다
+    expect(g.heeded).toBe(ADVISORS.wind.bit);
+    expect(g.result).toBe(1);
+    expect(g.pick(1)).toBe(false);
+  });
+
+  it('heeded 값의 목록은 두 사람 묶음의 부분집합 전부다(탐색 테스트가 이 값들로 갈라진다)', () => {
+    expect(HEEDED_VALUES).toEqual([0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12]);
+  });
+});
 
 describe('MG01 할당량', () => {
   /** 눈금이 target 근처에 오는 순간을 기다렸다 탭한다(삽을 다시 들 수 있을 때만) */

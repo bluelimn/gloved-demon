@@ -9,6 +9,7 @@ import { ArtCheckScene } from './scenes/ArtCheckScene';
 import { BootScene } from './scenes/BootScene';
 import { BattleScene } from './scenes/BattleScene';
 import { BellScene } from './scenes/BellScene';
+import { CampScene } from './scenes/CampScene';
 import { ChapterEndScene } from './scenes/ChapterEndScene';
 import { CollectionScene } from './scenes/CollectionScene';
 import { DefenseScene } from './scenes/DefenseScene';
@@ -67,6 +68,7 @@ async function start(): Promise<void> {
       DefenseScene,
       QuotaScene,
       BellScene,
+      CampScene,
       JourneyScene,
       ChapterEndScene,
       EndingScene,
