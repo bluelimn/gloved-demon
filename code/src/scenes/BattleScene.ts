@@ -419,6 +419,12 @@ export class BattleScene extends Phaser.Scene {
     if (u.maxMorale) g.fillStyle(0x8fb6ff, 1).fillRect(-bw / 2, y + 7, (bw * (u.morale ?? 0)) / u.maxMorale, 4);
   }
 
+  /** 적이 칠 칸을 숨기는 턴인가(설계서 6.11 「칸 숨김」) */
+  private intentsHidden(): boolean {
+    const s = this.battle.s;
+    return s.phase === 'player' && s.round <= (s.hideIntentsUntil ?? 0);
+  }
+
   /** 적의 예고(붉은 칸 + 화살표 + 피해)와 다음 판 사건(주황 칸), 다음 턴의 증원(점선) */
   private drawDanger(): void {
     // 적 차례 연출 중에는 지난 예고를 그대로 두고, 새 예고는 계획을 보여 줄 때 그린다
@@ -446,10 +452,17 @@ export class BattleScene extends Phaser.Scene {
         g.lineStyle(2, col, 0.9).strokeRect(x + 3, y + 3, this.tw - 6, this.th - 6);
       }
     }
+    const hidden = this.intentsHidden();
     for (const i of s.intents) {
       const e = s.units.find((u) => u.id === i.by);
       if (!e || e.gone) continue;
       const off = e.down || e.bound > 0;
+      if (hidden) {
+        // 칸 숨김(설계서 6.11): 칠 칸 대신 적 머리 위에 「?」만
+        const c = { x: this.center(e.pos).x, y: this.tokenY(e.pos) - this.th * 0.42 };
+        g.fillStyle(off ? 0x777777 : 0xd2402c, 0.9).fillCircle(c.x, c.y, 13);
+        continue;
+      }
       const focus = this.inspected === e.id;
       for (const p of i.tiles) {
         const x = this.ox + p.x * this.tw;
@@ -508,9 +521,16 @@ export class BattleScene extends Phaser.Scene {
 
   private addDangerNumbers(): void {
     const s = this.battle.s;
+    const hidden = this.intentsHidden();
     for (const i of s.intents) {
       const e = s.units.find((u) => u.id === i.by);
-      if (!e || e.gone || e.down || e.bound > 0) continue;
+      if (!e || e.gone) continue;
+      if (hidden) {
+        const c = { x: this.center(e.pos).x, y: this.tokenY(e.pos) - this.th * 0.42 };
+        this.preview.add(addText(this, c.x, c.y, '?', { size: 'small', bold: true, color: '#ffffff', originX: 0.5, originY: 0.5 }));
+        continue;
+      }
+      if (e.down || e.bound > 0) continue;
       for (const p of i.tiles) {
         const x = this.ox + (p.x + 1) * this.tw - 6;
         const y = this.oy + p.y * this.th + 4;
@@ -699,7 +719,12 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
       const i = this.battle.s.intents.find((it) => it.by === u.id);
-      if (i) {
+      if (i && this.intentsHidden()) {
+        const target = i.target ? this.battle.unit(i.target).name : '누군가';
+        line(`${josa(target, '을')} 노린다 — 어디를 칠지는 보이지 않는다`, COLORS.bad);
+        line('진형을 읽지 않고 뛰어들었다. 다음 턴부터는 칠 곳이 보인다.', COLORS.dim, 'tiny');
+        if (u.down || u.bound) line('넘어졌거나 묶여서 이번 공격은 취소된다.', COLORS.good, 'tiny');
+      } else if (i) {
         const target = i.target ? this.battle.unit(i.target).name : '누군가';
         line(`${josa(target, '을')} 노린다 — ${SHAPE_NAMES[i.shape]}, 피해 ${i.dmg}`, COLORS.bad);
         if (u.down || u.bound) line('넘어졌거나 묶여서 이번 공격은 취소된다.', COLORS.good, 'tiny');
@@ -1208,6 +1233,14 @@ export class BattleScene extends Phaser.Scene {
     this.focusObjs.push(bg, t);
   }
 
+  /** 다음 차례의 예고 자막(칸을 숨기는 턴에는 누구를 노리는지만) */
+  private planWords(i: Pick<Intent, 'by' | 'shape' | 'target'>): string {
+    if (!this.intentsHidden()) return `다음 차례에 — ${this.intentWords(i)}`;
+    const by = this.battle.unit(i.by).name;
+    const target = i.target ? this.battle.s.units.find((u) => u.id === i.target)?.name : null;
+    return `다음 차례에 — ${by} → ${target ?? '누군가'}: 어디를 칠지 보이지 않는다`;
+  }
+
   /** 적의 공격을 한 줄로: 「사자 문장 → 차일: 내려치기」 */
   private intentWords(i: Pick<Intent, 'by' | 'shape' | 'target'>): string {
     const by = this.battle.unit(i.by).name;
@@ -1302,7 +1335,7 @@ export class BattleScene extends Phaser.Scene {
             if (next) {
               shownPlan.add(f.id);
               this.focusObjs = this.focusObjs.filter((o) => o !== trail);
-              this.focusOn(f.id, `다음 차례에 — ${this.intentWords(next)}`, 0xff8a50, next.tiles, 0.32);
+              this.focusOn(f.id, this.planWords(next), 0xff8a50, this.intentsHidden() ? [] : next.tiles, 0.32);
               if (trail) this.focusObjs.push(trail);
             }
             await wait(next ? 650 : 300);
@@ -1687,7 +1720,7 @@ export class BattleScene extends Phaser.Scene {
               if (shownPlan.has(i.by)) continue;
               const u = this.battle.s.units.find((x) => x.id === i.by);
               if (!u || u.gone) continue;
-              this.focusOn(i.by, `다음 차례에 — ${this.intentWords(i)}`, 0xff8a50, i.tiles, 0.32);
+              this.focusOn(i.by, this.planWords(i), 0xff8a50, this.intentsHidden() ? [] : i.tiles, 0.32);
               await wait(550);
             }
             this.clearFocus();

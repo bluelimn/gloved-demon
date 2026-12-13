@@ -250,6 +250,8 @@ export interface BattleState {
   stones: Pos[];
   /** 넘어진 적이 일어나기까지의 턴(보통 1) */
   downTurns: number;
+  /** 이 턴까지는 적이 칠 칸이 보이지 않는다(설계서 6.11 「칸 숨김」, 0 = 늘 보임). 누구를 노리는지만 보인다 */
+  hideIntentsUntil: number;
   stats: BattleStats;
   result: BattleResult | null;
   nextPropId: number;

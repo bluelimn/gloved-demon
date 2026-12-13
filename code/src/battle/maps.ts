@@ -440,6 +440,8 @@ const B04: MapDef = {
   },
   par: 4,
   stayDown: { story: 2 },
+  // 12장에서 진형을 읽지 않고 뛰어들었으면, 첫 턴에는 셋이 어디를 칠지 보이지 않는다(누구를 노리는지만)
+  hideIntents: (extra) => ((extra.read ?? 0) === 1 ? 0 : 1),
   results: { 1: '세 용사가 쓰러짐' },
   hints: [
     {
@@ -570,7 +572,7 @@ const T03: MapDef = {
       done: () => false,
     },
   ],
-  progress: (s) => `물이 차오르기까지 ${Math.max(0, 4 - s.round + 1)}턴`,
+  progress: (s) => `물이 다 차기까지 ${Math.max(0, 4 - s.round + 1)}턴`,
   challenges: [
     { text: '3턴 안에', ok: (s) => s.round <= 3 },
     { text: '되돌리기 없이', ok: (s) => s.stats.undos === 0 },

@@ -57,6 +57,8 @@ export interface MapDef {
   flood?: Array<{ round: number; tiles: Pos[] }>;
   /** 넘어진 적이 일어나기까지의 턴(없으면 1). 예: B04 「이야기」 = 2 */
   stayDown?: Partial<Record<Difficulty, number>>;
+  /** 숨은 예고(설계서 6.11 「칸 숨김」): 이 턴까지 적이 칠 칸을 숨긴다. 대본에서 넘어온 값으로 정한다 */
+  hideIntents?: (extra: Record<string, number>) => number;
 }
 
 export type UnitSpec = Pick<Unit, 'id' | 'name' | 'side' | 'token' | 'color' | 'pos' | 'hp' | 'move' | 'skills'> &
@@ -132,6 +134,7 @@ export function createState(map: MapDef, opts: BattleOptions): BattleState {
     wavesLeft: (map.waves ?? []).map((_, i) => i),
     stones: [],
     downTurns: map.stayDown?.[opts.difficulty] ?? 1,
+    hideIntentsUntil: map.hideIntents?.(opts.extra ?? {}) ?? 0,
     stats: { maxChain: 0, allyDamage: 0, knockdowns: 0, fell: 0, slain: 0, spared: 0, cutFleeing: 0, undos: 0 },
     result: null,
     nextPropId: 1,
