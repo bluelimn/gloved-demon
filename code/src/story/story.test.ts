@@ -5,10 +5,11 @@ import { SFX_KEYS } from '../audio/sfx';
 import { BATTLES } from '../battle/maps';
 import { DEFENSES } from '../defense/maps';
 import { JOURNEYS, neighbors } from '../journey/maps';
-import { CHAPTERS, ENDINGS, MINIGAMES, ROUTES, routeChapters, SHELF_VARS, type RouteId } from './routes';
+import { actOf, ACTS, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, routeChapters, SHELF_VARS, type RouteId } from './routes';
 import { parseTags, StoryRunner, type Beat } from './runner';
 import { parseSpeaker } from './speakers';
 import { statDelta, traceLines } from './trace';
+import { chapterPrint, globalNames, restartChapter, snapVars } from './version';
 import { isNameId } from '../game/codex';
 
 /** 그림 키: sources.json 의 항목 이름 + 한 장을 나눈 그림(sheet)의 keys */
@@ -86,7 +87,7 @@ function liveness(json: string, route: RouteId): (chapter: string) => string[] {
 }
 
 interface Exploration {
-  /** 닿은 끝: 1막 결산 id · prologue(프롤로그 · 외전 끝) · 엔딩 id */
+  /** 닿은 끝: 막 결산 id · prologue(프롤로그 · 외전 끝) · 엔딩 id */
   outcomes: Set<string>;
   /** 장마다 명대사 수(갈래별로 따로) — [장, 개수] */
   quoteCounts: Array<[string, number]>;
@@ -107,7 +108,7 @@ interface Exploration {
  * 같은 자리 · 같은 「아직 읽힐 변수」 · 같은 장의 명대사 수면 같은 상태로 보고 한 번만 따라간다.
  * (대본 약속: 로직에 방문 횟수를 쓰지 않는다 — main.ink 머리말)
  */
-function explore(route: RouteId): Exploration {
+function exploreRoute(route: RouteId): Exploration {
   const json = ROUTES[route].json;
   const r = new StoryRunner(json);
   const liveAt = liveness(json, route);
@@ -164,8 +165,9 @@ function explore(route: RouteId): Exploration {
       case 'ending':
         if (ENDINGS[id]?.route !== route || ENDINGS[id].kind !== '이른 엔딩') fail(`엔딩 없음: ${id}`);
         break;
+      case 'act_end':
       case 'end_trial':
-        if (id && (ENDINGS[id]?.route !== route || ENDINGS[id].kind !== '1막 결산')) fail(`1막 결산 없음: ${id}`);
+        if (id && (ENDINGS[id]?.route !== route || !ENDINGS[id].kind.endsWith('막 결산'))) fail(`막 결산 없음: ${id}`);
         break;
       case 'name':
         if (!id || !isNameId(id)) fail(`이름 수첩에 없는 이름: ${id}`);
@@ -227,15 +229,24 @@ function explore(route: RouteId): Exploration {
       }
       if (b.type === 'end') {
         if (q >= 0) out.quoteCounts.push([ch, q]);
-        fail(`@end_trial · @end_prologue · @ending 없이 대본이 끝난다 (${ch})`);
+        fail(`@act_end · @end_prologue · @ending 없이 대본이 끝난다 (${ch})`);
         break;
       }
-      if (b.type === 'command' && (b.name === 'end_trial' || b.name === 'end_prologue' || b.name === 'ending')) {
-        // 1막 끝은 결산 이름(@end_trial act1_…)으로 센다
-        out.outcomes.add(b.name === 'end_prologue' ? 'prologue' : (b.args[0] ?? 'trial'));
+      const isActEnd = b.type === 'command' && (b.name === 'act_end' || b.name === 'end_trial');
+      if (b.type === 'command' && (isActEnd || b.name === 'end_prologue' || b.name === 'ending')) {
+        // 막 끝은 결산 이름(@act_end act1_…)으로 센다
+        out.outcomes.add(b.name === 'end_prologue' ? 'prologue' : (b.args[0] ?? 'act_end'));
         if (q >= 0) out.quoteCounts.push([ch, q]);
+        const act = isActEnd ? actOf(ch) : null;
+        if (isActEnd && (!act || act.route !== route || (b.args[0] && ENDINGS[b.args[0]]?.kind !== act.kind))) fail(`막 결산이 이 막의 것이 아님: ${b.args[0]} (${ch})`);
         const tail = r.next();
         if (tail.type !== 'end') fail(`${b.name} 다음에 대본이 이어진다 (${ch})`);
+        if (act?.next) {
+          // 게임처럼 결산 화면 뒤에 다음 막의 첫 장으로 잇는다(StoryScene.finishAct)
+          r.story.ChoosePathString(act.next);
+          q = -1;
+          continue;
+        }
         break;
       }
       const branches = branchesOf(b);
@@ -259,6 +270,14 @@ function explore(route: RouteId): Exploration {
   }
   out.unknownNames = [...new Set(r.unknownNames)];
   return out;
+}
+
+/** 루트마다 한 번만 따라간다(여러 describe 가 같은 결과를 쓴다) */
+const explored = new Map<RouteId, Exploration>();
+function explore(route: RouteId): Exploration {
+  let ex = explored.get(route);
+  if (!ex) explored.set(route, (ex = exploreRoute(route)));
+  return ex;
 }
 
 describe('대본 형식', () => {
@@ -316,6 +335,15 @@ describe.each([
 
 describe('차일 루트 대본', () => {
   const ex = explore('chail');
+
+  it('장은 모두 한 막에 속하고, 막 결산 변수와 다음 막의 첫 장이 대본에 있다(설계서 10.3)', () => {
+    for (const ch of routeChapters('chail')) expect(Object.values(ACTS).filter((a) => a.chapters.includes(ch)).length, ch).toBe(1);
+    for (const a of Object.values(ACTS)) {
+      expect(a.chapters.every((ch) => CHAPTERS[ch]?.route === a.route)).toBe(true);
+      expect(globalNames(ROUTES[a.route].json)).toContain(a.result);
+      if (a.next) expect(CHAPTERS[a.next]?.route).toBe(a.route);
+    }
+  });
 
   it('여정 지도의 노드를 모두 대본이 받는다', () => {
     for (const map of Object.values(JOURNEYS)) {
@@ -415,5 +443,41 @@ describe('저장과 이어하기', () => {
     const expected = a.next();
     const b = new StoryRunner(json, state);
     expect(b.next()).toEqual(expected);
+  });
+
+  it('장 지문은 고친 장(과 그 장에서 닿는 결산 · 이른 엔딩)에서만 바뀌고, 새 매듭을 붙여도 그대로다(설계서 15.2)', () => {
+    const json = ROUTES.chail.json;
+    const edit = (change: (named: Record<string, unknown[]>) => void) => {
+      const o = JSON.parse(json) as { root: unknown[] };
+      change(o.root[o.root.length - 1] as Record<string, unknown[]>);
+      return JSON.stringify(o);
+    };
+    const before = Object.fromEntries(routeChapters('chail').map((ch) => [ch, chapterPrint(json, ch)]));
+    const changed = (other: string) => routeChapters('chail').filter((ch) => chapterPrint(other, ch) !== before[ch]);
+    expect(new Set(Object.values(before)).size).toBe(routeChapters('chail').length);
+    expect(changed(edit((n) => n.ch05.unshift('^고친 줄', '\n')))).toEqual(['ch05']);
+    expect(changed(edit((n) => n.act1_tally.unshift('^고친 줄', '\n')))).toEqual(['ch11']);
+    expect(changed(edit((n) => n.end_quota.unshift('^고친 줄', '\n')))).toEqual(['ch06b']);
+    expect(changed(edit((n) => (n.act2_new = ['^새 막', '\n', 'done', null])))).toEqual([]);
+  });
+
+  it('장을 처음부터 다시 하면 그 장이 시작될 때의 변수로 돌아간다', () => {
+    const json = ROUTES.chail.json;
+    const r = new StoryRunner(json);
+    let start: ReturnType<typeof snapVars> | null = null;
+    for (let i = 0; i < 2000 && !start; i++) {
+      const b = r.next();
+      if (b.type === 'choices') r.choose(b.choices[0].index);
+      else if (b.type === 'command' && b.name === 'chapter' && b.args[0] === 'ch02') start = snapVars(json, r);
+      else if (b.type === 'command' && b.name === 'minigame' && b.args[1]) r.setVar(b.args[1], 2);
+    }
+    expect(start).not.toBeNull();
+    expect(Object.keys(start!)).toEqual(expect.arrayContaining(['hand', 'act1', 'mg_saved', 'seen_maou']));
+    expect(start!.mg_quota).toBe(2);
+    r.setVar('hand', 9);
+    const again = restartChapter(json, 'ch02', { ...start!, gone_var: 3 });
+    const first = again.next();
+    expect(first.type === 'command' && first.name === 'chapter' ? first.args[0] : null).toBe('ch02');
+    expect(snapVars(json, again)).toEqual(start);
   });
 });

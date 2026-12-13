@@ -6,11 +6,13 @@ import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { DEFENSES } from '../defense/maps';
 import { flushShelf, isRead, isSeen, markArtSeen, markCleared, markEnding, markName, markRead, markSeen, shelfSnapshot, unlock } from '../game/bookshelf';
 import { NAMES } from '../game/codex';
-import { formatPlayTime, LOG_LIMIT, loadSave, storeSave, type SaveData } from '../game/save';
+import { forgetChapter, formatPlayTime, LOG_LIMIT, loadSave, storeSave, type SaveData } from '../game/save';
+import { JOURNEYS } from '../journey/maps';
 import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
-import { chapterTitle, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, SHELF_VARS } from '../story/routes';
+import { actOf, chapterTitle, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, SHELF_VARS, type ActDef } from '../story/routes';
 import { StoryRunner, type Beat, type ChoiceBeat, type ChoiceOption, type CommandBeat, type LineBeat, type Tags } from '../story/runner';
 import { statDelta, type Stats } from '../story/trace';
+import { chapterPrint, hasKnot, restartChapter, snapVars } from '../story/version';
 import { addButton } from '../ui/button';
 import { Ambience } from '../ui/ambience';
 import { addCrest } from '../ui/crest';
@@ -88,6 +90,8 @@ export class StoryScene extends Phaser.Scene {
   private subHandler: ((o: unknown) => void) | null = null;
   /** 말장난 제한 시간 */
   private choiceTimer: Phaser.Time.TimerEvent | null = null;
+  /** 대본이 고쳐져 이 장을 처음부터 다시 한다(불러올 때 알린다) */
+  private migrated = false;
   private readonly onVisibility = () => {
     if (document.hidden && this.alive) {
       this.autosave();
@@ -120,15 +124,8 @@ export class StoryScene extends Phaser.Scene {
     this.tick = Date.now();
     const route = ROUTES[save.route];
     this.protagonist = route.protagonist;
-    try {
-      this.runner = new StoryRunner(route.json, save.ink);
-    } catch (e) {
-      // 대본이 바뀌어 옛 저장본을 못 읽으면 그 장의 처음부터(장 id = ink 매듭 이름)
-      console.error(e);
-      this.runner = new StoryRunner(route.json);
-      if (CHAPTERS[save.chapter]) this.runner.story.ChoosePathString(save.chapter);
-      this.save.pending = null;
-    }
+    this.migrated = false;
+    this.runner = this.openStory(route.json);
     this.applyShelfVars();
 
     this.add.image(0, 0, 'fx.vignette').setOrigin(0).setDisplaySize(W, H).setDepth(2);
@@ -174,6 +171,31 @@ export class StoryScene extends Phaser.Scene {
   private stats(): Stats {
     const n = (k: string) => Number(this.runner.getVar(k)) || 0;
     return { hand: n('hand'), king: n('king'), names: n('names') };
+  }
+
+  /**
+   * 저장본의 대본 상태를 연다(설계서 15.2). 장 지문이 달라졌거나(업데이트로 그 장이 고쳐짐) 못 읽으면,
+   * 그 장이 시작될 때의 변수로 그 장의 처음부터 다시 한다. 지문이 없는 옛 저장본은 읽어 보고, 못 읽을 때만 그렇게 한다.
+   */
+  private openStory(json: string): StoryRunner {
+    const s = this.save;
+    if (!s.ink) return new StoryRunner(json);
+    if (s.print === null || s.print === chapterPrint(json, s.chapter)) {
+      try {
+        return new StoryRunner(json, s.ink);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    const chapter = hasKnot(json, s.chapter) ? s.chapter : ROUTES[s.route].first;
+    const journeys = Object.values(JOURNEYS)
+      .filter((j) => j.chapter === chapter)
+      .map((j) => j.id);
+    forgetChapter(s, chapter, journeys);
+    s.chapter = chapter;
+    s.view.right = null;
+    this.migrated = true;
+    return restartChapter(json, chapter, s.start?.chapter === chapter ? s.start.vars : null);
   }
 
   /** 다른 눈을 본 뒤에만 보이는 줄(설계서 16.3): 책장의 끝낸 장을 대본 변수로 */
@@ -263,6 +285,10 @@ export class StoryScene extends Phaser.Scene {
     playBgm(v.bgm && isBgmKey(v.bgm) ? v.bgm : null);
     this.chapterLabel.setText(chapterTitle(this.save.chapter));
     this.cameras.main.fadeIn(500, 0, 0, 0);
+    if (this.migrated) {
+      this.pushLog('', '— 대본이 고쳐져 이 장의 처음부터 —');
+      showToast(this, '대본이 고쳐져 이 장의 처음부터 이어 갑니다', 3000);
+    }
     const p = this.save.pending;
     if (p?.type === 'line') await this.presentLine(p);
     else if (p?.type === 'choices') {
@@ -312,7 +338,9 @@ export class StoryScene extends Phaser.Scene {
         return;
       }
       if (beat.type === 'end') {
-        if (this.save.route === 'chail') this.finishTrial(String(this.runner.getVar('act1') ?? ''));
+        // 막 결산 화면에서 꺼졌다가 이어하면 결산 화면을 다시 보여 준다
+        const act = actOf(this.save.chapter);
+        if (act) this.finishAct(act, String(this.runner.getVar(act.result) ?? ''));
         else this.finishPrologue();
         return;
       }
@@ -355,6 +383,8 @@ export class StoryScene extends Phaser.Scene {
         this.save.chapter = id;
         // 장 끝 「선택의 흔적」은 이때부터 움직인 만큼(설계서 16.1)
         this.save.mark = this.stats();
+        // 대본이 고쳐지면 이 변수로 이 장을 처음부터 다시 한다(설계서 15.2)
+        this.save.start = { chapter: id, vars: snapVars(ROUTES[this.save.route].json, this.runner) };
         this.chapterLabel.setText(chapterTitle(id));
         await this.chapterCard(id);
         this.pending = null;
@@ -456,11 +486,12 @@ export class StoryScene extends Phaser.Scene {
       case 'wait':
         await delay(this, Number(cmd.args[0]) || 500);
         return false;
+      case 'act_end':
       case 'end_trial': {
-        // 1막 결산(act1.ink): 결산 이름을 책장에 새긴다
+        // 막 결산(act1/tally.ink): 결산 이름을 책장에 새긴다. end_trial = 옛 이름(옛 저장본의 pending 에 남아 있을 수 있다)
         const id = cmd.args[0] ?? '';
         if (ENDINGS[id]) markEnding(id);
-        this.finishTrial(id);
+        this.finishAct(actOf(this.save.chapter), id);
         return true;
       }
       case 'end_prologue':
@@ -735,6 +766,8 @@ export class StoryScene extends Phaser.Scene {
       choices: s.choices.map((r) => ({ ...r, options: [...r.options] })),
       journeys: JSON.parse(JSON.stringify(s.journeys)) as SaveData['journeys'],
       mark: s.mark ? { ...s.mark } : null,
+      print: chapterPrint(ROUTES[s.route].json, s.chapter),
+      start: s.start ? { chapter: s.start.chapter, vars: { ...s.start.vars } } : null,
     };
   }
 
@@ -877,10 +910,10 @@ export class StoryScene extends Phaser.Scene {
   }
 
   /**
-   * 1막 결산(설계서 4.1 · 4.4): 쌓인 것으로 정해진 결산 이름과, 지나온 큰 선택(우회 갈래 포함)을 보여 준다.
-   * 흐름도에서 큰 선택으로 돌아가면 다른 결산을 볼 수 있다.
+   * 막 결산(설계서 4.1 · 4.4): 쌓인 것으로 정해진 결산 이름과, 이 막에서 지나온 큰 선택(우회 갈래 포함)을 보여 준다.
+   * 흐름도에서 큰 선택으로 돌아가면 다른 결산을 볼 수 있다. 다음 막이 있으면 「다음 막으로」가 그 첫 장으로 잇는다.
    */
-  private finishTrial(id: string): void {
+  private finishAct(act: ActDef | null, id: string): void {
     this.mode = 'done';
     this.cancelTimers();
     this.pending = null;
@@ -888,12 +921,13 @@ export class StoryScene extends Phaser.Scene {
     flushShelf();
     playBgm('title');
     const def = ENDINGS[id];
-    const majors = this.save.choices.filter((r) => r.major);
+    const actName = act?.name ?? ROUTES[this.save.route].span;
+    const majors = this.save.choices.filter((r) => r.major && (!act || act.chapters.includes(r.chapter)));
     const root = this.add.container(0, 0).setDepth(30).setAlpha(0);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.88).setOrigin(0).setInteractive());
     root.add(addCrest(this, W / 2, 50, 24, this.stats().hand));
-    root.add(addText(this, W / 2, 96, '1막 「장갑」 결산', { size: 'small', color: COLORS.accent, originX: 0.5 }));
-    root.add(addText(this, W / 2, 144, def ? `「${def.name}」` : '1막 「장갑」은 여기까지입니다.', { size: 'title', bold: true, color: COLORS.quote, originX: 0.5 }));
+    root.add(addText(this, W / 2, 96, `${actName} 결산`, { size: 'small', color: COLORS.accent, originX: 0.5 }));
+    root.add(addText(this, W / 2, 144, def ? `「${def.name}」` : `${actName}은 여기까지입니다.`, { size: 'title', bold: true, color: COLORS.quote, originX: 0.5 }));
     if (def) root.add(addText(this, W / 2, 236, def.about, { size: 'small', color: COLORS.silver, originX: 0.5, wrap: 960, align: 'center' }));
     let y = 300;
     for (const r of majors) {
@@ -901,17 +935,29 @@ export class StoryScene extends Phaser.Scene {
       root.add(t);
       y += t.height + 12;
     }
-    root.add(
-      addText(
-        this,
-        W / 2,
-        Math.max(y + 24, 440),
-        '2막은 다음 업데이트에서 이어집니다. 흐름도에서 큰 선택으로 돌아가면 다른 갈래와 다른 결산을 볼 수 있다.\n이름의 벽에 마왕의 이름과 외전 「아서」가 새겨졌다. 「새로 시작」에서 할 수 있다.',
-        { size: 'tiny', color: COLORS.silver, originX: 0.5, wrap: 960, align: 'center', lineSpacing: 8 },
-      ),
-    );
-    root.add(addButton(this, W / 2 - 150, H - 90, '흐름도 · 엔딩', () => this.scene.start('Flow'), { width: 260, height: 60 }));
-    root.add(addButton(this, W / 2 + 150, H - 90, '타이틀로', () => this.scene.start('Title'), { width: 260, height: 60, highlight: true }));
+    const next = act?.next;
+    const lines = [`${next ? '' : '다음 막은 다음 업데이트에서 이어집니다. '}흐름도에서 큰 선택으로 돌아가면 다른 갈래와 다른 결산을 볼 수 있다.`];
+    if (act?.note) lines.push(act.note);
+    root.add(addText(this, W / 2, Math.max(y + 24, 440), lines.join('\n'), { size: 'tiny', color: COLORS.silver, originX: 0.5, wrap: 960, align: 'center', lineSpacing: 8 }));
+    const buttons: Array<[string, () => void]> = [
+      ['흐름도 · 엔딩', () => this.scene.start('Flow')],
+      ['타이틀로', () => this.scene.start('Title')],
+    ];
+    if (next) {
+      buttons.push([
+        '다음 막으로 ▶',
+        () => {
+          root.destroy();
+          this.runner.story.ChoosePathString(next);
+          this.mode = 'busy';
+          void this.step();
+        },
+      ]);
+    }
+    buttons.forEach(([label, onTap], i) => {
+      const x = W / 2 + (i - (buttons.length - 1) / 2) * 290;
+      root.add(addButton(this, x, H - 90, label, onTap, { width: 260, height: 60, highlight: i === buttons.length - 1 }));
+    });
     if (def) playSfx('carve');
     this.tweens.add({ targets: root, alpha: 1, duration: 800 });
   }
@@ -997,6 +1043,7 @@ export class StoryScene extends Phaser.Scene {
     this.tick = now;
     this.save.ink = this.runner.saveState();
     this.save.pending = this.pending;
+    this.save.print = chapterPrint(ROUTES[this.save.route].json, this.save.chapter);
     storeSave(this.save);
     this.linesSinceSave = 0;
   }

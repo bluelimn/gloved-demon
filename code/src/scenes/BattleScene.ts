@@ -6,10 +6,10 @@ import { onBoard, posKey, propAt, same, unitAt } from '../battle/board';
 import { BATTLES } from '../battle/maps';
 import { LUCK } from '../battle/rules';
 import { SKILLS, type Target } from '../battle/skills';
-import { ITEMS, PROPS, type AttackShape, type Fx, type Pos, type Rank, type SkillId, type Unit } from '../battle/types';
+import { ITEMS, PROPS, type AttackShape, type Fx, type Intent, type Pos, type Rank, type SkillId, type Unit } from '../battle/types';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { recordBattle } from '../game/bookshelf';
-import { DIFFICULTY_NAMES, fxOn, getOptions, setOptions } from '../options';
+import { DIFFICULTY_NAMES, ENEMY_PACE, fxOn, getOptions, setOptions } from '../options';
 import { addButton } from '../ui/button';
 import { burst } from '../ui/ambience';
 import { addPanel, hasFrame } from '../ui/frame';
@@ -118,6 +118,16 @@ export class BattleScene extends Phaser.Scene {
   private pickTo: Pos | null = null;
   private pressTimer: Phaser.Time.TimerEvent | null = null;
   private longPressed = false;
+  /** 적 차례 연출: 탭하면 남은 연출을 빠르게 */
+  private hurry = false;
+  /** 지금 움직이는 적을 가리키는 것들(고리 · 칸 · 자막). 다음 적으로 넘어갈 때 지운다 */
+  private focusObjs: Phaser.GameObjects.GameObject[] = [];
+  /** 지난 적 차례에 일어난 일(왼쪽 판에 줄로) */
+  private lastEnemyLog: string[] = [];
+  /** 적 차례 연출 중: 아직 움직이지 않은 적은 출발 칸에 둔다(sync 가 끝자리로 먼저 옮기지 않게) */
+  private held = new Map<string, Pos>();
+  /** 적 차례 연출 중: 새 예고(붉은 칸)는 계획을 보여 줄 때까지 그리지 않는다 */
+  private holdDanger = false;
   private alive = false;
 
   constructor() {
@@ -140,6 +150,11 @@ export class BattleScene extends Phaser.Scene {
     this.terrainSig = '';
     this.endBtn = null;
     this.endPulse = null;
+    this.hurry = false;
+    this.focusObjs = [];
+    this.lastEnemyLog = [];
+    this.held = new Map();
+    this.holdDanger = false;
     const map = BATTLES[data.id];
     if (!map) {
       showToast(this, `모르는 전투: ${data.id}`);
@@ -231,8 +246,9 @@ export class BattleScene extends Phaser.Scene {
 
   private async open(): Promise<void> {
     this.cameras.main.fadeIn(400, 0, 0, 0);
+    this.holdEnemy(this.battle.opening);
     this.sync();
-    await this.playFx(this.battle.opening);
+    await this.playEnemy(this.battle.opening, false);
     if (!this.alive) return;
     await this.banner(this.battle.map.kind === 'tutorial' ? '연습 시작' : '전투 시작', COLORS.accent);
     this.toIdle(true);
@@ -349,8 +365,9 @@ export class BattleScene extends Phaser.Scene {
       const c = this.center(carrier.pos);
       v.root.setPosition(c.x + this.r * 0.7, this.tokenY(carrier.pos) - this.r * 0.75).setScale(0.55);
     } else {
-      const c = this.center(u.pos);
-      v.root.setPosition(c.x, this.tokenY(u.pos)).setScale(1);
+      const at = this.held.get(u.id) ?? u.pos;
+      const c = this.center(at);
+      v.root.setPosition(c.x, this.tokenY(at)).setScale(1);
     }
     v.token.setAngle(u.down ? 80 : 0);
     const dim = u.side === 'ally' && u.acted && this.battle.s.phase === 'player';
@@ -376,6 +393,8 @@ export class BattleScene extends Phaser.Scene {
 
   /** 적의 예고(붉은 칸 + 화살표 + 피해)와 다음 판 사건(주황 칸), 다음 턴의 증원(점선) */
   private drawDanger(): void {
+    // 적 차례 연출 중에는 지난 예고를 그대로 두고, 새 예고는 계획을 보여 줄 때 그린다
+    if (this.holdDanger) return;
     const g = this.gDanger;
     g.clear();
     const s = this.battle.s;
@@ -608,7 +627,26 @@ export class BattleScene extends Phaser.Scene {
         : ready.length
           ? `움직일 수 있는 아군: ${ready.map((u) => u.name).join(', ')}\n\n말을 탭하면 갈 칸이 파랗게 보인다.\n적이나 칸을 길게 누르면 정보가 나온다.\n\n붉은 칸 = 적이 이번 턴 끝에 칠 곳.\n적을 넘어뜨리면 그 공격은 취소된다.`
           : '모두 행동했다. 「턴 끝」을 누르면 적이 예고대로 움직인다.';
-      p.add(addText(this, x + 14, y + 8, msg, { size: 'small', color: COLORS.silver, wrap: LEFT.w - 28, lineSpacing: 6 }));
+      const t = addText(this, x + 14, y + 8, msg, { size: 'small', color: COLORS.silver, wrap: LEFT.w - 28, lineSpacing: 6 });
+      p.add(t);
+      // 지난 적 차례에 일어난 일: 빨리 지나가도 다시 읽을 수 있게(판 아래쪽, 남는 칸만큼)
+      if (!this.battle.done && this.lastEnemyLog.length) {
+        const bottom = y - 6 + 486 - 12;
+        let ly = y + 8 + t.height + 22;
+        if (ly + 60 < bottom) {
+          p.add(addText(this, x + 14, ly, '지난 적 차례', { size: 'tiny', bold: true, color: '#ffb0a0' }));
+          ly += 30;
+          for (const line of this.lastEnemyLog) {
+            const lt = addText(this, x + 14, ly, `· ${line}`, { size: 'tiny', color: COLORS.text, wrap: LEFT.w - 28, lineSpacing: 2 });
+            if (ly + lt.height > bottom) {
+              lt.destroy();
+              break;
+            }
+            p.add(lt);
+            ly += lt.height + 6;
+          }
+        }
+      }
       return;
     }
     const u = this.battle.unit(id);
@@ -1049,11 +1087,87 @@ export class BattleScene extends Phaser.Scene {
     this.refreshPanels();
     playSfx('ui.page');
     const fx = this.battle.endTurn();
-    await this.playFx(fx);
+    await this.playEnemy(fx, true);
     if (!this.alive) return;
     this.sync();
     if (this.battle.done) return this.showResult();
     this.toIdle(true);
+  }
+
+  /**
+   * 적 차례 연출(사용자 피드백 2026-12-13: 너무 빨라 무엇을 했는지 알아보기 어렵다).
+   * 적 하나씩: 고리로 가리키고 위에 자막(누가 · 무엇을 · 누구에게), 칠 칸을 잠깐 보여 준 뒤 친다.
+   * 움직임은 지나는 길을 점으로 남기고, 움직인 뒤 다음 차례에 칠 곳을 바로 보여 준다.
+   * 빠르기는 설정 「적 차례 속도」, 연출 중에 화면을 탭하면 남은 연출을 빠르게 넘긴다.
+   */
+  private async playEnemy(fx: Fx[], banner: boolean): Promise<void> {
+    const acts = fx.some((f) => f.t === 'attack' || f.t === 'cancel' || f.t === 'move' || f.t === 'plan');
+    if (!acts) return this.playFx(fx);
+    this.hurry = false;
+    this.holdEnemy(fx);
+    const onTap = () => (this.hurry = true);
+    this.input.on('pointerdown', onTap);
+    const hint = addText(this, W / 2, BAR_Y, '적의 차례 — 화면을 탭하면 빠르게 넘긴다', { size: 'small', color: COLORS.dim, originX: 0.5, originY: 0.5 }).setDepth(10);
+    try {
+      if (banner) await this.banner('적의 차례', '#ffb0a0');
+      await this.playFx(fx, true);
+    } finally {
+      this.input.off('pointerdown', onTap);
+      hint.destroy();
+      this.clearFocus();
+      this.held.clear();
+      this.holdDanger = false;
+    }
+  }
+
+  /** 연출이 끝날 때까지: 움직일 적은 출발 칸에, 새 예고는 감춘다 */
+  private holdEnemy(fx: Fx[]): void {
+    this.held.clear();
+    for (const f of fx) if (f.t === 'move' && f.path.length && !this.held.has(f.id)) this.held.set(f.id, { ...f.path[0] });
+    this.holdDanger = fx.some((f) => f.t === 'plan');
+  }
+
+  private pace(ms: number): number {
+    return Math.round(ms * ENEMY_PACE[getOptions().enemySpeed] * (this.hurry ? 0.3 : 1));
+  }
+
+  private clearFocus(): void {
+    for (const o of this.focusObjs) o.destroy();
+    this.focusObjs = [];
+  }
+
+  /** 적 하나를 가리킨다: 말 둘레의 고리와 판 위쪽의 자막. 칸(tiles)을 주면 그 칸도 칠한다 */
+  private focusOn(id: string, caption: string, color: number, tiles: Pos[] = [], alpha = 0.5): void {
+    this.clearFocus();
+    const v = this.unitViews.get(id);
+    if (v) {
+      const ring = this.add.circle(0, 0, this.r + 8, color, 0).setStrokeStyle(5, color);
+      v.root.add(ring);
+      this.focusObjs.push(ring);
+      if (fxOn()) this.tweens.add({ targets: ring, scale: 1.18, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    if (tiles.length) {
+      const g = this.add.graphics().setDepth(6);
+      for (const p of tiles) {
+        if (p.x < 0 || p.y < 0 || p.x >= this.battle.s.w || p.y >= this.battle.s.h) continue;
+        const x = this.ox + p.x * this.tw;
+        const y = this.oy + p.y * this.th;
+        g.fillStyle(color, alpha).fillRect(x + 2, y + 2, this.tw - 4, this.th - 4);
+        g.lineStyle(3, color, 0.95).strokeRect(x + 2, y + 2, this.tw - 4, this.th - 4);
+      }
+      this.focusObjs.push(g);
+    }
+    const t = addText(this, AREA.x + AREA.w / 2, Math.max(84, this.oy - 20), caption, { size: 'small', bold: true, color: '#fff2e0', originX: 0.5, originY: 0.5 }).setDepth(16);
+    const bg = this.add.rectangle(t.x, t.y, Math.min(AREA.w + 40, t.width + 40), t.height + 14, 0x000000, 0.72).setStrokeStyle(2, color).setDepth(15);
+    this.focusObjs.push(bg, t);
+  }
+
+  /** 적의 공격을 한 줄로: 「사자 문장 → 차일: 내려치기」 */
+  private intentWords(i: Pick<Intent, 'by' | 'shape' | 'target'>): string {
+    const by = this.battle.unit(i.by).name;
+    const shape = SHAPE_NAMES[i.shape].replace(/\(.*$/, '');
+    const target = i.target ? this.battle.s.units.find((u) => u.id === i.target)?.name : null;
+    return target ? `${by} → ${target}: ${shape}` : `${by}: ${shape}`;
   }
 
   // ───────── 움직임 연출 ─────────
@@ -1089,23 +1203,64 @@ export class BattleScene extends Phaser.Scene {
     return this.battle.unit(id).pos;
   }
 
-  /** 엔진이 돌려준 일을 차례로 그린다. 끝나면 sync 가 화면을 상태에 정확히 맞춘다. */
-  private async playFx(list: Fx[]): Promise<void> {
-    const fast = list.length > 30;
+  /** 엔진이 돌려준 일을 차례로 그린다. 끝나면 sync 가 화면을 상태에 정확히 맞춘다. enemy = 적 차례(천천히, 하나씩 설명) */
+  private async playFx(list: Fx[], enemy = false): Promise<void> {
+    const fast = !enemy && list.length > 30;
+    const wait = (ms: number, fastMs = ms) => delay(this, enemy ? this.pace(ms) : fast ? fastMs : ms);
+    // 다음 차례 계획: 움직인 적마다 그 자리에서 칠 곳을 보여 주려고 미리 꺼내 둔다
+    const planned = new Map((enemy ? list.find((f): f is Extract<Fx, { t: 'plan' }> => f.t === 'plan')?.intents ?? [] : []).map((i) => [i.by, i]));
+    const shownPlan = new Set<string>();
+    const log: string[] = [];
+    let entry: { head: string; results: string[] } | null = null;
+    const closeEntry = () => {
+      if (entry) log.push(entry.results.length ? `${entry.head} — ${entry.results.join(', ')}` : entry.head);
+      entry = null;
+    };
+    const result = (text: string) => entry?.results.push(text);
+    const isEnemy = (id: string) => this.battle.s.units.find((u) => u.id === id)?.side === 'enemy';
+    // 앞 적의 결과를 잠깐 보여 준 뒤 다음 적으로
+    const nextActor = async () => {
+      if (this.focusObjs.length) await wait(320);
+      closeEntry();
+    };
     for (const f of list) {
       if (!this.alive) return;
       switch (f.t) {
         case 'move': {
           const v = this.unitViews.get(f.id);
           if (!v || f.path.length < 2) break;
+          const foe = enemy && isEnemy(f.id);
+          const name = this.battle.unit(f.id).name;
+          let trail: Phaser.GameObjects.Graphics | null = null;
+          if (foe) {
+            this.focusOn(f.id, `${name} 이동`, 0xffb070);
+            // 지나는 길을 점으로 남긴다(어디서 어디로 왔는지)
+            trail = this.add.graphics().setDepth(5.5);
+            for (const p of f.path.slice(1)) {
+              const c = this.center(p);
+              trail.fillStyle(0xffb070, 0.85).fillCircle(c.x, c.y + this.th * 0.18, Math.max(4, this.r * 0.16));
+            }
+            this.focusObjs.push(trail);
+          }
           const start = this.center(f.path[0]);
+          this.held.delete(f.id);
           v.root.setPosition(start.x, this.tokenY(f.path[0]));
           for (const p of f.path.slice(1)) {
             this.sfx('step');
-            await this.tween(v.root, { x: this.center(p).x, y: this.tokenY(p) }, fast ? 50 : 85, 'Linear');
+            await this.tween(v.root, { x: this.center(p).x, y: this.tokenY(p) }, foe ? this.pace(170) : fast ? 50 : 85, 'Linear');
           }
           const carried = this.battle.s.units.find((u) => u.carriedBy === f.id);
           if (carried) this.syncUnit(carried, this.unitViews.get(carried.id)!);
+          if (foe) {
+            const next = planned.get(f.id);
+            if (next) {
+              shownPlan.add(f.id);
+              this.focusObjs = this.focusObjs.filter((o) => o !== trail);
+              this.focusOn(f.id, `다음 차례에 — ${this.intentWords(next)}`, 0xff8a50, next.tiles, 0.32);
+              if (trail) this.focusObjs.push(trail);
+            }
+            await wait(next ? 650 : 300);
+          }
           break;
         }
         case 'push': {
@@ -1186,7 +1341,8 @@ export class BattleScene extends Phaser.Scene {
             this.cameras.main.flash(70, 255, 236, 200);
             await delay(this, 70);
           }
-          await delay(this, fast ? 40 : 90);
+          if (enemy) result(`${u.name} -${f.dmg}${f.crit ? '(강타)' : ''}`);
+          await wait(enemy ? 320 : 90, 40);
           break;
         }
         case 'hitProp':
@@ -1202,13 +1358,15 @@ export class BattleScene extends Phaser.Scene {
         case 'miss':
           this.sfx('miss');
           this.float(this.unitPos(f.id), '빗나감', '#cfd8e0');
-          await delay(this, 120);
+          if (enemy) result(`${this.battle.unit(f.id).name} 빗나감`);
+          await wait(enemy ? 320 : 120);
           break;
         case 'down': {
           const v = this.unitViews.get(f.id);
           this.sfx('thud', 0.8);
           if (v) await this.tween(v.token, { angle: 80 }, 150, 'Back.easeOut');
           this.float(this.unitPos(f.id), '넘어짐', '#ffd27a');
+          if (enemy) result(`${this.battle.unit(f.id).name} 넘어짐`);
           break;
         }
         case 'standup': {
@@ -1294,6 +1452,7 @@ export class BattleScene extends Phaser.Scene {
           const word =
             f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? (u.side === 'enemy' ? '' : '탈출!') : f.why === 'fell' ? '' : '쓰러짐';
           if (word) this.float(u.pos, word, f.why === 'ko' ? '#ff8a7a' : '#9fd68a', 'body');
+          if (enemy && f.why === 'ko') result(`${u.name} 쓰러짐`);
           if (v && f.why === 'ko') this.dust(v.root.x, v.root.y, 18);
           if (v && f.why !== 'fell') await this.tween(v.root, { alpha: 0, y: v.root.y - 20 }, 360);
           if (v) v.root.setVisible(false).setAlpha(1);
@@ -1345,24 +1504,47 @@ export class BattleScene extends Phaser.Scene {
           const v = this.unitViews.get(f.id);
           const first = f.intent.tiles[0];
           if (!v || !first) break;
+          if (enemy) {
+            await nextActor();
+            const words = this.intentWords(f.intent);
+            this.focusOn(f.id, words, 0xff5030, f.intent.tiles, 0.5);
+            entry = { head: words, results: [] };
+            // 칠 칸을 먼저 보여 주고 친다
+            await wait(480);
+          }
           const c = this.center(first);
           const dx = (c.x - v.root.x) * 0.3;
           const dy = (c.y - v.root.y) * 0.3;
           this.sfx('whoosh', 0.8);
-          const g = this.add.graphics().setDepth(6);
-          for (const p of f.intent.tiles) {
-            g.fillStyle(0xff5030, 0.5).fillRect(this.ox + p.x * this.tw + 2, this.oy + p.y * this.th + 2, this.tw - 4, this.th - 4);
+          if (!enemy) {
+            const g = this.add.graphics().setDepth(6);
+            for (const p of f.intent.tiles) {
+              g.fillStyle(0xff5030, 0.5).fillRect(this.ox + p.x * this.tw + 2, this.oy + p.y * this.th + 2, this.tw - 4, this.th - 4);
+            }
+            this.tweens.add({ targets: g, alpha: 0, duration: 380, onComplete: () => g.destroy() });
           }
-          this.tweens.add({ targets: g, alpha: 0, duration: 380, onComplete: () => g.destroy() });
-          await this.tween(v.root, { x: v.root.x + dx, y: v.root.y + dy }, 110, 'Cubic.easeIn');
-          await this.tween(v.root, { x: v.root.x - dx, y: v.root.y - dy }, 140);
+          await this.tween(v.root, { x: v.root.x + dx, y: v.root.y + dy }, enemy ? this.pace(170) : 110, 'Cubic.easeIn');
+          await this.tween(v.root, { x: v.root.x - dx, y: v.root.y - dy }, enemy ? this.pace(210) : 140);
           break;
         }
-        case 'cancel':
+        case 'cancel': {
+          const name = this.battle.unit(f.id).name;
+          if (enemy && isEnemy(f.id)) {
+            await nextActor();
+            this.focusOn(f.id, `${name}: ${f.why}`, 0xa8a8a8);
+            log.push(`${name}: ${f.why}`);
+          }
           this.float(this.unitPos(f.id), f.why, '#ffd27a');
-          await delay(this, fast ? 80 : 180);
+          await wait(enemy ? 650 : 180, 80);
           break;
+        }
         case 'event': {
+          const hitWord = this.battle.map.events?.words?.hit ?? (f.event.kind === 'collapse' ? '지붕이 무너졌다!' : '불길!');
+          if (enemy) {
+            await nextActor();
+            this.clearFocus();
+            log.push(`판 사건: ${hitWord}`);
+          }
           this.sfx(f.event.kind === 'collapse' ? 'thud' : 'whoosh', 0.6);
           this.shake(220, 0.008);
           const g = this.add.graphics().setDepth(6);
@@ -1370,8 +1552,8 @@ export class BattleScene extends Phaser.Scene {
             g.fillStyle(f.event.kind === 'fire' ? 0xff7a20 : 0x8a7a66, 0.7).fillRect(this.ox + p.x * this.tw, this.oy + p.y * this.th, this.tw, this.th);
           }
           this.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
-          this.float(f.event.tiles[0], this.battle.map.events?.words?.hit ?? (f.event.kind === 'collapse' ? '지붕이 무너졌다!' : '불길!'), '#ffc070', 'body');
-          await delay(this, 260);
+          this.float(f.event.tiles[0], hitWord, '#ffc070', 'body');
+          await wait(enemy ? 600 : 260);
           break;
         }
         case 'warn':
@@ -1401,16 +1583,40 @@ export class BattleScene extends Phaser.Scene {
           break;
         case 'text':
           this.float(f.at, f.text, f.color ?? '#e8dcc8');
+          if (enemy) await wait(320);
           break;
         case 'plan':
+          if (enemy) {
+            await nextActor();
+            // 움직이지 않고 그 자리에서 노리는 적도 하나씩 보여 준다
+            for (const i of f.intents) {
+              if (shownPlan.has(i.by)) continue;
+              const u = this.battle.s.units.find((x) => x.id === i.by);
+              if (!u || u.gone) continue;
+              this.focusOn(i.by, `다음 차례에 — ${this.intentWords(i)}`, 0xff8a50, i.tiles, 0.32);
+              await wait(550);
+            }
+            this.clearFocus();
+            this.holdDanger = false;
+          }
           this.drawDanger();
           this.drawOverlay();
           break;
         case 'round':
+          if (enemy) {
+            await nextActor();
+            this.clearFocus();
+            // 이번 차례의 공격은 끝났다: 지난 예고를 지운다
+            this.gDanger.clear();
+          }
           this.sync();
           await this.banner(`${f.round}턴`, COLORS.text);
           break;
       }
+    }
+    if (enemy) {
+      closeEntry();
+      if (log.length) this.lastEnemyLog = log;
     }
   }
 

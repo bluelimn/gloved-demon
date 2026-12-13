@@ -41,10 +41,10 @@
   "portrait.sarai.grey": { "kind": "portrait", "art": "portrait.sarai.grey", "alphaFrom": "portrait.sarai.base" },
   "portrait.dorin.base": { "kind": "portrait", "art": "portrait.dorin.base" },
   "portrait.dorin.grey": { "kind": "portrait", "art": "portrait.dorin.grey", "alphaFrom": "portrait.dorin.base" },
-  "portrait.pei.base": { "kind": "portrait", "art": "portrait.pei.base" },
+  "portrait.pei.base": { "kind": "portrait", "art": "portrait.pei.base", "face": [0.54, 0.30, 0.40] },
   "portrait.pei.grey": { "kind": "portrait", "art": "portrait.pei.grey", "alphaFrom": "portrait.pei.base" },
   "portrait.kardan.base": { "kind": "portrait", "art": "portrait.kardan.base" },
-  "portrait.tobi.base": { "kind": "portrait", "art": "portrait.tobi.base" },
+  "portrait.tobi.base": { "kind": "portrait", "art": "portrait.tobi.base", "face": [0.51, 0.18, 0.40] },
   "portrait.elder_war.base": { "kind": "portrait", "art": "portrait.elder_war.base" },
   "portrait.arthur.base": { "kind": "portrait", "art": "portrait.arthur.base" },
   "portrait.arthur.hard": { "kind": "portrait", "art": "portrait.arthur.hard", "alphaFrom": "portrait.arthur.base" },
@@ -62,7 +62,8 @@
     "art": "portrait.set_heroes",
     "grid": [2, 2],
     "as": "portrait",
-    "keys": ["portrait.hero_lion.base", "portrait.hero_flame.base", "portrait.hero_trident.base", "portrait.soldier.base"]
+    "keys": ["portrait.hero_lion.base", "portrait.hero_flame.base", "portrait.hero_trident.base", "portrait.soldier.base"],
+    "face": { "portrait.hero_trident.base": [0.59, 0.48, 0.44] }
   },
   "portrait.set_war": {
     "kind": "sheet",

@@ -427,6 +427,10 @@ def make_icons(base_portrait: Path) -> None:
 
 
 ORDER_ROW = re.compile(r"^\|\s*(\d{2})\s*\|\s*(\d+)\s*\|\s*([A-Z]+\d+)\s*\|\s*([^|]+?)\s*\|\s*`([^`]+)`\s*\|\s*([^|]*?)\s*\|\s*$")
+# 진행표는 개발 단계(M0, M2 …)마다 「### M0 …」 제목 아래에 따로 있다(2026-12-13). 제목이 없으면 M0
+STAGE_HEAD = re.compile(r"^#{2,4}\s+(M\d+)\b")
+# 게임 타이틀의 「그림 n/N」은 시험판(M0) 그림만 센다
+TRIAL_STAGE = "M0"
 ORDER_BOOKS = (("art", README), ("ui", UI_README))
 FOLDER = {"cg": "cg", "bg": "bg", "portrait": "portrait", "symbol": "ui"}
 OUT_FOLDERS = ("cg", "bg", "portrait", "prop", "token", "ui", "icon", "tile", "tower")
@@ -448,10 +452,14 @@ def read_orders() -> tuple[dict[Path, list[str]], list[dict]]:
             continue
         lines = path.read_text(encoding="utf-8").splitlines()
         books[path] = lines
+        stage = TRIAL_STAGE
         for i, line in enumerate(lines):
+            h = STAGE_HEAD.match(line)
+            if h:
+                stage = h[1]
             m = ORDER_ROW.match(line)
             if m:
-                orders.append({"book": book, "path": path, "line": i, "day": m[1], "id": m[3], "title": m[4], "name": strip_ext(m[5]), "status": m[6]})
+                orders.append({"book": book, "path": path, "stage": stage, "line": i, "day": m[1], "id": m[3], "title": m[4], "name": strip_ext(m[5]), "status": m[6]})
     return books, orders
 
 
@@ -708,8 +716,10 @@ def main() -> int:
                 stale.append(f"{folder}/{f.name}")
 
     art_orders = [o for o in orders if o["book"] == "art"]
+    trial_orders = [o for o in art_orders if o["stage"] == TRIAL_STAGE]
     received = sum(1 for o in art_orders if o["name"] in ART_FILES)
-    manifest = {"art": {"received": received, "total": len(art_orders)}, "images": dict(sorted(images.items()))}
+    trial_received = sum(1 for o in trial_orders if o["name"] in ART_FILES)
+    manifest = {"art": {"received": trial_received, "total": len(trial_orders)}, "images": dict(sorted(images.items()))}
     (OUT / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     base = art_path("portrait.chail.base")
@@ -722,7 +732,7 @@ def main() -> int:
     # ───────── 보고 ─────────
     def label(stem: str) -> str:
         o = order_by_name.get(stem)
-        return f"({o['day']}일차 {o['id']} {o['title']})" if o else ""
+        return f"({o['stage']} {o['day']}일차 {o['id']} {o['title']})" if o else ""
 
     print("\n── 그림 받기 ──")
     print(f"새로 들어온 그림 {len(new)}장" + ("" if new else " (없음)"))
@@ -754,18 +764,21 @@ def main() -> int:
     n_ref = sum(1 for o in art_orders if o["status"] == "완료(참조용)")
     n_applied = sum(1 for o in art_orders if o["status"] == "적용")
     print(f"받은 그림 {received}/{len(art_orders)} (게임에 적용 {n_applied} · 참조용 {n_ref}) · 게임 그림 키 {len(images)}개 · 아직 임시 그림 {len(missing)}개")
+    stages = sorted({o["stage"] for o in art_orders})
+    if len(stages) > 1:
+        print("단계별: " + " · ".join(f"{s} {sum(1 for o in art_orders if o['stage'] == s and o['name'] in ART_FILES)}/{sum(1 for o in art_orders if o['stage'] == s)}" for s in stages))
     ui_orders = [o for o in orders if o["book"] == "ui"]
     if ui_orders:
         ui_got = sum(1 for o in ui_orders if o["name"] in ART_FILES)
         ui_applied = sum(1 for o in ui_orders if o["status"] == "적용")
         print(f"화면 그림 {ui_got}/{len(ui_orders)} (게임에 적용 {ui_applied})")
     for book, title in (("art", "남은 주문"), ("ui", "남은 화면 그림")):
-        days: dict[str, list[str]] = {}
+        days: dict[tuple[str, str], list[str]] = {}
         for o in waiting:
             if o["book"] == book:
-                days.setdefault(o["day"], []).append(o["id"])
+                days.setdefault((o["stage"], o["day"]), []).append(o["id"])
         if days:
-            print(f"{title}: " + " · ".join(f"{d}일차 {len(ids)}장" for d, ids in sorted(days.items())))
+            print(f"{title}: " + " · ".join(f"{s} {d}일차 {len(ids)}장" for (s, d), ids in sorted(days.items())))
     if later:
         print("처리 방식이 아직 없는 그림: " + ", ".join(later))
 

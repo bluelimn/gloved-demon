@@ -83,6 +83,41 @@ export function routeChapters(route: RouteId): string[] {
 }
 
 /**
+ * 막(설계서 4.4 · 10.3): 막 끝의 결산(@act_end 결산ID) 뒤에 결산 화면을 보여 주고, 다음 막이 있으면 그 첫 장으로 잇는다.
+ * 대본은 결산 뒤에 -> END 로 끝나고, 다음 막으로 넘어가는 것은 게임이 한다(막을 붙여도 앞 막 대본의 장 지문이 그대로다).
+ */
+export interface ActDef {
+  route: RouteId;
+  /** 결산 화면 · 흐름도에 쓰는 이름 */
+  name: string;
+  /** 이 막 결산의 종류(ENDINGS 의 kind) */
+  kind: EndingKind;
+  /** 이 막의 장(우회 갈래 포함) */
+  chapters: string[];
+  /** 막 결산 이름이 들어 있는 대본 변수(@act_end {act1}) */
+  result: string;
+  /** 다음 막의 첫 장(ink 매듭). 없으면 결산 화면에서 「다음 업데이트에서 이어집니다」 */
+  next?: string;
+  /** 결산 화면 맨 아래에 붙는 한 줄 */
+  note?: string;
+}
+
+export const ACTS: Record<string, ActDef> = {
+  chail1: {
+    route: 'chail',
+    name: '1막 「장갑」',
+    kind: '1막 결산',
+    chapters: ['ch01', 'ch02', 'ch03', 'ch04', 'ch05', 'ch06', 'ch06b', 'ch07', 'ch08', 'ch09', 'ch10', 'ch10b', 'ch11'],
+    result: 'act1',
+    note: '이름의 벽에 마왕의 이름과 외전 「아서」가 새겨졌다. 「새로 시작」에서 할 수 있다.',
+  },
+};
+
+export function actOf(chapter: string): ActDef | null {
+  return Object.values(ACTS).find((a) => a.chapters.includes(chapter)) ?? null;
+}
+
+/**
  * 미니게임(설계서 6.9). scene = 따로 여는 놀이 화면. 말장난(MG02)은 선택지에 붙는 제한 시간(@timed)이라 화면이 없다.
  * results = 0·1·2 결과 이름. 「미니게임 건너뛰기」를 켜면 1(보통)로 처리한다.
  * outs = 결과 말고 대본에 돌려주는 값(`@minigame ID 결과변수 이름=변수`): 나올 수 있는 값들과 건너뛸 때의 값.
@@ -113,11 +148,11 @@ export const MINIGAMES: Record<string, MinigameDef> = {
 
 /**
  * 결말(설계서 4.1 · 4.4).
- *  - 1막 결산: 1막 끝에서 쌓인 손 · 왕 수치로 정해지는 마지막 장면(act1.ink, @end_trial). 프린세스 메이커의 연말 평가처럼 여럿 중 하나를 본다.
+ *  - 막 결산: 막 끝에서 쌓인 손 · 왕 수치로 정해지는 마지막 장면(act1/tally.ink, @act_end). 프린세스 메이커의 연말 평가처럼 여럿 중 하나를 본다.
  *  - 이른 엔딩: 우회 갈래에서 돌아갈 기회를 한 번 더 거절했을 때만(@ending).
  * chapter = 돌아가기용 분기점(그 장의 큰 선택 직전). hint = 아직 못 본 결말의 한 줄 힌트. cg = 엔딩 화면 뒤 그림.
  */
-export type EndingKind = '1막 결산' | '이른 엔딩';
+export type EndingKind = `${number}막 결산` | '이른 엔딩';
 
 export interface EndingDef {
   name: string;

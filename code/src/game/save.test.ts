@@ -39,6 +39,25 @@ describe('저장 슬롯·코드', () => {
     expect(normalize({ route: 'chail' })?.chapter).toBe('ch01');
   });
 
+  it('대본이 고쳐진 장을 처음부터 할 때, 그 장과 그 뒤에 남긴 것만 지운다', async () => {
+    const { newSave, forgetChapter, normalize } = await import('./save');
+    const s = newSave('기록', 'chail');
+    s.choices = ['ch06', 'ch07', 'ch07'].map((chapter) => ({ chapter, options: ['a', 'b'], chosen: 0, major: false }));
+    s.snaps = { ch06: {} as never, ch07: {} as never };
+    s.journeys = { J07: ['gate', 'trail'], J11: ['graves'] };
+    s.pending = { type: 'end' };
+    forgetChapter(s, 'ch07', ['J07']);
+    expect(s.choices.map((r) => r.chapter)).toEqual(['ch06']);
+    expect(Object.keys(s.snaps)).toEqual(['ch06']);
+    expect(s.journeys).toEqual({ J11: ['graves'] });
+    expect(s.pending).toBeNull();
+    // 장 시작 변수는 값이 숫자 · 글자 · 참거짓인 것만 남긴다
+    expect(normalize({ route: 'chail', print: 7, start: { chapter: 'ch07', vars: { hand: 1, act1: '', seen_maou: true, bad: {} } } })?.start).toEqual({
+      chapter: 'ch07',
+      vars: { hand: 1, act1: '', seen_maou: true },
+    });
+  });
+
   it('슬롯에 쓰고 읽는다', async () => {
     const { newSave, storeSave, loadSave } = await import('./save');
     const { setActiveSlot, activeSlot } = await import('./storage');

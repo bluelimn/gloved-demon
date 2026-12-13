@@ -5,7 +5,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { DEFENSES } from '../defense/maps';
 import { battleRecord, shelfSnapshot } from '../game/bookshelf';
 import { loadSave, rewindTo, storeSave } from '../game/save';
-import { CHAPTERS, ENDINGS, ROUTES, routeChapters } from '../story/routes';
+import { ACTS, CHAPTERS, ENDINGS, ROUTES, routeChapters } from '../story/routes';
 import { addButton } from '../ui/button';
 import { addText } from '../ui/text';
 import { fitCamera } from '../viewport';
@@ -16,7 +16,7 @@ const H = GAME_HEIGHT;
 /**
  * 흐름도 · 엔딩(설계서 4.1 · 4.5): 왼쪽은 이 저장본의 장 줄기와 큰 선택(누르면 그 분기점에서 다시).
  * 「만약」 우회 갈래는 줄기 옆으로 갈라졌다가 돌아오는 가지로 그린다(아직 안 간 가지는 「???」).
- * 오른쪽은 이 기기에서 본 1막 결산 · 이른 엔딩과 전투 기록. 못 본 것은 「???」, 하나라도 보면 힌트가 한 줄 열린다.
+ * 오른쪽은 이 기기에서 본 막 결산 · 이른 엔딩과 전투 기록. 못 본 것은 「???」, 하나라도 보면 힌트가 한 줄 열린다.
  */
 export class FlowScene extends Phaser.Scene {
   constructor() {
@@ -90,7 +90,8 @@ export class FlowScene extends Phaser.Scene {
     let ry = 76;
     if (route === 'chail') {
       const anySeen = shelf.endings.length > 0;
-      for (const kind of ['1막 결산', '이른 엔딩'] as const) {
+      const kinds = [...Object.values(ACTS).filter((a) => a.route === route).map((a) => a.kind), '이른 엔딩' as const];
+      for (const kind of kinds) {
         addText(this, rx, ry, kind, { size: 'small', bold: true, color: COLORS.accent });
         ry += 36;
         for (const [id, e] of Object.entries(ENDINGS).filter(([, x]) => x.route === route && x.kind === kind)) {

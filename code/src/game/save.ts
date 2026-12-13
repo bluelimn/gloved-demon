@@ -1,5 +1,6 @@
 import type { Beat } from '../story/runner';
 import { isRouteId, ROUTES, type RouteId } from '../story/routes';
+import type { ChapterStart } from '../story/version';
 import { activeSlot, readSlot, writeSlot } from './storage';
 
 /**
@@ -38,6 +39,9 @@ export interface MajorSnap {
   choices: ChoiceRecord[];
   journeys: Record<string, string[]>;
   mark?: StatMark | null;
+  /** 이 모습을 적을 때의 장 지문 · 장 시작 변수(옛 기록에는 없다) */
+  print?: number | null;
+  start?: ChapterStart | null;
 }
 
 /** 장이 시작될 때의 숨은 수치(장 끝 「선택의 흔적」, 설계서 16.1) */
@@ -63,6 +67,10 @@ export interface SaveData {
   snaps: Record<string, MajorSnap>;
   /** 지금 장이 시작될 때의 숨은 수치 */
   mark: StatMark | null;
+  /** 저장할 때의 장 지문(story/version.ts). 대본이 고쳐져 달라지면 그 장의 처음부터 다시 한다. null = 옛 저장본 */
+  print: number | null;
+  /** 지금 장이 시작될 때의 대본 변수(장을 처음부터 다시 할 때 되돌린다) */
+  start: ChapterStart | null;
   playMs: number;
   createdAt: number;
   updatedAt: number;
@@ -89,6 +97,8 @@ export function newSave(name: string, route: RouteId): SaveData {
     journeys: {},
     snaps: {},
     mark: null,
+    print: null,
+    start: null,
     playMs: 0,
     createdAt: now,
     updatedAt: now,
@@ -103,6 +113,13 @@ const portrait = (v: unknown): ViewState['left'] => {
 const statMark = (v: unknown): StatMark | null => {
   const o = v as Partial<StatMark> | null;
   return o && typeof o.hand === 'number' && typeof o.king === 'number' && typeof o.names === 'number' ? { hand: o.hand, king: o.king, names: o.names } : null;
+};
+const chapterStart = (v: unknown): ChapterStart | null => {
+  const o = v as Partial<ChapterStart> | null;
+  if (!o || typeof o.chapter !== 'string' || !o.vars || typeof o.vars !== 'object') return null;
+  const vars: ChapterStart['vars'] = {};
+  for (const [k, x] of Object.entries(o.vars)) if (typeof x === 'number' || typeof x === 'string' || typeof x === 'boolean') vars[k] = x;
+  return { chapter: o.chapter, vars };
 };
 
 /** 읽어 온 저장본을 지금 형식으로 맞춘다. 알아볼 수 없으면 null. */
@@ -123,6 +140,8 @@ export function normalize(raw: unknown): SaveData | null {
     journeys: o.journeys && typeof o.journeys === 'object' ? o.journeys : {},
     snaps: o.snaps && typeof o.snaps === 'object' ? o.snaps : {},
     mark: statMark(o.mark),
+    print: typeof o.print === 'number' ? o.print : null,
+    start: chapterStart(o.start),
     playMs: typeof o.playMs === 'number' ? o.playMs : 0,
     createdAt: typeof o.createdAt === 'number' ? o.createdAt : Date.now(),
     updatedAt: typeof o.updatedAt === 'number' ? o.updatedAt : Date.now(),
@@ -155,7 +174,22 @@ export function rewindTo(save: SaveData, chapter: string): boolean {
   save.choices = snap.choices.map((r) => ({ ...r, options: [...r.options] }));
   save.journeys = JSON.parse(JSON.stringify(snap.journeys)) as SaveData['journeys'];
   save.mark = statMark(snap.mark);
+  save.print = typeof snap.print === 'number' ? snap.print : null;
+  save.start = chapterStart(snap.start);
   const order = Object.keys(save.snaps);
   for (const k of order.slice(order.indexOf(chapter) + 1)) delete save.snaps[k];
   return true;
+}
+
+/**
+ * 대본이 고쳐져 그 장을 처음부터 다시 할 때: 그 장에서 남긴 것(보던 박자 · 선택 기록 · 분기점 · 여정 지도)을 지운다.
+ * journeyIds = 그 장의 여정 지도.
+ */
+export function forgetChapter(save: SaveData, chapter: string, journeyIds: string[]): void {
+  save.pending = null;
+  save.choices = save.choices.filter((r) => r.chapter !== chapter);
+  const order = Object.keys(save.snaps);
+  const at = order.indexOf(chapter);
+  if (at >= 0) for (const k of order.slice(at)) delete save.snaps[k];
+  for (const id of journeyIds) delete save.journeys[id];
 }
