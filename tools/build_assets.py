@@ -190,9 +190,11 @@ def light_border_share(img: Image.Image) -> float:
 def remove_flat_background(img: Image.Image, props: bool = False) -> Image.Image:
     """
     밝은 무채색 바탕(체크무늬·밝은 회색)을 투명하게. 이미 투명하면 그대로.
-      1) 테두리에서 이어지는 밝은 무채색을 모두 지운다(그러데이션도 따라간다).
-      2) 머리카락 사이처럼 테두리와 끊긴 바탕 조각은, 테두리에서 가장 흔한 두 색과 아주 가깝고 크기가 큰 것만 지운다
+      1) 테두리에서 이어지는 밝은 무채색 중, 테두리에서 가장 흔한 두 색(바탕색)에 가까운 것만 따라 지운다.
+         (은빛 · 흰 머리카락처럼 밝은 무채색이라도 바탕색과 다르면 남는다.)
+      2) 머리카락 사이처럼 테두리와 끊긴 바탕 조각은, 바탕색과 아주 가깝고 크기가 큰 것만 지운다
          (물체의 작은 하이라이트는 남는다). 소품(props)은 밝은 무채색 덩어리를 모두 바탕으로 본다(나무·쇠라서).
+      3) 지운 곳과 맞닿은 밝은 무채색 테만 한 겹 깎는다(가는 나뭇가지 · 어두운 선은 남는다).
     """
     rgba = img.convert("RGBA")
     if has_transparency(rgba):
@@ -207,32 +209,33 @@ def remove_flat_background(img: Image.Image, props: bool = False) -> Image.Image
     q = (border // 8) * 8 + 4
     colors, counts = np.unique(q.reshape(-1, 3), axis=0, return_counts=True)
     top = colors[np.argsort(counts)[::-1][:2]]
-    near = np.zeros(loose.shape, dtype=bool)
-    for c in top:
-        near |= np.abs(rgb - c).sum(-1) < 20
+    dist = np.min([np.abs(rgb - c).sum(-1) for c in top], axis=0)
+    near = dist < 20
     # 바탕은 거의 완전한 무채색이다(창백한 피부는 붉은 기가 있어 남는다)
     tight = (near | props) & loose & ((mx - mn) < (12 if props else 8))
+    flood = loose & (dist <= 36)
 
-    reached = np.zeros_like(loose)
-    reached[0, :] = loose[0, :]
-    reached[-1, :] = loose[-1, :]
-    reached[:, 0] = loose[:, 0]
-    reached[:, -1] = loose[:, -1]
+    reached = np.zeros_like(flood)
+    reached[0, :] = flood[0, :]
+    reached[-1, :] = flood[-1, :]
+    reached[:, 0] = flood[:, 0]
+    reached[:, -1] = flood[:, -1]
     while True:
         grown = reached.copy()
         grown[1:, :] |= reached[:-1, :]
         grown[:-1, :] |= reached[1:, :]
         grown[:, 1:] |= reached[:, :-1]
         grown[:, :-1] |= reached[:, 1:]
-        grown &= loose
+        grown &= flood
         if (grown == reached).all():
             break
         reached = grown
     blobs = Image.fromarray((tight * 255).astype(np.uint8), "L").filter(ImageFilter.MinFilter(5 if props else 9)).filter(ImageFilter.MaxFilter(7 if props else 11))
     pockets = (np.asarray(blobs) > 0) & loose
-    alpha = np.where(reached | pockets, 0, 255).astype(np.uint8)
-    # 가장자리에 남은 밝은 테를 한 겹 깎고 살짝 흐리게
-    mask = Image.fromarray(alpha, "L").filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+    gone = reached | pockets
+    ring = (np.asarray(Image.fromarray((gone * 255).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(3))) > 0) & ~gone & loose
+    alpha = np.where(gone | ring, 0, 255).astype(np.uint8)
+    mask = Image.fromarray(alpha, "L").filter(ImageFilter.GaussianBlur(0.8))
     out = Image.fromarray(a, "RGBA")
     out.putalpha(mask)
     return out

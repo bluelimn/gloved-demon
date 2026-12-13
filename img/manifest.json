@@ -416,23 +416,23 @@
     },
     "ui.frame_button": {
       "file": "ui/ui.frame_button.webp",
-      "w": 710,
-      "h": 167
+      "w": 712,
+      "h": 169
     },
     "ui.frame_dialog": {
       "file": "ui/ui.frame_dialog.webp",
-      "w": 1045,
-      "h": 387
+      "w": 1047,
+      "h": 389
     },
     "ui.frame_name": {
       "file": "ui/ui.frame_name.webp",
-      "w": 1033,
-      "h": 126
+      "w": 1036,
+      "h": 128
     },
     "ui.frame_panel": {
       "file": "ui/ui.frame_panel.webp",
-      "w": 434,
-      "h": 725
+      "w": 437,
+      "h": 727
     }
   }
 }
