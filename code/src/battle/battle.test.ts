@@ -148,6 +148,77 @@ describe('격자 전투 규칙', () => {
     }
   });
 
+  describe('2막의 새 규칙(B04 · T03)', () => {
+    it('흩뿌린 돌: 그 자리의 적은 넘어지고, 돌 깔린 칸에 들어선 적은 걸려 넘어진 채 예고하지 못한다', () => {
+      const map = mini(['........', '........', '........'], [ally('a', P(0, 1), ['scatter']), foe('e', P(7, 1), { move: 3, ai: { shape: 'melee', dmg: 1, targets: ['a'] } })]);
+      const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+      expect(b.unit('e').pos).toEqual(P(4, 1));
+      // a 곁으로 오려면 3열을 지나야 한다. 그 길목에 돌을 깐다
+      b.act('a', 'scatter', P(3, 1));
+      expect(b.s.stones).toEqual(expect.arrayContaining([P(3, 1), P(3, 0), P(3, 2)]));
+      const fx = b.endTurn();
+      const e = b.unit('e');
+      expect(fx.some((f) => f.t === 'trip' && f.id === 'e')).toBe(true);
+      expect(e.down).toBe(true);
+      expect(b.s.intents.some((i) => i.by === 'e')).toBe(false);
+      expect(b.s.stones.some((q) => q.x === e.pos.x && q.y === e.pos.y)).toBe(false);
+    });
+
+    it('도르래 갈고리: 금빛 줄의 적이 모두 넘어지고, 두 턴을 쉰다', () => {
+      const map = mini(['Uhhhh', '.....'], [ally('s', P(0, 1), ['hook']), foe('e1', P(2, 0)), foe('e2', P(4, 0)), foe('e3', P(3, 1))]);
+      const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+      b.act('s', 'hook', P(0, 0));
+      expect([b.unit('e1').down, b.unit('e2').down, b.unit('e3').down]).toEqual([true, true, false]);
+      b.endTurn();
+      expect(b.skills('s').find((v) => v.id === 'hook')?.check.ok).toBe(false);
+      b.endTurn();
+      b.endTurn();
+      expect(b.skills('s').find((v) => v.id === 'hook')?.check.ok).toBe(true);
+    });
+
+    it('넘어짐이 두 턴 가는 판에서는 다음 턴에도 누워 있고 예고하지 못한다', () => {
+      const map = mini(['#....', '.....'], [ally('a', P(2, 0), ['push']), foe('e', P(1, 0))], { stayDown: { story: 2 } });
+      const story = new Battle(map, { difficulty: 'story', seed: 3 });
+      story.act('a', 'push', P(1, 0));
+      story.endTurn();
+      expect(story.unit('e').down).toBe(true);
+      expect(story.s.intents).toHaveLength(0);
+      story.endTurn();
+      expect(story.unit('e').down).toBe(false);
+      const normal = new Battle(map, { difficulty: 'normal', seed: 3 });
+      normal.act('a', 'push', P(1, 0));
+      normal.endTurn();
+      expect(normal.unit('e').down).toBe(false);
+    });
+
+    it('등 뒤로 도는 적은 다른 적이 맞선 반대편에서 친다', () => {
+      const map = mini(['.....', '.....', '.....', '.....', '.....'], [
+        ally('t', P(2, 2), []),
+        foe('front', P(2, 0), { ai: { shape: 'lunge', dmg: 1, targets: ['t'] } }),
+        foe('back', P(0, 4), { move: 4, ai: { shape: 'melee', dmg: 1, targets: ['t'], flank: true } }),
+      ]);
+      const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+      expect(b.unit('back').pos).toEqual(P(2, 3));
+    });
+
+    it('차오르는 물: 예고한 칸이 턴 끝에 물이 되고, 사람이 선 칸은 덮지 못하며, 통나무는 다리가 된다', () => {
+      const map = mini(['L....', '.....'], [ally('a', P(2, 1), [])], { flood: [{ round: 1, tiles: [P(0, 0), P(1, 0), P(2, 1)] }] });
+      const b = new Battle(map, { difficulty: 'story', seed: 1 });
+      expect(b.s.nextEvent?.kind).toBe('flood');
+      b.endTurn();
+      expect(terrainAt(b.s, P(1, 0))).toBe('water');
+      expect(terrainAt(b.s, P(0, 0))).toBe('bridge');
+      expect(terrainAt(b.s, P(2, 1))).toBe('ground');
+    });
+
+    it('밧줄 던지기: 업을 수 있는 동료를 물 위로 2칸 끌어온다', () => {
+      const map = mini(['..~.', '....'], [ally('r', P(0, 0), ['tow']), ally('p', P(3, 0), [], { carryable: true, move: 0 })]);
+      const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+      b.act('r', 'tow', P(3, 0));
+      expect(b.unit('p').pos).toEqual(P(1, 0));
+    });
+  });
+
   describe('목숨을 앗는 싸움(B03): 달아남 · 전공 증표 · 증원', () => {
     const field = (more: UnitSpec[] = []) =>
       mini(['.....', '.....', '.....', '.....', '.....'], [
@@ -256,7 +327,8 @@ describe('시험판 전투판', () => {
     for (const warriors of [0, 1, 2]) {
       const b = botPlay(new Battle(BATTLES.B02, { difficulty: 'normal', seed: 1, extra: { warriors } }));
       expect(b.s.result, `전사 ${warriors}\n${renderAscii(b.s)}`).toMatchObject({ win: true, code: 1 });
-      expect(b.s.result?.rank).toMatch(/^[SAB]$/);
+      expect(b.s.result?.stars).toBeGreaterThanOrEqual(1);
+      expect(b.s.result?.checks).toHaveLength(2);
       expect(enemies(b.s)).toHaveLength(0);
     }
   });
@@ -299,6 +371,77 @@ describe('시험판 전투판', () => {
     const spared = [2, 3, 4].map((seed) => botPlay(new Battle(BATTLES.B03, { difficulty: 'normal', seed }), 12, spare));
     for (const b of spared) expect(b.s.result, renderAscii(b.s)).toMatchObject({ win: true, code: 1 });
     expect(botPlay(new Battle(BATTLES.B03, { difficulty: 'normal', seed: 1 })).s.result?.code).toBe(2);
+  });
+
+  /** B04: 셋이 한꺼번에 넘어질수록 좋다(봇이 「동시에」를 노리게) */
+  const allDownScore = (s: BattleState): number => {
+    if (s.result) return s.result.win ? 1e6 : -1e6;
+    const down = enemies(s).filter((e) => e.down).length;
+    return evaluate(s) + down * down * 150 + (s.stones?.length ?? 0) * 2;
+  };
+
+  it('B04: 읽고 들어가도 뛰어들어도, 셋을 한꺼번에 넘어뜨려 이긴다(첫 턴에는 못 이긴다)', { timeout: 60000 }, () => {
+    for (const difficulty of ['story', 'normal'] as const) {
+      for (const read of [0, 1]) {
+        for (let seed = 1; seed <= 3; seed++) {
+          const b = new Battle(BATTLES.B04, { difficulty, seed, extra: { read } });
+          expect(b.unit('dwik').acted, '드위크는 첫 턴에 무릎을 꿇고 있다').toBe(true);
+          for (let r = 0; r < 10 && !b.done; r++) botRound(b, allDownScore);
+          expect(b.s.result, `${difficulty} 읽음 ${read} 씨앗 ${seed}\n${renderAscii(b.s)}`).toMatchObject({ win: true, code: 1 });
+          expect(b.s.round).toBeGreaterThanOrEqual(2);
+          expect(b.s.result?.checks).toHaveLength(2);
+        }
+      }
+    }
+  });
+
+  it('B05: 어느 장갑 기술을 골라도 4턴 안에 용사 셋을 물리칠 수 있다', { timeout: 60000 }, () => {
+    for (const skill of [1, 2]) {
+      const b0 = new Battle(BATTLES.B05, { difficulty: 'normal', seed: 1, extra: { skill } });
+      expect(b0.unit('chail').skills).toContain(skill === 1 ? 'scatter' : 'grab');
+      for (let seed = 1; seed <= 4; seed++) {
+        const b = botPlay(new Battle(BATTLES.B05, { difficulty: 'normal', seed, extra: { skill } }), 6);
+        expect(b.s.result, `기술 ${skill} 씨앗 ${seed}\n${renderAscii(b.s)}`).toMatchObject({ win: true, code: 1 });
+      }
+    }
+  });
+
+  it('T03: 통나무를 치우고 · 밧줄로 샘을 물 위로 끌어내고 · 업어 3턴에 둑까지(물이 차오른다)', () => {
+    for (const difficulty of ['story', 'normal', 'hard'] as const) {
+      const b = new Battle(BATTLES.T03, { difficulty, seed: 1 });
+      b.move('chail', P(1, 2));
+      b.act('chail', 'throw', P(2, 2), P(1, 0));
+      b.move('eiris', P(2, 2));
+      b.act('eiris', 'tow', P(5, 2));
+      expect(b.unit('sam').pos).toEqual(P(3, 2));
+      b.endTurn();
+      expect(terrainAt(b.s, P(6, 2))).toBe('water');
+      b.move('chail', P(3, 1));
+      b.act('chail', 'carry', P(3, 2));
+      b.endTurn();
+      expect(terrainAt(b.s, P(5, 2))).toBe('water');
+      b.move('chail', P(0, 1));
+      expect(b.s.result, `${difficulty}\n${renderAscii(b.s)}`).toMatchObject({ win: true, code: 1 });
+      expect(b.s.round).toBe(3);
+    }
+  });
+
+  it('T03: 가장 빠른 길은 3턴(통나무를 물에 던져 다리로), 손을 놓으면 물이 다 찬다', () => {
+    const b = new Battle(BATTLES.T03, { difficulty: 'normal', seed: 1 });
+    b.move('chail', P(1, 2));
+    b.act('chail', 'throw', P(2, 2), P(4, 2));
+    expect(terrainAt(b.s, P(4, 2))).toBe('bridge');
+    b.move('eiris', P(2, 2));
+    b.act('eiris', 'tow', P(5, 2));
+    b.endTurn();
+    b.move('chail', P(3, 1));
+    b.act('chail', 'carry', P(3, 2));
+    b.endTurn();
+    b.move('chail', P(0, 1));
+    expect(b.s.result).toMatchObject({ win: true, code: 1, stars: 3 });
+    const idle = new Battle(BATTLES.T03, { difficulty: 'normal', seed: 1 });
+    for (let r = 0; r < 4 && !idle.done; r++) idle.endTurn();
+    expect(idle.s.result).toMatchObject({ win: false });
   });
 
   it('아무렇게나 두어도(수백 판) 규칙이 깨지지 않는다', { timeout: 60000 }, () => {

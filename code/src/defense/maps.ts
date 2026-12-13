@@ -125,7 +125,10 @@ const D01: DefenseMapDef = {
   abilities: ['throw', 'ditch', 'ult'],
   results: { 1: '사람들이 숲으로 빠져나갔다' },
   winText: '마지막 사람이 숲으로 사라진 순간 — 하늘에서 초록빛과 푸른빛이 쏟아져 내렸다.',
-  rankBonus: (d) => (d.extra.warriors ?? 0) >= 1,
+  challenges: [
+    { text: '내구도를 70% 이상 지키고', ok: (d) => d.goalHp / d.goalMax >= 0.7 },
+    { text: '뚫린 적 2 이하', ok: (d) => d.through <= 2 },
+  ],
   scenery: [
     [420, 250, 200, 70],
     [700, 230, 160, 120],
@@ -264,7 +267,10 @@ const D02: DefenseMapDef = {
   results: { 1: '서문을 지켰다(린덴차인이 살아남음)', 2: '서문을 지켰다(린덴차인이 쓰러짐)' },
   winText: '전설의 검이 결계에 부딪혀 두 동강 났다. 인간의 대군이 무너지기 시작했다.',
   resultCode: (d) => (d.lost.some((id) => id.startsWith('linden')) ? 2 : 1),
-  rankBonus: (d) => !d.lost.some((id) => id.startsWith('linden')),
+  challenges: [
+    { text: '서문 내구도를 70% 이상 지키고', ok: (d) => d.goalHp / d.goalMax >= 0.7 },
+    { text: '린덴차인을 잃지 않고', ok: (d) => !d.lost.some((id) => id.startsWith('linden')) },
+  ],
   scenery: [
     [0, 0, 36, 236],
     [0, 324, 36, 236],

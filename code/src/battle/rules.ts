@@ -128,6 +128,7 @@ export const critFor = (c: Ctx): number => (c.source === 'player' ? LUCK.crit : 
 export function knockDown(c: Ctx, u: Unit): void {
   if (u.side !== 'enemy' || u.gone || u.down) return;
   u.down = true;
+  u.downLeft = c.s.downTurns ?? 1;
   c.emit({ t: 'down', id: u.id });
   c.s.stats.knockdowns += 1;
   c.gainMomentum(1);
@@ -147,7 +148,7 @@ export function removeProp(c: Ctx, o: Prop, how: 'break' | 'sink'): void {
 }
 
 /** 사물이 물·구덩이에 들어갔을 때: 나무판·통나무는 다리가 되고 나머지는 가라앉는다 */
-function propIntoHole(c: Ctx, o: Prop, at: Pos): void {
+export function propIntoHole(c: Ctx, o: Prop, at: Pos): void {
   if (PROPS[o.kind].bridge) {
     c.s.terrain[idx(c.s, at)] = 'bridge';
     c.s.props = c.s.props.filter((p) => p.id !== o.id);

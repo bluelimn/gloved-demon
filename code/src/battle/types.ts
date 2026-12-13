@@ -11,14 +11,14 @@ export interface Pos {
 export type Dir = 0 | 1 | 2 | 3;
 
 export type Terrain = 'ground' | 'grass' | 'stone' | 'water' | 'pit' | 'wall' | 'bridge';
-/** exit = 탈출 칸 · target = 할당 자리(T01) · roof = 지붕 아래(무너질 수 있는 칸) · tent = 불이 옮겨붙을 수 있는 칸 */
-export type Mark = 'exit' | 'target' | 'roof' | 'tent';
+/** exit = 탈출 칸 · target = 할당 자리(T01) · roof = 지붕 아래(무너질 수 있는 칸) · tent = 불이 옮겨붙을 수 있는 칸 · hook = 도르래 갈고리가 휩쓰는 줄(B04) */
+export type Mark = 'exit' | 'target' | 'roof' | 'tent' | 'hook';
 
 export type Difficulty = 'story' | 'normal' | 'hard';
 export type BattleKind = 'tutorial' | 'puzzle' | 'breakthrough';
 export type Side = 'ally' | 'enemy';
 
-export type PropKind = 'cart' | 'log' | 'plank' | 'wheel' | 'firewood' | 'barrel' | 'rock' | 'debris' | 'bush' | 'tent';
+export type PropKind = 'cart' | 'log' | 'plank' | 'wheel' | 'firewood' | 'barrel' | 'rock' | 'debris' | 'bush' | 'tent' | 'pulley';
 
 export interface PropDef {
   name: string;
@@ -44,6 +44,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   debris: { name: '잔해', hp: 1, lift: false, rolls: false, pushable: true, bridge: false },
   bush: { name: '덤불', hp: 1, lift: false, rolls: false, pushable: false, bridge: false },
   tent: { name: '무너진 천막', hp: 2, lift: false, rolls: false, pushable: false, bridge: false },
+  pulley: { name: '도르래', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
 };
 
 export interface Prop {
@@ -86,6 +87,12 @@ export type SkillId =
   | 'slash'
   | 'mark'
   | 'shoot'
+  | 'hook'
+  | 'scatter'
+  | 'grab'
+  | 'tow'
+  | 'roll'
+  | 'chop'
   | 'item.pickaxe'
   | 'item.rope'
   | 'item.shovel'
@@ -106,6 +113,8 @@ export interface EnemyAi {
   dmg: number;
   /** 먼저 노리는 인물(없으면 가까운 아군) */
   targets?: string[];
+  /** 등 뒤로 돈다(B04 단검): 다른 적이 맞서는 반대편, 노린 사람의 등 뒤에서 치려 한다 */
+  flank?: boolean;
 }
 
 export type GoneReason = 'ko' | 'retreat' | 'fell' | 'escaped';
@@ -132,6 +141,8 @@ export interface Unit {
   /** 이 인물이 쓰러지면 진다 */
   vip?: boolean;
   down: boolean;
+  /** 넘어진 채로 남은 턴(「이야기」 난이도의 B04처럼 넘어짐이 2턴 가는 판) */
+  downLeft?: number;
   /** 남은 묶임 턴(그동안 움직이지도 예고하지도 못한다) */
   bound: number;
   /** 다음 턴에 움직이지 못한다 */
@@ -161,7 +172,8 @@ export interface Intent {
   target: string | null;
 }
 
-export type BoardEventKind = 'collapse' | 'fire';
+/** collapse 지붕 · fire 불길(운) · flood 물이 차오름(T03, 판에 정해진 대로) */
+export type BoardEventKind = 'collapse' | 'fire' | 'flood';
 
 export interface BoardEvent {
   kind: BoardEventKind;
@@ -179,6 +191,8 @@ export interface BattleStats {
   spared: number;
   /** 달아나는 적을 쫓아 벤 수 */
   cutFleeing: number;
+  /** 되돌리기를 쓴 수(도전 과제) */
+  undos: number;
 }
 
 /** 물결 증원(B03): 이 턴이 시작될 때 이 자리에 나타난다(한 턴 전에 예고) */
@@ -188,7 +202,11 @@ export interface WaveSpawn {
   name: string;
 }
 
-export type Rank = 'S' | 'A' | 'B';
+/** 전투 평가(설계서 16.6, 결정 2026-12-13): 이기면 별 1 + 도전 과제마다 1 */
+export interface ChallengeCheck {
+  text: string;
+  ok: boolean;
+}
 
 export interface BattleResult {
   win: boolean;
@@ -196,7 +214,9 @@ export interface BattleResult {
   code: number;
   title: string;
   text: string;
-  rank?: Rank;
+  /** 별(1~3). 이겼을 때만 */
+  stars?: number;
+  checks?: ChallengeCheck[];
 }
 
 export interface BattleState {
@@ -226,6 +246,10 @@ export interface BattleState {
   lethal: boolean;
   /** 아직 나오지 않은 증원 물결의 순번(map.waves) */
   wavesLeft: number[];
+  /** 흩뿌린 돌이 깔린 칸(B04): 적이 들어서면 걸려 넘어지고 돌은 흩어진다 */
+  stones: Pos[];
+  /** 넘어진 적이 일어나기까지의 턴(보통 1) */
+  downTurns: number;
   stats: BattleStats;
   result: BattleResult | null;
   nextPropId: number;
@@ -271,5 +295,9 @@ export type Fx =
   | { t: 'shout'; id: string; ally: string }
   | { t: 'spawnProp'; prop: number; at: Pos }
   | { t: 'text'; at: Pos; text: string; color?: string }
+  | { t: 'sweep'; id: string; tiles: Pos[] }
+  | { t: 'stones'; id: string; tiles: Pos[] }
+  | { t: 'trip'; id: string; at: Pos }
+  | { t: 'tow'; id: string; from: Pos; to: Pos }
   | { t: 'plan'; intents: Intent[] }
   | { t: 'round'; round: number };

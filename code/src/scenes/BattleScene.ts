@@ -6,9 +6,9 @@ import { onBoard, posKey, propAt, same, unitAt } from '../battle/board';
 import { BATTLES } from '../battle/maps';
 import { LUCK } from '../battle/rules';
 import { SKILLS, type Target } from '../battle/skills';
-import { ITEMS, PROPS, type AttackShape, type Fx, type Intent, type Pos, type Rank, type SkillId, type Unit } from '../battle/types';
+import { ITEMS, PROPS, type AttackShape, type Fx, type Intent, type Pos, type SkillId, type Unit } from '../battle/types';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { recordBattle } from '../game/bookshelf';
+import { recordBattle, starText } from '../game/bookshelf';
 import { DIFFICULTY_NAMES, ENEMY_PACE, fxOn, getOptions, setOptions } from '../options';
 import { addButton } from '../ui/button';
 import { burst } from '../ui/ambience';
@@ -34,7 +34,8 @@ export interface BattleLaunch {
 export interface BattleOutcome {
   id: string;
   code: number;
-  rank?: Rank;
+  /** 딴 별(1~3, 설계서 16.6) */
+  stars?: number;
 }
 
 const W = GAME_WIDTH;
@@ -67,6 +68,12 @@ const SKILL_ICONS: Partial<Record<SkillId, string>> = {
   drop: 'icon.carry',
   ult: 'icon.ult',
   'item.shovel': 'icon.ditch',
+  hook: 'icon.log',
+  scatter: 'icon.throw',
+  grab: 'icon.push',
+  tow: 'icon.carry',
+  roll: 'icon.log',
+  chop: 'icon.pickaxe',
 };
 
 type Mode = 'busy' | 'idle' | 'unit' | 'target' | 'target2' | 'confirm' | 'done';
@@ -97,6 +104,8 @@ export class BattleScene extends Phaser.Scene {
   private terrainSig = '';
   private gDanger!: Phaser.GameObjects.Graphics;
   private gOver!: Phaser.GameObjects.Graphics;
+  /** 흩뿌린 돌(B04) */
+  private gStones!: Phaser.GameObjects.Graphics;
   private preview!: Phaser.GameObjects.Container;
   private world!: Phaser.GameObjects.Container;
   private unitViews = new Map<string, UnitView>();
@@ -204,6 +213,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.gDanger = this.add.graphics().setDepth(3);
     this.gOver = this.add.graphics().setDepth(4);
+    this.gStones = this.add.graphics().setDepth(2.5);
     this.world = this.add.container(0, 0).setDepth(5);
     this.preview = this.add.container(0, 0).setDepth(8);
 
@@ -349,9 +359,27 @@ export class BattleScene extends Phaser.Scene {
       this.syncUnit(u, v);
     }
     this.world.sort('y');
+    this.drawStones();
     this.drawDanger();
     this.drawOverlay();
     this.refreshPanels();
+  }
+
+  /** 흩뿌린 돌: 칸마다 둥근 돌 몇 개(들어선 적이 걸려 넘어진다) */
+  private drawStones(): void {
+    const g = this.gStones;
+    g.clear();
+    for (const p of this.battle.s.stones ?? []) {
+      const x = this.ox + p.x * this.tw;
+      const y = this.oy + p.y * this.th;
+      g.fillStyle(0xe0d4c0, 0.12).fillRect(x + 3, y + 3, this.tw - 6, this.th - 6);
+      for (let k = 0; k < 5; k++) {
+        const rx = x + this.tw * (0.2 + ((k * 37 + p.x * 11) % 60) / 100);
+        const ry = y + this.th * (0.25 + ((k * 53 + p.y * 7) % 55) / 100);
+        g.fillStyle(0x1a140f, 0.5).fillEllipse(rx + 2, ry + 3, this.tw * 0.14, this.th * 0.08);
+        g.fillStyle(k % 2 ? 0xb8ac98 : 0xd8ccb4, 1).fillEllipse(rx, ry, this.tw * 0.13, this.th * 0.1);
+      }
+    }
   }
 
   private syncUnit(u: Unit, v: UnitView): void {
@@ -410,11 +438,12 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     for (const ev of s.nextEvent ? [s.nextEvent] : []) {
+      const col = ev.kind === 'flood' ? 0x5aa8e0 : 0xf0a040;
       for (const p of ev.tiles) {
         const x = this.ox + p.x * this.tw;
         const y = this.oy + p.y * this.th;
-        g.fillStyle(0xf0a040, 0.28).fillRect(x + 3, y + 3, this.tw - 6, this.th - 6);
-        g.lineStyle(2, 0xf0a040, 0.9).strokeRect(x + 3, y + 3, this.tw - 6, this.th - 6);
+        g.fillStyle(col, 0.28).fillRect(x + 3, y + 3, this.tw - 6, this.th - 6);
+        g.lineStyle(2, col, 0.9).strokeRect(x + 3, y + 3, this.tw - 6, this.th - 6);
       }
     }
     for (const i of s.intents) {
@@ -572,8 +601,9 @@ export class BattleScene extends Phaser.Scene {
       y += t.height + 6;
     }
     if (s.nextEvent) {
-      const what = this.battle.map.events?.words?.next ?? (s.nextEvent.kind === 'collapse' ? '지붕이 무너진다' : '불길이 번진다');
-      const warn = addText(this, x + 14, y, `⚠ 이번 턴 끝: ${what}(주황 칸)`, { size: 'tiny', color: '#ffc070', wrap: RIGHT.w - 28 });
+      const flood = s.nextEvent.kind === 'flood';
+      const what = flood ? '물이 차오른다' : (this.battle.map.events?.words?.next ?? (s.nextEvent.kind === 'collapse' ? '지붕이 무너진다' : '불길이 번진다'));
+      const warn = addText(this, x + 14, y, `⚠ 이번 턴 끝: ${what}(${flood ? '파란' : '주황'} 칸)`, { size: 'tiny', color: flood ? '#9fd0ff' : '#ffc070', wrap: RIGHT.w - 28 });
       p.add(warn);
       y += Math.max(26, warn.height + 6);
     }
@@ -1041,6 +1071,22 @@ export class BattleScene extends Phaser.Scene {
           this.preview.add(g);
           break;
         }
+        case 'sweep':
+        case 'stones': {
+          const g = this.add.graphics();
+          for (const p of f.tiles) {
+            const x = this.ox + p.x * this.tw;
+            const y = this.oy + p.y * this.th;
+            g.fillStyle(f.t === 'sweep' ? 0xf0c56c : 0xc8b8a0, 0.35).fillRect(x + 2, y + 2, this.tw - 4, this.th - 4);
+          }
+          this.preview.add(g);
+          if (f.t === 'stones') label(f.tiles[0], '돌이 깔린다', '#e0d4c0');
+          break;
+        }
+        case 'tow':
+          arrow(f.from, f.to, 0x9fd68a);
+          label(f.to, '끌어온다', '#9fd68a');
+          break;
         default:
           break;
       }
@@ -1272,6 +1318,48 @@ export class BattleScene extends Phaser.Scene {
           await this.tween(v.root, { x: this.center(f.to).x, y: this.tokenY(f.to) }, 90 * steps, 'Cubic.easeOut');
           break;
         }
+        case 'tow': {
+          // 밧줄 던지기(T03): 물 위로 끌려온다
+          const v = this.unitViews.get(f.id);
+          if (!v) break;
+          this.sfx('catch');
+          const rope = this.add.graphics().setDepth(5.5);
+          const by = this.battle.s.units.find((u) => u.skills.includes('tow') && onBoard(u));
+          if (by) rope.lineStyle(3, 0xd8c08a, 0.9).lineBetween(this.center(by.pos).x, this.tokenY(by.pos), this.center(f.from).x, this.tokenY(f.from));
+          v.root.setPosition(this.center(f.from).x, this.tokenY(f.from));
+          const steps = Math.abs(f.to.x - f.from.x) + Math.abs(f.to.y - f.from.y);
+          await this.tween(v.root, { x: this.center(f.to).x, y: this.tokenY(f.to) }, 160 * steps, 'Cubic.easeOut');
+          rope.destroy();
+          this.float(f.to, '끌어냈다', '#9fd68a');
+          break;
+        }
+        case 'sweep': {
+          // 도르래 갈고리(B04): 금빛 줄이 한 번에 휩쓸고 지나간다
+          this.sfx('whoosh', 0.8);
+          const g = this.add.graphics().setDepth(6);
+          for (const p of f.tiles) g.fillStyle(0xf0c56c, 0.5).fillRect(this.ox + p.x * this.tw, this.oy + p.y * this.th + this.th * 0.35, this.tw, this.th * 0.3);
+          this.shake(180, 0.006);
+          this.tweens.add({ targets: g, alpha: 0, duration: 500, onComplete: () => g.destroy() });
+          this.float(f.tiles[Math.floor(f.tiles.length / 2)] ?? f.tiles[0], '갈고리!', COLORS.quote, 'body');
+          await wait(260);
+          break;
+        }
+        case 'stones':
+          this.sfx('thud', 1.4);
+          this.drawStones();
+          for (const p of f.tiles) {
+            const c = this.center(p);
+            burst(this, c.x, c.y, { tint: [0xc8b8a0, 0x8a7a66], count: 6, speed: 90, life: 320 });
+          }
+          await wait(160);
+          break;
+        case 'trip':
+          this.sfx('thud', 1.1);
+          this.drawStones();
+          this.float(f.at, '돌에 걸렸다!', '#e0d4c0');
+          if (enemy) result(`${this.battle.unit(f.id).name} 돌에 걸림`);
+          await wait(enemy ? 380 : 120);
+          break;
         case 'pushProp': {
           const img = this.propViews.get(f.prop);
           if (!img) break;
@@ -1539,26 +1627,32 @@ export class BattleScene extends Phaser.Scene {
           break;
         }
         case 'event': {
-          const hitWord = this.battle.map.events?.words?.hit ?? (f.event.kind === 'collapse' ? '지붕이 무너졌다!' : '불길!');
+          const hitWord =
+            f.event.kind === 'flood' ? '물이 차올랐다!' : (this.battle.map.events?.words?.hit ?? (f.event.kind === 'collapse' ? '지붕이 무너졌다!' : '불길!'));
           if (enemy) {
             await nextActor();
             this.clearFocus();
             log.push(`판 사건: ${hitWord}`);
           }
-          this.sfx(f.event.kind === 'collapse' ? 'thud' : 'whoosh', 0.6);
-          this.shake(220, 0.008);
+          this.sfx(f.event.kind === 'collapse' ? 'thud' : f.event.kind === 'flood' ? 'splash' : 'whoosh', 0.6);
+          this.shake(220, f.event.kind === 'flood' ? 0.003 : 0.008);
           const g = this.add.graphics().setDepth(6);
           for (const p of f.event.tiles) {
-            g.fillStyle(f.event.kind === 'fire' ? 0xff7a20 : 0x8a7a66, 0.7).fillRect(this.ox + p.x * this.tw, this.oy + p.y * this.th, this.tw, this.th);
+            g.fillStyle(f.event.kind === 'fire' ? 0xff7a20 : f.event.kind === 'flood' ? 0x5aa8e0 : 0x8a7a66, 0.7).fillRect(this.ox + p.x * this.tw, this.oy + p.y * this.th, this.tw, this.th);
           }
           this.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
-          this.float(f.event.tiles[0], hitWord, '#ffc070', 'body');
+          this.float(f.event.tiles[0], hitWord, f.event.kind === 'flood' ? '#9fd0ff' : '#ffc070', 'body');
+          if (f.event.kind === 'flood') this.drawBoard();
           await wait(enemy ? 600 : 260);
           break;
         }
         case 'warn':
           this.sfx('warn');
-          this.float(f.event.tiles[0], this.battle.map.events?.words?.warn ?? (f.event.kind === 'collapse' ? '지붕이 흔들린다' : '불길이 번질 것 같다'), '#ffc070');
+          this.float(
+            f.event.tiles[0],
+            f.event.kind === 'flood' ? '물이 차오른다(파란 칸)' : (this.battle.map.events?.words?.warn ?? (f.event.kind === 'collapse' ? '지붕이 흔들린다' : '불길이 번질 것 같다')),
+            f.event.kind === 'flood' ? '#9fd0ff' : '#ffc070',
+          );
           break;
         case 'morale':
           break;
@@ -1665,7 +1759,7 @@ export class BattleScene extends Phaser.Scene {
     this.selected = null;
     this.refreshPanels();
     if (r.win) {
-      recordBattle(this.launch.id, r.code, r.rank);
+      recordBattle(this.launch.id, r.code, r.stars);
       playSfx('win');
       playBgm(null);
     } else {
@@ -1678,18 +1772,21 @@ export class BattleScene extends Phaser.Scene {
     root.add(addText(this, W / 2, H / 2 - 190, r.win ? '승리' : '패배', { size: 'small', color: r.win ? COLORS.accent : COLORS.bad, bold: true, originX: 0.5 }));
     root.add(addText(this, W / 2, H / 2 - 150, r.title, { size: 'heading', bold: true, color: r.win ? COLORS.quote : COLORS.text, originX: 0.5 }));
     root.add(addText(this, W / 2, H / 2 - 92, r.text, { size: 'small', color: COLORS.silver, originX: 0.5, wrap: 660, align: 'center', lineSpacing: 6 }));
-    if (r.rank) {
-      root.add(addText(this, W / 2 - 230, H / 2 + 10, r.rank, { px: 96, bold: true, color: r.rank === 'S' ? COLORS.quote : COLORS.text, originX: 0.5, originY: 0.5 }));
-      root.add(addText(this, W / 2 - 230, H / 2 + 70, '평가', { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
+    const stars = r.win && r.stars ? r.stars : 0;
+    if (stars) {
+      // 별(설계서 16.6): 이기기 + 도전 과제 둘
+      root.add(addText(this, W / 2 - 220, H / 2 + 4, starText(stars), { px: 46, bold: true, color: COLORS.quote, originX: 0.5, originY: 0.5 }));
+      const lines = ['✓ 이기기', ...(r.checks ?? []).map((c) => `${c.ok ? '✓' : '·'} ${c.text}`)];
+      root.add(addText(this, W / 2 - 220, H / 2 + 36, lines.join('\n'), { size: 'tiny', color: COLORS.silver, originX: 0.5, align: 'center', lineSpacing: 4 }));
     }
     const stats =
       s.kind === 'tutorial'
         ? `${s.round}턴`
         : `${s.round}턴 · 최고 연쇄 ${Math.max(1, s.stats.maxChain)} · 넘어뜨림 ${s.stats.knockdowns} · 아군 피해 ${s.stats.allyDamage}${s.lethal ? `\n전공 증표 ${s.tokens} · 보내 줌 ${s.stats.spared} · 쫓아 벰 ${s.stats.cutFleeing}` : ''}`;
-    root.add(addText(this, W / 2 + (r.rank ? 60 : 0), H / 2 + 14, stats, { size: 'small', color: COLORS.text, originX: 0.5, originY: 0.5, align: 'center', lineSpacing: 6 }));
+    root.add(addText(this, W / 2 + (stars ? 110 : 0), H / 2 + 14, stats, { size: 'small', color: COLORS.text, originX: 0.5, originY: 0.5, align: 'center', lineSpacing: 6, wrap: stars ? 380 : 660 }));
     const buttons: Array<[string, () => void, boolean]> = [];
     if (r.win) {
-      buttons.push(['계속', () => this.leave({ id: this.launch.id, code: r.code, rank: r.rank }), true]);
+      buttons.push(['계속', () => this.leave({ id: this.launch.id, code: r.code, stars: r.stars }), true]);
       if (this.launch.from === 'practice') buttons.push(['다시 하기', () => this.restart(), false]);
     } else {
       buttons.push(['처음부터 다시', () => this.restart(), true]);

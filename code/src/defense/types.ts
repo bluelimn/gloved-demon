@@ -319,8 +319,8 @@ export interface DefenseMapDef {
   winText: string;
   /** 이긴 결과 번호(없으면 1) */
   resultCode?: (d: { lost: string[]; baitUsed: boolean }) => number;
-  /** 평가 셋째 조건(첫째 남은 내구도 70%, 둘째 뚫린 적 2 이하) */
-  rankBonus: (d: { extra: Record<string, number>; lost: string[] }) => boolean;
+  /** 도전 과제 2개(설계서 16.6): 이기면 별 1, 과제마다 별 1 */
+  challenges: Array<{ text: string; ok: (d: { goalHp: number; goalMax: number; through: number; extra: Record<string, number>; lost: string[] }) => boolean }>;
   /** 판 그림: 건물 덩어리[x, y, w, h], 불빛 자리 */
   scenery: Array<[number, number, number, number]>;
   glow: Pt[];
@@ -395,5 +395,7 @@ export interface DefenseResult {
   code: number;
   title: string;
   text: string;
-  rank?: 'S' | 'A' | 'B';
+  /** 별(1~3, 설계서 16.6) */
+  stars?: number;
+  checks?: Array<{ text: string; ok: boolean }>;
 }

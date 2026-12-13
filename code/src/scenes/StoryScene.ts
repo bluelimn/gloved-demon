@@ -4,7 +4,7 @@ import { isBgmKey, isSfxKey, playBgm, playJingle, playSfx } from '../audio';
 import { BATTLES } from '../battle/maps';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { DEFENSES } from '../defense/maps';
-import { flushShelf, isRead, isSeen, markArtSeen, markCleared, markEnding, markName, markRead, markSeen, shelfSnapshot, unlock } from '../game/bookshelf';
+import { flushShelf, isRead, isSeen, markArtSeen, markCleared, markEnding, markName, markRead, markSeen, shelfSnapshot, starText, unlock } from '../game/bookshelf';
 import { NAMES } from '../game/codex';
 import { forgetChapter, formatPlayTime, LOG_LIMIT, loadSave, storeSave, type SaveData } from '../game/save';
 import { JOURNEYS } from '../journey/maps';
@@ -443,7 +443,7 @@ export class StoryScene extends Phaser.Scene {
         const code = out?.code ?? 1;
         if (varName) this.runner.setVar(varName, code);
         const map = isBattle ? BATTLES[id] : DEFENSES[id];
-        this.pushLog('', `— ${isBattle ? '전투' : '디펜스전'} 「${map?.name ?? id}」: ${map?.results[code] ?? '끝'}${out?.rank ? ` (평가 ${out.rank})` : ''} —`);
+        this.pushLog('', `— ${isBattle ? '전투' : '디펜스전'} 「${map?.name ?? id}」: ${map?.results[code] ?? '끝'}${out?.stars ? ` ${starText(out.stars)}` : ''} —`);
         this.autosave();
         return false;
       }

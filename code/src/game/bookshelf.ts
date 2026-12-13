@@ -1,4 +1,3 @@
-import type { Rank } from '../battle/types';
 import { hashText } from '../story/runner';
 import { storage } from './storage';
 
@@ -6,16 +5,25 @@ import { storage } from './storage';
  * 책장(설계서 7장): 저장 슬롯과 따로, 이 기기에서 본 것을 모아 둔다. 새로 시작해도 남는다.
  *  - read: 읽은 문장(건너뛰기용)  - seen: 본 선택지(흐름도에서 「???」를 걷어 냄)
  *  - endings: 본 엔딩  - cleared: 끝낸 장  - unlocked: 이름의 벽에 새겨진 주인공
- *  - battles: 전투 기록(이긴 횟수·가장 좋은 평가·본 결과) — 엔딩 목록 옆 「전투 기록」(설계서 6.5)
+ *  - battles: 전투 기록(이긴 횟수·가장 많이 딴 별·본 결과) — 엔딩 목록 옆 「전투 기록」(설계서 6.5 · 16.6)
  *  - names · art · bgm: 이름 수첩 · 본 그림 · 들어 본 곡 — 모음 화면(설계서 16.2 · 16.5)
  * 읽은 문장은 자주 바뀌므로 모아 두었다가 2초 뒤에 한 번에 쓴다.
  */
 export interface BattleRecord {
   wins: number;
-  best: Rank | null;
+  /** 가장 많이 딴 별(1~3). 옛 평가(S · A · B)는 읽을 때 3 · 2 · 1로 옮긴다 */
+  best: number | null;
   /** 이겨 본 결과 번호(예: B01 의 1 = 탈출, 2 = 원작의 길) */
   codes: number[];
 }
+
+/** 별 표시(★★☆) */
+export function starText(n: number | null | undefined, of = 3): string {
+  const k = Math.max(0, Math.min(of, n ?? 0));
+  return '★'.repeat(k) + '☆'.repeat(of - k);
+}
+
+const OLD_RANK: Record<string, number> = { S: 3, A: 2, B: 1 };
 
 interface Shelf {
   v: 1;
@@ -52,7 +60,7 @@ function load(): Shelf {
       if (!r || typeof r !== 'object') continue;
       battles[id] = {
         wins: typeof r.wins === 'number' ? r.wins : 0,
-        best: r.best === 'S' || r.best === 'A' || r.best === 'B' ? r.best : null,
+        best: typeof r.best === 'number' ? Math.max(1, Math.min(3, r.best)) : typeof r.best === 'string' ? (OLD_RANK[r.best] ?? null) : null,
         codes: arr(r.codes, isNum),
       };
     }
@@ -155,14 +163,12 @@ export function unlock(ids: string[]): string[] {
   return fresh;
 }
 
-const RANK_ORDER: Record<Rank, number> = { S: 3, A: 2, B: 1 };
-
-/** 이긴 전투를 기록한다(평가는 더 좋은 쪽만 남긴다) */
-export function recordBattle(id: string, code: number, rank?: Rank): void {
+/** 이긴 전투를 기록한다(별은 더 많이 딴 쪽만 남긴다) */
+export function recordBattle(id: string, code: number, stars?: number): void {
   const s = current();
   const r = (s.battles[id] ??= { wins: 0, best: null, codes: [] });
   r.wins += 1;
-  if (rank && (!r.best || RANK_ORDER[rank] > RANK_ORDER[r.best])) r.best = rank;
+  if (stars && (!r.best || stars > r.best)) r.best = stars;
   if (!r.codes.includes(code)) r.codes.push(code);
   flushShelf();
 }

@@ -3,7 +3,7 @@ import { playBgm, playSfx } from '../audio';
 import { BATTLES } from '../battle/maps';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { DEFENSES } from '../defense/maps';
-import { battleRecord, shelfSnapshot } from '../game/bookshelf';
+import { battleRecord, shelfSnapshot, starText } from '../game/bookshelf';
 import { loadSave, rewindTo, storeSave } from '../game/save';
 import { ACTS, CHAPTERS, ENDINGS, ROUTES, routeChapters } from '../story/routes';
 import { addButton } from '../ui/button';
@@ -129,7 +129,7 @@ export class FlowScene extends Phaser.Scene {
       const r = battleRecord(id);
       const col = i % 2;
       const rowAt = ry + Math.floor(i / 2) * 24;
-      addText(this, rx + col * 175, rowAt, `${id} ${r ? `이김 ${r.wins}${r.best ? ` · ${r.best}` : ''}` : '—'}`, { size: 'tiny', color: r ? COLORS.text : COLORS.dim });
+      addText(this, rx + col * 175, rowAt, `${id} ${r ? `이김 ${r.wins}${r.best ? ` · ${starText(r.best)}` : ''}` : '—'}`, { size: 'tiny', color: r ? COLORS.text : COLORS.dim });
     });
 
     addButton(this, W - 140, H - 50, '닫기', () => this.scene.start(back), { width: 200, height: 56, highlight: true, sfx: 'ui.back' });

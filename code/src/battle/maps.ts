@@ -67,6 +67,10 @@ const T01: MapDef = {
     },
   ],
   progress: (s) => `할당 자리 ${logsPlaced(s)} / 3`,
+  challenges: [
+    { text: '4턴 안에', ok: (s) => s.round <= 4 },
+    { text: '되돌리기 없이', ok: (s) => s.stats.undos === 0 },
+  ],
   check: (s, when) => {
     if (logsPlaced(s) >= 3) {
       const under = s.round <= 4;
@@ -126,6 +130,10 @@ const B01: MapDef = {
     const down = enemies(s).filter((e) => e.down).length;
     return `넘어진 용사 ${down} / ${enemies(s).length}`;
   },
+  challenges: [
+    { text: '4턴 안에', ok: (s) => s.round <= 4 },
+    { text: '원작의 길(세 용사를 한꺼번에 넘어뜨림)', ok: (s) => s.result?.code === 2 },
+  ],
   check: (s, when) => {
     const soen = getUnit(s, 'soen');
     const carrier = soen.carriedBy ? getUnit(s, soen.carriedBy) : null;
@@ -202,6 +210,10 @@ const B02: MapDef = {
     const morale = left.reduce((n, e) => n + (e.morale ?? 0), 0);
     return `남은 용사 ${left.length} · 버팀 합계 ${morale} · ${Math.max(0, 6 - s.round + 1)}턴 남음`;
   },
+  challenges: [
+    { text: '4턴 안에', ok: (s) => s.round <= 4 },
+    { text: '아군 피해 4 이하', ok: (s) => s.stats.allyDamage <= 4 },
+  ],
   check: (s, when) => {
     if (!enemies(s).length) {
       return { win: true, code: 1, title: '용사들이 물러났다', text: '쓰러졌던 자들이 몸을 일으켜 무너진 목책 쪽으로 물러났다.' };
@@ -265,6 +277,10 @@ const T02: MapDef = {
     },
   ],
   progress: (s) => `도린이 버틸 시간 ${Math.max(0, 8 - s.round + 1)}턴`,
+  challenges: [
+    { text: '6턴 안에', ok: (s) => s.round <= 6 },
+    { text: '낙석에 맞지 않고', ok: (s) => s.stats.allyDamage === 0 },
+  ],
   check: (s, when) => {
     const dorin = getUnit(s, 'dorin');
     const carrier = dorin.carriedBy ? getUnit(s, dorin.carriedBy) : null;
@@ -339,6 +355,10 @@ const B03: MapDef = {
     },
   ],
   progress: (s) => `보내 줌 ${s.stats.spared} · 쫓아 벰 ${s.stats.cutFleeing}${s.wavesLeft.length ? ` · 남은 증원 ${s.wavesLeft.length}번` : ''}`,
+  challenges: [
+    { text: '7턴 안에', ok: (s) => s.round <= 7 },
+    { text: '아군 피해 4 이하', ok: (s) => s.stats.allyDamage <= 4 },
+  ],
   check: (s, when) => {
     const arthur = getUnit(s, 'arthur');
     if (when !== 'roundEnd' && !s.wavesLeft.length && !arthur.gone && markAt(s, arthur.pos) === 'target') {
@@ -362,7 +382,214 @@ const B03: MapDef = {
   },
 };
 
-export const BATTLES: Record<string, MapDef> = { T01, B01, B02, T02, B03 };
+/** 장갑 기술 고르기(재미 요소 7, 13장 끝): 1 = 돌 흩뿌리기, 2 = 허리띠 잡아채기. 대본 변수 glove_skill 이 전투로 넘어온다 */
+export function gloveSkill(extra: Record<string, number>): SkillId[] {
+  const k = extra.skill ?? 0;
+  return k === 1 ? ['scatter'] : k === 2 ? ['grab'] : [];
+}
+
+const dwik = (pos: Pos, hp: number, more: Partial<UnitSpec> = {}): UnitSpec => ({
+  id: 'dwik',
+  name: '드위크',
+  side: 'ally',
+  token: 'dwik',
+  color: '#b8643f',
+  pos,
+  hp,
+  move: 2,
+  skills: ['chop'],
+  vip: true,
+  ...more,
+});
+
+const soenAlly = (pos: Pos, skills: SkillId[]): UnitSpec => ({ id: 'soen', name: '소엔', side: 'ally', token: 'soen', color: '#8ec8ea', pos, hp: 3, move: 2, skills, vip: true });
+
+/**
+ * B04 「세 갈래의 틈」(13장): 버려진 채석장. 정면 · 측면 · 등 뒤로 번갈아 드는 세 용사의 합공에서 드위크를 지킨다.
+ * extra.read = 12장 작은 선택(1 = 진형을 끝까지 읽음: 소엔이 도르래 곁에서 시작하지만 드위크가 더 다쳤다 · 0 = 바로 뛰어듦)
+ * 셋이 한꺼번에 넘어져 있으면 드위크가 마지막 일격을 넣는다(원작 「셋 모두가 땅에 쓰러졌다」). 13장 끝에 장갑 기술을 하나 고른다.
+ */
+const B04: MapDef = {
+  id: 'B04',
+  name: '세 갈래의 틈',
+  kind: 'puzzle',
+  place: '13장 · 버려진 채석장',
+  backdrop: 'bg.quarry',
+  bgm: 'battle',
+  objective: '세 용사를 한꺼번에 넘어뜨린다 — 드위크가 쓰러지면 진다',
+  rows: [
+    '#::::#:', //
+    'Uhhhhh#',
+    ':::::::',
+    ':::::::',
+    ':::::::',
+    '##:::B:',
+  ],
+  units: (extra) => {
+    const read = (extra.read ?? 0) === 1;
+    return [
+      chail(read ? { x: 6, y: 4 } : { x: 4, y: 4 }, ['push', 'throw', 'raise', 'scatter', 'grab']),
+      soenAlly(read ? { x: 0, y: 2 } : { x: 1, y: 4 }, ['hook', 'wind', 'heal']),
+      // 무릎을 꿇은 채라 첫 턴에는 움직이지도 치지도 못한다
+      dwik({ x: 3, y: 3 }, read ? 4 : 5, { moved: true, acted: true }),
+      foe({ id: 'crow', name: '까마귀 문장', token: 'hero_crow', color: '#4a4f63', pos: { x: 3, y: 1 }, hp: 6, move: 3, skills: [], ai: { shape: 'lunge', dmg: 1, targets: ['dwik'] } }),
+      foe({ id: 'club', name: '곤봉', token: 'hero_club', color: '#8a6a4a', pos: { x: 5, y: 3 }, hp: 6, move: 2, skills: [], ai: { shape: 'sweep', dmg: 1, targets: ['dwik', 'chail'] } }),
+      // 등 뒤는 마지막에: 처음에는 멀리서 돌아 들어온다(원작의 순서 정면 → 측면 → 등 뒤)
+      foe({ id: 'dagger', name: '단검', token: 'hero_dagger', color: '#6b7a5a', pos: { x: 1, y: 0 }, hp: 5, move: 3, skills: [], ai: { shape: 'melee', dmg: 1, targets: ['dwik'], flank: true } }),
+    ];
+  },
+  par: 4,
+  stayDown: { story: 2 },
+  results: { 1: '세 용사가 쓰러짐' },
+  hints: [
+    {
+      text: '세 용사는 정면 · 옆 · 등 뒤에서 번갈아 드위크를 노린다. 셋이 한꺼번에 넘어져 있으면 드위크가 마지막 일격을 넣는다.',
+      done: (s) => s.stats.knockdowns > 0,
+    },
+    {
+      text: '소엔이 도르래 곁에서 「도르래 갈고리」 — 금빛 점선 줄의 적이 모두 넘어진다. 두 턴을 쉬니 때를 맞추자.',
+      done: (s) => (getUnit(s, 'soen').cd.hook ?? 0) > 0,
+    },
+    {
+      text: '「돌 흩뿌리기」로 길목에 돌을 깔아 두면, 그 칸에 들어선 적은 걸려 넘어진 채로 다음 턴을 맞는다.',
+      done: () => false,
+    },
+  ],
+  progress: (s) => {
+    const down = enemies(s).filter((e) => e.down).length;
+    return `넘어진 용사 ${down} / ${enemies(s).length}`;
+  },
+  challenges: [
+    { text: '4턴 안에', ok: (s) => s.round <= 4 },
+    { text: '드위크가 한 번도 맞지 않게', ok: (s) => getUnit(s, 'dwik').hp === getUnit(s, 'dwik').maxHp },
+  ],
+  check: (s, when) => {
+    if (when !== 'playerEnd') return null;
+    const left = enemies(s);
+    if (left.every((e) => e.down)) {
+      return {
+        win: true,
+        code: 1,
+        title: '셋 모두가 땅에 쓰러졌다',
+        text: '드워프가 비틀거리며 일어나, 마지막 힘을 다해 도끼를 내리쳤다. 채석장에 거친 숨소리만 남았다.',
+      };
+    }
+    return null;
+  },
+};
+
+/** B05 「혼자 남은 도끼」(만약 · 14장 우회 갈래): 밤길. 채석장의 용사 둘이 홀로 뒤따라오던 드위크를 덮친다. 되돌아가 둘의 버팀을 꺾는다 */
+const B05: MapDef = {
+  id: 'B05',
+  name: '혼자 남은 도끼',
+  kind: 'breakthrough',
+  place: '만약 · 도렌하튼 가는 밤길',
+  backdrop: 'bg.forest_camp',
+  bgm: 'battle',
+  objective: '4턴 안에 두 용사의 버팀을 꺾어 물러나게 한다 — 드위크가 쓰러지면 진다',
+  rows: [
+    ',,H,,,,', //
+    ',.....,',
+    ',.L..C,',
+    ',......',
+    ',..R...',
+    ',,,,,,,',
+  ],
+  units: (extra) => [
+    chail({ x: 1, y: 5 }, ['push', 'throw', 'raise', ...gloveSkill(extra), 'ult']),
+    soenAlly({ x: 0, y: 4 }, ['wind', 'heal']),
+    dwik({ x: 4, y: 1 }, 3),
+    foe({ id: 'crow', name: '까마귀 문장', token: 'hero_crow', color: '#4a4f63', pos: { x: 4, y: 3 }, hp: 7, move: 3, skills: [], maxMorale: 5, ai: { shape: 'lunge', dmg: 1, targets: ['dwik'] } }),
+    foe({ id: 'club', name: '곤봉', token: 'hero_club', color: '#8a6a4a', pos: { x: 6, y: 1 }, hp: 7, move: 2, skills: [], maxMorale: 5, ai: { shape: 'sweep', dmg: 1, targets: ['dwik', 'chail'] } }),
+    foe({ id: 'dagger', name: '단검', token: 'hero_dagger', color: '#6b7a5a', pos: { x: 2, y: 3 }, hp: 5, move: 3, skills: [], maxMorale: 4, ai: { shape: 'melee', dmg: 1, targets: ['dwik'], flank: true } }),
+  ],
+  maxRounds: 4,
+  results: { 1: '용사 셋이 물러남' },
+  hints: [
+    {
+      text: '버팀(파란 막대)이 꺾이면 물러난다. 부딪히고 넘어질수록 빨리 꺾인다. 드위크가 쓰러지면 진다.',
+      done: (s) => s.stats.knockdowns > 0,
+    },
+  ],
+  progress: (s) => `남은 용사 ${enemies(s).length} · ${Math.max(0, 4 - s.round + 1)}턴 남음`,
+  challenges: [
+    { text: '3턴 안에', ok: (s) => s.round <= 3 },
+    { text: '아군 피해 2 이하', ok: (s) => s.stats.allyDamage <= 2 },
+  ],
+  check: (s, when) => {
+    if (!enemies(s).length) {
+      return { win: true, code: 1, title: '용사 둘이 물러났다', text: '어둠 속으로 발소리가 멀어졌다. 드위크가 횃불을 다시 주워 들었다.' };
+    }
+    if (when === 'roundEnd' && s.round >= 4) {
+      return { win: false, code: 0, title: '밤길을 지키지 못했다', text: '4턴 안에 두 용사를 물리치지 못했다. 처음부터 다시 해 보자.' };
+    }
+    return null;
+  },
+};
+
+/**
+ * T03 「습지의 밤」(만약 · 16장 우회 갈래): 습지에 빠진 샘. 물이 턴마다 차오른다.
+ * 에이리스가 밧줄로 샘을 끌어내고(물 위로 끌 수 있다), 차일이 업어 둑(탈출 칸)까지. 적은 없다.
+ */
+const T03: MapDef = {
+  id: 'T03',
+  name: '습지의 밤',
+  kind: 'puzzle',
+  place: '만약 · 다리 아래 습지',
+  backdrop: 'bg.forest_camp',
+  bgm: 'sad',
+  objective: '샘을 둑(탈출 칸)까지 데려간다. 물이 턴마다 차오른다',
+  rows: [
+    ',,,,~~,', //
+    'E,,,~,,',
+    'E,L,~,,',
+    ',,,,~~,',
+    ',,,,,~~',
+    ',,,,,,~',
+  ],
+  units: () => [
+    chail({ x: 1, y: 4 }, ['carry', 'drop', 'push', 'throw', 'raise']),
+    { id: 'eiris', name: '에이리스', side: 'ally', token: 'eiris', color: '#c9d8a8', pos: { x: 2, y: 5 }, hp: 4, move: 3, skills: ['tow', 'roll'] },
+    { id: 'sam', name: '샘', side: 'ally', token: 'sam', color: '#d8b27a', pos: { x: 5, y: 2 }, hp: 3, move: 0, skills: [], carryable: true, vip: true },
+  ],
+  maxRounds: 4,
+  par: 3,
+  flood: [
+    { round: 1, tiles: [{ x: 6, y: 1 }, { x: 6, y: 2 }, { x: 6, y: 3 }] },
+    { round: 2, tiles: [{ x: 5, y: 1 }, { x: 5, y: 2 }, { x: 3, y: 3 }, { x: 4, y: 5 }] },
+    { round: 3, tiles: [{ x: 3, y: 0 }, { x: 2, y: 3 }, { x: 1, y: 3 }, { x: 3, y: 4 }] },
+  ],
+  results: { 1: '샘을 둑으로' },
+  hints: [
+    {
+      text: '샘은 진흙에 빠져 움직이지 못한다. 에이리스의 「밧줄 던지기」는 한 줄 3칸 안의 샘을 2칸 끌어온다 — 물 위로도 끌 수 있다. 통나무가 줄을 막고 있다.',
+      done: (s) => getUnit(s, 'sam').pos.x <= 3 || !!getUnit(s, 'sam').carriedBy,
+    },
+    {
+      text: '차일이 샘 곁에서 「업기」 — 업은 채로 둑(초록 칸)에 들어서면 된다. 물은 정해진 칸으로 차오른다(파란 칸).',
+      done: () => false,
+    },
+  ],
+  progress: (s) => `물이 차오르기까지 ${Math.max(0, 4 - s.round + 1)}턴`,
+  challenges: [
+    { text: '3턴 안에', ok: (s) => s.round <= 3 },
+    { text: '되돌리기 없이', ok: (s) => s.stats.undos === 0 },
+  ],
+  check: (s, when) => {
+    const sam = getUnit(s, 'sam');
+    const carrier = sam.carriedBy ? getUnit(s, sam.carriedBy) : null;
+    const at = carrier ? carrier.pos : sam.pos;
+    if (!sam.gone && markAt(s, at) === 'exit') {
+      return { win: true, code: 1, title: '샘을 둑으로 끌어냈다', text: '진흙투성이가 된 호빗이 기침을 하며 웃었다. 에이리스가 활을 다시 주워 들었다.' };
+    }
+    if (when === 'roundEnd' && s.round >= 4) {
+      return { win: false, code: 0, title: '물이 다 찼다', text: '샘을 끌어내지 못했다. 처음부터 다시 해 보자.' };
+    }
+    return null;
+  },
+};
+
+export const BATTLES: Record<string, MapDef> = { T01, B01, B02, T02, B03, B04, B05, T03 };
 
 export function isBattleId(id: string): boolean {
   return id in BATTLES;

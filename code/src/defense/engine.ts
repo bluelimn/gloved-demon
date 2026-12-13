@@ -524,17 +524,16 @@ export class Defense {
       // 우두머리가 꺾이면 남은 적은 무너져 물러난다
       if (this.map.win === 'boss') for (const f of this.foes) f.gone = true;
       this.foes = this.foes.filter((f) => !f.gone);
-      let pts = 0;
-      if (this.goalHp / this.goalMax >= 0.7) pts += 1;
-      if (this.stats.through <= 2) pts += 1;
-      if (this.map.rankBonus({ extra: this.opts.extra ?? {}, lost: this.lost })) pts += 1;
+      const look = { goalHp: this.goalHp, goalMax: this.goalMax, through: this.stats.through, extra: this.opts.extra ?? {}, lost: this.lost };
+      const checks = this.map.challenges.map((ch) => ({ text: ch.text, ok: ch.ok(look) }));
       const code = this.map.resultCode?.({ lost: this.lost, baitUsed: this.baitUsed }) ?? 1;
       this.result = {
         win: true,
         code,
         title: this.map.results[code],
         text: this.map.winText,
-        rank: pts >= 3 ? 'S' : pts === 2 ? 'A' : 'B',
+        stars: 1 + checks.filter((c) => c.ok).length,
+        checks,
       };
     }
     return fx;

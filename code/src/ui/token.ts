@@ -50,6 +50,7 @@ export const PROP_ART: Partial<Record<PropKind, { key: string; scale: number }>>
   plank: { key: 'prop.plank', scale: 0.95 },
   wheel: { key: 'prop.wheel', scale: 0.9 },
   firewood: { key: 'prop.log', scale: 0.62 },
+  pulley: { key: 'prop.pulley', scale: 1.1 },
 };
 
 export const ITEM_ART: Partial<Record<ItemKind, string>> = { pickaxe: 'prop.pickaxe', rope: 'prop.rope' };
@@ -111,6 +112,25 @@ export function propPlaceholder(scene: Phaser.Scene, kind: PropKind): string {
         ctx.beginPath();
         ctx.ellipse(64, 22, 30, 9, 0, 0, Math.PI * 2);
         ctx.fill();
+        break;
+      case 'pulley':
+        // 나무 기둥과 도르래 바퀴, 늘어진 밧줄
+        ctx.fillStyle = '#5a4128';
+        ctx.fillRect(56, 10, 14, 104);
+        ctx.fillRect(30, 16, 64, 10);
+        ctx.strokeStyle = '#3a2a18';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(88, 30, 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#c8a870';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(100, 30);
+        ctx.lineTo(104, 96);
+        ctx.stroke();
+        ctx.fillStyle = '#8a8a8a';
+        ctx.fillRect(98, 94, 12, 14);
         break;
       default:
         blob(64, 64, 44, 34, '#6b5440');
@@ -274,6 +294,17 @@ export function boardTexture(scene: Phaser.Scene, s: BattleState, tw: number, th
             ctx.setLineDash([8, 6]);
             ctx.lineWidth = 3;
             ctx.strokeRect(px + 6, py + 6, tw - 12, th - 12);
+            ctx.setLineDash([]);
+          }
+          if (mark === 'hook') {
+            // 도르래 갈고리가 휩쓰는 줄(B04): 칸 가운데를 가로지르는 금빛 점선
+            ctx.strokeStyle = 'rgba(240,197,108,0.85)';
+            ctx.setLineDash([10, 7]);
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(px, py + th / 2);
+            ctx.lineTo(px + tw, py + th / 2);
+            ctx.stroke();
             ctx.setLineDash([]);
           }
           if (mark === 'exit') {

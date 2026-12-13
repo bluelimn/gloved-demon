@@ -8,12 +8,12 @@ import {
   type BattleKind,
   type BattleResult,
   type BattleState,
+  type ChallengeCheck,
   type Difficulty,
   type Fx,
   type Mark,
   type Pos,
   type PropKind,
-  type Rank,
   type SkillId,
   type Terrain,
   type Unit,
@@ -51,10 +51,19 @@ export interface MapDef {
   flee?: boolean;
   /** 체력이 0이 된 적이 쓰러진다(목숨을 앗는 싸움, 전공 증표) */
   lethal?: boolean;
+  /** 도전 과제 2개(설계서 16.6): 이기면 별 1, 과제마다 별 1. s.result 는 이미 정해져 있다 */
+  challenges?: Array<{ text: string; ok: (s: BattleState) => boolean }>;
+  /** 물이 차오르는 칸(T03): 그 턴이 끝날 때 물이 된다(한 턴 전에 예고, 난이도와 상관없이) */
+  flood?: Array<{ round: number; tiles: Pos[] }>;
+  /** 넘어진 적이 일어나기까지의 턴(없으면 1). 예: B04 「이야기」 = 2 */
+  stayDown?: Partial<Record<Difficulty, number>>;
 }
 
 export type UnitSpec = Pick<Unit, 'id' | 'name' | 'side' | 'token' | 'color' | 'pos' | 'hp' | 'move' | 'skills'> &
-  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy'>>;
+  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy' | 'moved' | 'acted'>> & {
+    /** 처음 체력이 최대보다 낮다(다친 채로 시작) */
+    maxHp?: number;
+  };
 
 export interface BattleOptions {
   difficulty: Difficulty;
@@ -91,6 +100,8 @@ export const LEGEND: Record<string, Cell> = {
   D: { terrain: 'ground', prop: 'debris' },
   H: { terrain: 'grass', prop: 'bush' },
   N: { terrain: 'ground', mark: 'tent', prop: 'tent' },
+  U: { terrain: 'stone', prop: 'pulley' },
+  h: { terrain: 'stone', mark: 'hook' },
 };
 
 export function createState(map: MapDef, opts: BattleOptions): BattleState {
@@ -119,7 +130,9 @@ export function createState(map: MapDef, opts: BattleOptions): BattleState {
     flee: !!map.flee,
     lethal: !!map.lethal,
     wavesLeft: (map.waves ?? []).map((_, i) => i),
-    stats: { maxChain: 0, allyDamage: 0, knockdowns: 0, fell: 0, slain: 0, spared: 0, cutFleeing: 0 },
+    stones: [],
+    downTurns: map.stayDown?.[opts.difficulty] ?? 1,
+    stats: { maxChain: 0, allyDamage: 0, knockdowns: 0, fell: 0, slain: 0, spared: 0, cutFleeing: 0, undos: 0 },
     result: null,
     nextPropId: 1,
   };
@@ -146,10 +159,11 @@ export function createState(map: MapDef, opts: BattleOptions): BattleState {
 }
 
 function makeUnit(spec: UnitSpec): Unit {
+  const { maxHp, ...rest } = spec;
   return {
-    ...spec,
+    ...rest,
     pos: { ...spec.pos },
-    maxHp: spec.hp,
+    maxHp: maxHp ?? spec.hp,
     morale: spec.maxMorale,
     down: false,
     bound: 0,
@@ -158,8 +172,8 @@ function makeUnit(spec: UnitSpec): Unit {
     item: spec.item ?? null,
     carrying: null,
     carriedBy: spec.carriedBy ?? null,
-    moved: false,
-    acted: false,
+    moved: spec.moved ?? false,
+    acted: spec.acted ?? false,
     cd: {},
     gone: null,
   };
@@ -189,13 +203,10 @@ export function undoPerRound(kind: BattleKind, difficulty: Difficulty): number {
   return kind === 'tutorial' ? 99 : LUCK.undo[difficulty];
 }
 
-/** 돌파전 평가(설계서 6.5): 4턴 안 · 연쇄 2 이상 · 아군 피해 4 이하 — 셋 다면 S, 둘이면 A */
-export function rankOf(s: BattleState, maxRounds: number): Rank {
-  let pts = 0;
-  if (s.round <= maxRounds - 2) pts += 1;
-  if (s.stats.maxChain >= 2) pts += 1;
-  if (s.stats.allyDamage <= 4) pts += 1;
-  return pts >= 3 ? 'S' : pts === 2 ? 'A' : 'B';
+/** 별(설계서 16.6): 이기면 1, 도전 과제마다 1 */
+export function starsOf(map: MapDef, s: BattleState): { stars: number; checks: ChallengeCheck[] } {
+  const checks = (map.challenges ?? []).map((ch) => ({ text: ch.text, ok: ch.ok(s) }));
+  return { stars: 1 + checks.filter((c) => c.ok).length, checks };
 }
 
 /**
@@ -313,8 +324,10 @@ export class Battle {
   undo(): boolean {
     if (!this.canUndo()) return false;
     const left = this.s.undoLeft;
+    const undos = this.s.stats.undos + 1;
     this.s = JSON.parse(this.history.pop()!) as BattleState;
     this.s.undoLeft = left - 1;
+    this.s.stats.undos = undos;
     this.lastActor = null;
     return true;
   }
@@ -389,7 +402,9 @@ export class Battle {
   }
 
   private warnEvent(c: Ctx): void {
-    this.s.nextEvent = rollEvent(this.s, this.map.events);
+    // 물이 차오르는 판(T03)은 정해진 대로, 난이도와 상관없이 한 턴 전에 알린다
+    const flood = this.map.flood?.find((f) => f.round === this.s.round);
+    this.s.nextEvent = flood ? { kind: 'flood', tiles: flood.tiles.map((p) => ({ ...p })) } : rollEvent(this.s, this.map.events);
     if (this.s.nextEvent) c.emit({ t: 'warn', event: this.s.nextEvent });
   }
 
@@ -405,9 +420,9 @@ export class Battle {
         ? { win: false, code: 0, title: '모두 쓰러졌다', text: '처음부터 다시 해 보자.' }
         : this.map.check(this.s, when, c);
     if (!result) return;
-    if (result.win && this.s.kind === 'breakthrough' && this.map.maxRounds) result.rank = rankOf(this.s, this.map.maxRounds);
     this.s.result = result;
     this.s.phase = 'done';
+    if (result.win) Object.assign(result, starsOf(this.map, this.s));
   }
 
   hint(): string | null {

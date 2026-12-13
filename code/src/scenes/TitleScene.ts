@@ -4,7 +4,7 @@ import { playBgm } from '../audio';
 import { BATTLES } from '../battle/maps';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH, VERSION } from '../config';
 import { DEFENSES } from '../defense/maps';
-import { battleRecord, markArtSeen } from '../game/bookshelf';
+import { battleRecord, markArtSeen, starText } from '../game/bookshelf';
 import { formatPlayTime, loadSave } from '../game/save';
 import { activeSlot } from '../game/storage';
 import { DIFFICULTY_NAMES, fxOn, getOptions } from '../options';
@@ -168,7 +168,7 @@ export class TitleScene extends Phaser.Scene {
     );
     const record = (id: string) => {
       const r = battleRecord(id);
-      return r ? `이김 ${r.wins}${r.best ? ` · 최고 ${r.best}` : ''}` : '';
+      return r ? `이김 ${r.wins}${r.best ? ` · ${starText(r.best)}` : ''}` : '';
     };
     type Go = [string, string, object];
     const go = ([, scene, data]: Go) => this.leave(() => this.scene.start(scene, data));
@@ -195,16 +195,50 @@ export class TitleScene extends Phaser.Scene {
         `마왕 프롤로그 · 디펜스전(린덴차인의 자리)  ${record('D02')}`,
         (['후방', '곁', '선봉'] as const).map((label, n): Go => [label, 'Defense', { id: 'D02', from: 'practice', extra: { linden: n } }]),
       ],
+      [
+        `B04 「${BATTLES.B04.name}」`,
+        `13장 · 퍼즐전(세 용사를 한꺼번에)  ${record('B04')}`,
+        (['뛰어듦', '읽음'] as const).map((label, n): Go => [label, 'Battle', { id: 'B04', from: 'practice', extra: { read: n } }]),
+      ],
+      [
+        `B05 「${BATTLES.B05.name}」`,
+        `만약 · 돌파전(고른 장갑 기술)  ${record('B05')}`,
+        (['돌', '허리띠'] as const).map((label, n): Go => [label, 'Battle', { id: 'B05', from: 'practice', extra: { skill: n + 1 } }]),
+      ],
+      [`T03 「${BATTLES.T03.name}」`, `만약 · 퍼즐(차오르는 물)  ${record('T03')}`, [['시작', 'Battle', { id: 'T03', from: 'practice' }]]],
+      ['MG04 「야영지 고르기」', '17장 · 미니게임(동료의 말)', [['시작', 'Camp', { from: 'practice' }]]],
     ];
-    rows.forEach(([title, note, launches], i) => {
-      const y = H / 2 - 246 + i * 61;
-      root.add(addText(this, W / 2 - 410, y - 16, title, { size: 'small', bold: true }));
-      root.add(addText(this, W / 2 - 410, y + 12, note, { size: 'tiny', color: COLORS.silver }));
-      launches.forEach((launch, k) => {
-        const x = W / 2 + 410 - (launches.length - 1 - k) * 124 - 56;
-        root.add(addButton(this, x, y, launch[0], () => go(launch), { width: 112, height: 50, size: 'tiny', highlight: launches.length === 1 }));
+    const PER = 9;
+    const page = this.add.container(0, 0);
+    root.add(page);
+    let at = 0;
+    const draw = () => {
+      page.removeAll(true);
+      rows.slice(at, at + PER).forEach(([title, note, launches], i) => {
+        const y = H / 2 - 246 + i * 61;
+        page.add(addText(this, W / 2 - 410, y - 16, title, { size: 'small', bold: true }));
+        page.add(addText(this, W / 2 - 410, y + 12, note, { size: 'tiny', color: COLORS.silver }));
+        launches.forEach((launch, k) => {
+          const x = W / 2 + 410 - (launches.length - 1 - k) * 124 - 56;
+          page.add(addButton(this, x, y, launch[0], () => go(launch), { width: 112, height: 50, size: 'tiny', highlight: launches.length === 1 }));
+        });
       });
-    });
+    };
+    draw();
+    if (rows.length > PER) {
+      root.add(
+        addButton(this, W / 2 - 260, H / 2 + 316, '◀ 앞 쪽', () => {
+          at = Math.max(0, at - PER);
+          draw();
+        }, { width: 180, height: 50, size: 'tiny' }),
+      );
+      root.add(
+        addButton(this, W / 2 + 260, H / 2 + 316, '다음 쪽 ▶', () => {
+          if (at + PER < rows.length) at += PER;
+          draw();
+        }, { width: 180, height: 50, size: 'tiny' }),
+      );
+    }
     root.add(addButton(this, W / 2, H / 2 + 316, '닫기', () => root.destroy(), { width: 220, height: 50, sfx: 'ui.back' }));
   }
 }

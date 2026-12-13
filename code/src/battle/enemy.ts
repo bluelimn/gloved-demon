@@ -20,7 +20,7 @@ import {
   terrainAt,
   unitAt,
 } from './board';
-import { Ctx, damage, damageProp, goAway, LUCK } from './rules';
+import { Ctx, damage, damageProp, goAway, knockDown, LUCK, propIntoHole } from './rules';
 import { PROPS, type AttackShape, type BattleState, type BoardEvent, type BoardEventKind, type Dir, type Intent, type ItemKind, type Pos, type Unit } from './types';
 
 /** 공격 모양이 덮는 칸(벽과 판 밖은 뺀다). line 은 가까운 칸부터. */
@@ -100,12 +100,13 @@ function planOne(c: Ctx, e: Unit, danger: Set<string>): Intent | null {
         });
         if (friendly) continue;
         const allyHits = tiles.filter((p) => unitAt(s, p)?.side === 'ally').length;
-        const score = (path.length - 1) * 10 + (danger.has(posKey(at)) ? 40 : 0) - allyHits * 3 + idx(s, at) * 0.001;
+        let score = (path.length - 1) * 10 + (danger.has(posKey(at)) ? 40 : 0) + stonesOn(s, path) * 40 - allyHits * 3 + idx(s, at) * 0.001;
+        if (ai.flank && behind(s, e, at, target)) score -= 30;
         if (!best || score < best.score) best = { path, d, tiles, score };
       }
     }
     if (best) {
-      moveAlong(c, e, best.path);
+      if (!walk(c, e, best.path)) return null;
       const tiles = shapeTiles(s, e.pos, best.d, ai.shape);
       return { by: e.id, shape: ai.shape, dir: best.d, tiles, dmg: Math.max(1, ai.dmg + LUCK.enemyDmg[s.difficulty]), target: target.id };
     }
@@ -116,15 +117,46 @@ function planOne(c: Ctx, e: Unit, danger: Set<string>): Intent | null {
     let bestScore = Infinity;
     for (const path of spots.values()) {
       const at = path[path.length - 1];
-      const score = floorDistance(s, at, goal.pos) * 10 + (path.length - 1) + (danger.has(posKey(at)) ? 40 : 0) + idx(s, at) * 0.001;
+      const score = floorDistance(s, at, goal.pos) * 10 + (path.length - 1) + (danger.has(posKey(at)) ? 40 : 0) + stonesOn(s, path) * 40 + idx(s, at) * 0.001;
       if (score < bestScore) {
         bestScore = score;
         bestPath = path;
       }
     }
-    if (bestPath) moveAlong(c, e, bestPath);
+    if (bestPath) walk(c, e, bestPath);
   }
   return null;
+}
+
+/** 길에 깔린 돌(첫 칸은 빼고) */
+function stonesOn(s: BattleState, path: Pos[]): number {
+  if (!s.stones?.length) return 0;
+  return path.slice(1).filter((p) => s.stones.some((q) => same(p, q))).length;
+}
+
+/** at 에서 치면 노린 사람의 등 뒤인가: 그 사람에게 가장 가까이 맞선 다른 적의 반대편 */
+function behind(s: BattleState, e: Unit, at: Pos, target: Unit): boolean {
+  const others = enemies(s).filter((o) => o.id !== e.id && onBoard(o) && dist(o.pos, target.pos) <= 2);
+  if (!others.length) return false;
+  const front = others.sort((a, b) => dist(a.pos, target.pos) - dist(b.pos, target.pos))[0];
+  const vx = target.pos.x - front.pos.x;
+  const vy = target.pos.y - front.pos.y;
+  return (at.x - target.pos.x) * vx + (at.y - target.pos.y) * vy > 0;
+}
+
+/** 길을 따라 걷는다. 흩뿌린 돌을 밟으면 그 자리에서 걸려 넘어지고(돌은 흩어진다) false */
+function walk(c: Ctx, e: Unit, path: Pos[]): boolean {
+  const s = c.s;
+  const k = s.stones?.length ? path.findIndex((p, i) => i > 0 && s.stones.some((q) => same(p, q))) : -1;
+  if (k < 0) {
+    moveAlong(c, e, path);
+    return true;
+  }
+  moveAlong(c, e, path.slice(0, k + 1));
+  s.stones = s.stones.filter((q) => !same(q, e.pos));
+  c.emit({ t: 'trip', id: e.id, at: { ...e.pos } });
+  knockDown(c, e);
+  return false;
 }
 
 function moveAlong(c: Ctx, e: Unit, path: Pos[]): void {
@@ -173,6 +205,11 @@ export function planEnemies(c: Ctx): void {
     if (e.bound > 0) {
       e.bound -= 1;
       c.emit({ t: 'text', at: { ...e.pos }, text: '묶여 있다' });
+      continue;
+    }
+    if (e.down) {
+      // 넘어짐이 두 턴 가는 판(B04 「이야기」): 아직 일어나지 못했다
+      c.emit({ t: 'text', at: { ...e.pos }, text: '아직 넘어져 있다' });
       continue;
     }
     const intent = planOne(c, e, danger);
@@ -224,6 +261,8 @@ export function executeEnemies(c: Ctx): void {
   s.intents = [];
   for (const e of enemies(s)) {
     if (e.down) {
+      e.downLeft = (e.downLeft ?? 1) - 1;
+      if (e.downLeft > 0) continue;
       e.down = false;
       c.emit({ t: 'standup', id: e.id });
     }
@@ -244,6 +283,7 @@ export function rollEvent(s: BattleState, rule: EventRule | undefined): BoardEve
   if (!rule || !LUCK.events[s.difficulty]) return null;
   if (roll(s.seed, s.round, 'event') >= rule.chance) return null;
   const kind = rule.kinds[Math.floor(roll(s.seed, s.round, 'event-kind') * rule.kinds.length)];
+  if (kind === 'flood') return null;
   const want = kind === 'collapse' ? 'roof' : 'tent';
   const marked: Pos[] = [];
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (markAt(s, { x, y }) === want) marked.push({ x, y });
@@ -255,10 +295,22 @@ export function rollEvent(s: BattleState, rule: EventRule | undefined): BoardEve
   return { kind, tiles };
 }
 
-/** 예고된 판 사건이 일어난다: 그 칸에 있는 누구든 1 피해. 무너진 지붕은 잔해를 남긴다. */
+/** 예고된 판 사건이 일어난다: 그 칸에 있는 누구든 1 피해. 무너진 지붕은 잔해를 남긴다. 물은 빈 땅을 덮는다(사물은 다리가 되거나 가라앉는다). */
 export function applyEvent(c: Ctx, ev: BoardEvent): void {
   const s = c.s;
   c.emit({ t: 'event', event: ev });
+  if (ev.kind === 'flood') {
+    for (const p of ev.tiles) {
+      // 사람이 버티고 선 칸은 이번에는 덮지 못한다
+      if (!inBounds(s, p) || unitAt(s, p) || terrainAt(s, p) === 'wall' || terrainAt(s, p) === 'bridge') continue;
+      s.terrain[idx(s, p)] = 'water';
+      s.items = s.items.filter((i) => !same(i.pos, p));
+      s.stones = (s.stones ?? []).filter((q) => !same(q, p));
+      const o = propAt(s, p);
+      if (o) propIntoHole(c, o, p);
+    }
+    return;
+  }
   for (const p of ev.tiles) {
     const u = unitAt(s, p);
     if (u) damage(c, u, 1);

@@ -5,7 +5,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { Defense, DEF } from '../defense/engine';
 import { DEFENSES } from '../defense/maps';
 import { ABILITIES, FOES, TOWERS, type AbilityId, type Ally, type Barricade, type DefFx, type Foe, type Pt, type SpotDef, type Tower, type TowerKind, type Zone } from '../defense/types';
-import { recordBattle } from '../game/bookshelf';
+import { recordBattle, starText } from '../game/bookshelf';
 import { DIFFICULTY_NAMES, fxOn, getOptions, setOptions } from '../options';
 import { burst } from '../ui/ambience';
 import { addButton } from '../ui/button';
@@ -1082,13 +1082,14 @@ export class DefenseScene extends Phaser.Scene {
     this.bar.removeAll(true);
     const d = this.d;
     if (r.win) {
-      recordBattle(this.launch.id, r.code, r.rank);
+      recordBattle(this.launch.id, r.code, r.stars);
       playBgm(null);
       await (d.map.winFx === 'sword' ? this.swordBreaks() : this.spiritsFall());
       const lost = d.lost.length ? ` · 쓰러진 이: ${d.lost.map((id) => this.allyName(id)).join(', ')}` : '';
-      const detail = `${r.text}\n평가 ${r.rank} · 남은 내구도 ${d.goalHp} / ${d.goalMax} · 세운 탑 ${d.stats.built} · 강화 ${d.stats.upgrades} · 손 ${d.stats.casts}${lost}`;
+      const checks = (r.checks ?? []).map((c) => `${c.ok ? '✓' : '·'} ${c.text}`).join('   ');
+      const detail = `${r.text}\n${starText(r.stars)}  ✓ 이기기   ${checks}\n남은 내구도 ${d.goalHp} / ${d.goalMax} · 세운 탑 ${d.stats.built} · 강화 ${d.stats.upgrades} · 손 ${d.stats.casts}${lost}`;
       resultPanel(this, '디펜스전 승리', r.title, detail, [
-        ['계속', () => returnToStory(this, this.launch.from, { id: this.launch.id, code: r.code, rank: r.rank } satisfies BattleOutcome)],
+        ['계속', () => returnToStory(this, this.launch.from, { id: this.launch.id, code: r.code, stars: r.stars } satisfies BattleOutcome)],
       ]);
       return;
     }

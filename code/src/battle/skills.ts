@@ -1,4 +1,4 @@
-import { ALL_DIRS, dirTo, dist, getUnit, inBounds, isOpen, onBoard, propAt, sides, step, terrainAt, unitAt } from './board';
+import { ALL_DIRS, dirTo, dist, getUnit, inBounds, isFloor, isOpen, onBoard, propAt, sides, step, terrainAt, unitAt } from './board';
 import {
   Ctx,
   critFor,
@@ -73,6 +73,21 @@ export const SKILLS: Record<SkillId, SkillMeta> = {
     ult: true,
   },
   shoot: { name: '활쏘기', desc: '한 줄 4칸 안, 처음 닿는 적에게 1 피해.' },
+  hook: {
+    name: '도르래 갈고리',
+    desc: '곁의 도르래 밧줄을 세게 당긴다. 갈고리가 금빛 점선 줄을 휩쓸어, 그 줄의 적은 1 피해 + 넘어짐. 2턴 쉰다.',
+    cooldown: 2,
+  },
+  scatter: {
+    name: '돌 흩뿌리기',
+    desc: '한 줄 2~3칸 앞에 둥근 돌을 흩뿌린다. 그 칸과 양옆에 돌이 깔리고, 그 자리의 적은 넘어진다(가운데는 1 피해 더). 돌 깔린 칸에 들어선 적은 걸려 넘어진다.',
+    glove: true,
+    cooldown: 1,
+  },
+  grab: { name: '허리띠 잡아채기', desc: '곁의 적의 허리띠를 붙잡아 옆으로 잡아채 넘어뜨린다. 무언가에 부딪히면 1 피해 더.', glove: true, second: '넘어뜨릴 쪽' },
+  tow: { name: '밧줄 던지기', desc: '3칸 안 한 줄에 선, 업을 수 있는 동료에게 밧줄을 던져 2칸 끌어온다. 사이의 물은 끌려서 건넌다.', cooldown: 1 },
+  roll: { name: '굴리기', desc: '곁의 통나무 · 통 · 바퀴를 굴린다(막힐 때까지). 물에 빠진 통나무는 다리가 된다.' },
+  chop: { name: '도끼 자루', desc: '곁의 적을 도끼 자루로 후려 넘어뜨린다. 1 피해.' },
   'item.pickaxe': { name: '곡괭이', desc: '(주운 것, 한 번) 곁의 적을 걸어 넘어뜨리고 1 피해.' },
   'item.rope': { name: '밧줄', desc: '(주운 것, 한 번) 3칸 안 한 줄의 적을 1칸 끌어당기고 넘어뜨린다.' },
   'item.shovel': { name: '삽', desc: '(주운 것, 한 번) 곁의 적에게 흙을 끼얹어 이번 공격을 막는다.' },
@@ -135,6 +150,22 @@ function lineEnemies(s: BattleState, p: Pos, r: number, minDist = 1): Pos[] {
 }
 
 const liftables = (s: BattleState, p: Pos): Pos[] => adjacent(s, p).filter((q) => PROPS[propAt(s, q)?.kind ?? 'rock'].lift && !!propAt(s, q));
+
+/** 도르래 갈고리가 휩쓰는 줄(판의 hook 표시) */
+export function hookTiles(s: BattleState): Pos[] {
+  const out: Pos[] = [];
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.marks[y * s.w + x] === 'hook') out.push({ x, y });
+  return out;
+}
+
+/** 밧줄로 끌려와 내려설 칸: back 쪽 2칸(안 되면 1칸) 중 설 수 있는 빈칸. 사이의 물은 끌려서 건넌다 */
+function towLanding(s: BattleState, from: Pos, back: Dir): Pos | null {
+  const one = step(from, back);
+  const two = step(from, back, 2);
+  const passable = (p: Pos) => inBounds(s, p) && terrainAt(s, p) !== 'wall' && !propAt(s, p) && !unitAt(s, p);
+  if (passable(one) && isOpen(s, two)) return two;
+  return isOpen(s, one) ? one : null;
+}
 
 /** 둘레 8칸(벽은 빼고) */
 export const ring8 = (s: BattleState, p: Pos): Pos[] => {
@@ -242,6 +273,7 @@ export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
     case 'pull':
       return T(lineEnemies(s, here, 3, 2));
     case 'trip':
+    case 'chop':
     case 'item.pickaxe':
     case 'wind':
     case 'bash':
@@ -251,6 +283,42 @@ export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
       return ring8(s, here).some((q) => !!enemyAt(s, q)) ? [{ at: { ...here } }] : [];
     case 'shoot':
       return T(lineEnemies(s, here, 4));
+    case 'hook': {
+      const pulley = adjacent(s, here).find((q) => propAt(s, q)?.kind === 'pulley');
+      return pulley && hookTiles(s).length ? T([pulley]) : [];
+    }
+    case 'scatter': {
+      const out: Pos[] = [];
+      for (const d of ALL_DIRS) {
+        for (let k = 1; k <= 3; k++) {
+          const q = step(here, d, k);
+          if (!inBounds(s, q) || terrainAt(s, q) === 'wall') break;
+          if (k >= 2 && isFloor(terrainAt(s, q)) && !propAt(s, q) && unitAt(s, q)?.side !== 'ally') out.push(q);
+        }
+      }
+      return T(out);
+    }
+    case 'grab':
+      return adjacent(s, here)
+        .filter((q) => !!enemyAt(s, q))
+        .map((at) => ({ at, to: deflectSpots(s, here, at) }))
+        .filter((t) => t.to.length > 0);
+    case 'tow': {
+      const out: Pos[] = [];
+      for (const d of ALL_DIRS) {
+        for (let k = 1; k <= 3; k++) {
+          const q = step(here, d, k);
+          if (!inBounds(s, q) || terrainAt(s, q) === 'wall' || propAt(s, q)) break;
+          const a = unitAt(s, q);
+          if (!a) continue;
+          if (k >= 2 && a.side === 'ally' && a.carryable && towLanding(s, q, ((d + 2) % 4) as Dir)) out.push(q);
+          break;
+        }
+      }
+      return T(out);
+    }
+    case 'roll':
+      return T(adjacent(s, here).filter((q) => !!propAt(s, q) && PROPS[propAt(s, q)!.kind].rolls));
     case 'item.shovel':
       return T(adjacent(s, here).filter((q) => {
         const e = enemyAt(s, q);
@@ -400,6 +468,7 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
       break;
     }
     case 'trip':
+    case 'chop':
     case 'item.pickaxe': {
       if (!foe) break;
       damage(c, foe, 1, { crit: critFor(c) });
@@ -491,6 +560,53 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
         if (e && e.side === 'enemy') damage(c, e, dmg, { crit: critFor(c) });
       }
       s.momentum = 0;
+      break;
+    }
+    case 'hook': {
+      // 원작 13장: 소엔이 밧줄을 당기고, 갈고리가 정해진 줄을 휩쓴다
+      const tiles = hookTiles(s);
+      c.emit({ t: 'sweep', id: u.id, tiles });
+      for (const q of tiles) {
+        const e = enemyAt(s, q);
+        if (!e) continue;
+        damage(c, e, 1, { crit: critFor(c) });
+        knockDown(c, e);
+      }
+      break;
+    }
+    case 'scatter': {
+      if (d === null) break;
+      const boost = crest();
+      const tiles = [at, ...sides(d).map((sd) => step(at, sd))].filter((q) => inBounds(s, q) && isFloor(terrainAt(s, q)) && !propAt(s, q));
+      s.stones = [...(s.stones ?? []).filter((q) => !tiles.some((t) => t.x === q.x && t.y === q.y)), ...tiles.map((q) => ({ ...q }))];
+      c.emit({ t: 'stones', id: u.id, tiles: tiles.map((q) => ({ ...q })) });
+      for (const q of tiles) {
+        const e = enemyAt(s, q);
+        if (!e) continue;
+        if (q === at) damage(c, e, 1 + (boost ? 1 : 0), { crit: critFor(c) });
+        knockDown(c, e);
+      }
+      break;
+    }
+    case 'grab': {
+      if (!foe || !to) break;
+      const sd = dirTo(at, to);
+      if (sd !== null) pushUnit(c, foe, sd, crest() ? 2 : 1, 1, true);
+      break;
+    }
+    case 'tow': {
+      const a = unitAt(s, at);
+      if (!a || d === null) break;
+      const land = towLanding(s, a.pos, ((d + 2) % 4) as Dir);
+      if (!land) break;
+      const from = { ...a.pos };
+      a.pos = land;
+      c.emit({ t: 'tow', id: a.id, from, to: { ...land } });
+      break;
+    }
+    case 'roll': {
+      const o = propAt(s, at);
+      if (o && d !== null) pushProp(c, o, d, 1);
       break;
     }
   }
