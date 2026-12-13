@@ -33,6 +33,15 @@ export const NAMES: NameEntry[] = [
   { id: 'kruk', name: '크룩', about: '오크 숲의 젊은 오크. 아무도 부르지 않을 이름.', where: '아서 외전' },
   { id: 'valen', name: '발렌', about: '전설의 검을 든 인간의 용사. 그 밤, 검이 부러졌다.', where: '마왕 프롤로그' },
   { id: 'linden', name: '린덴차인', about: '인간의 얼굴을 한 정찰 가문의 부부.', where: '마왕 프롤로그' },
+  { id: 'dwik', name: '드위크', about: '여섯 중 홀로 남은 드워프. 도끼보다 무거운 것을 짊어지고 걷는다.', where: '14장' },
+  { id: 'hag', name: '하그', about: '드워프 부대장. 방패를 든 자. 마지막까지 앞에 섰다.', where: '14장 · 다섯 개의 무덤' },
+  { id: 'marde', name: '마르데', about: '광맥을 읽는 드워프 학자. 그 광맥을 캐서는 안 된다고 한 사람.', where: '14장 · 다섯 개의 무덤' },
+  { id: 'skal', name: '스칼', about: '쌍도끼를 쓰던 드워프. 웃음소리가 돌벽에 오래 울렸다고 한다.', where: '14장 · 다섯 개의 무덤' },
+  { id: 'tun', name: '툰', about: '가장 어린 드워프. 드위크와 같은 마을에서 자랐다.', where: '14장 · 다섯 개의 무덤' },
+  { id: 'kvel', name: '크벨', about: '드워프 정찰병. 땅 위의 길을 가장 잘 알았다.', where: '14장 · 다섯 개의 무덤' },
+  { id: 'roi', name: '로이', about: '도렌하튼 장터에서 엄마를 잃어버린 아이. 망토 쓴 손을 겁내지 않았다.', where: '15장 · 사건 카드' },
+  { id: 'eiris', name: '에이리스', about: '또렷한 목소리의 엘프. 철을 녹이는 인간들의 연기를 쫓아 숲을 나왔다.', where: '16장' },
+  { id: 'sam', name: '샘', about: '맨발의 호빗. 무엇이든 묻고, 무엇이든 자루에 담는다.', where: '16장' },
 ];
 
 export interface LoreEntry {
@@ -56,6 +65,12 @@ export const LORE: LoreEntry[] = [
   { id: 'valen_house', title: '발렌 가문', text: '자플랜의 이름난 용사 가문. 저택의 긴 회랑에 부러진 검 하나가 걸려 있다.', chapter: 'arthur_p' },
   { id: 'morhan', title: '모르한', text: '마족의 성. 백여 년 전, 그 서문 앞에 인간의 대군이 왔다.', chapter: 'maou_p1' },
   { id: 'song', title: '「왕이 홀로 선 밤」', text: '마족이라면 누구나 아는 노래. 노래는 짧아야 오래 불린다.', chapter: 'maou_p2' },
+  { id: 'dwarf_city', title: '드워프의 땅속 도시', text: '인간이 다른 모두를 밀어낼 때, 드워프는 숨지 않고 땅을 팠다. 인간이 모르는 깊이에 그들의 도시가 있다고 한다.', chapter: 'ch12' },
+  { id: 'grey_vein', title: '회색 광맥', text: '드워프의 도시 근처까지 뻗은 깊은 광맥. 드워프 학자들도 손대지 말라고 한 것. 사람을 마르게 하는 회색과 닮았다.', chapter: 'ch14' },
+  { id: 'dorenhatten', title: '도렌하튼', text: '자플랜 변경의 마을. 붉은 기와, 낮은 돌담, 빨래가 널린 골목. 차일이 처음 본 「평범한」 인간의 마을.', chapter: 'ch15' },
+  { id: 'sanctuary', title: '성역 동맹', text: '자플랜 · 카르소 · 벨류엔 세 나라가 함께 만든 무언가. 마족과 「다른 것들」로부터 인간을 지킨다는 명분으로 움직인다고 한다.', chapter: 'ch15' },
+  { id: 'licence', title: '용사의 자격증', text: '시장에서 들은 말. 전공을 인정받는 표식인데, 그게 있으면 더 강해진다고들 한다. 마법인지 장비인지는 아무도 모른다.', chapter: 'ch15' },
+  { id: 'elf_dwarf', title: '엘프와 드워프', text: '처음 봐도 서로 날을 세운다. 소엔의 말로는 「그게 기본값」. 둘 다 자기 방식이 최고라고 믿는다 — 그게 제일 닮은 점이다.', chapter: 'ch17' },
 ];
 
 export const SONGS: Record<BgmKey, { title: string; where: string }> = {

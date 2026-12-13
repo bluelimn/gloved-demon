@@ -149,12 +149,23 @@ export class CollectionScene extends Phaser.Scene {
       }
       this.body!.add(addText(this, x, y + 96, known ? artLabel(key) : '아직 보지 못한 그림', { size: 'tiny', color: known ? COLORS.text : COLORS.dim, originX: 0.5 }));
     });
-    if (pages > 1) {
-      this.body!.add(addButton(this, W / 2 - 150, 640, '◀', () => this.turn(-1, pages), { width: 90, height: 48, disabled: this.page === 0 }));
-      this.body!.add(addText(this, W / 2, 640, `${this.page + 1} / ${pages}`, { size: 'small', color: COLORS.silver, originX: 0.5, originY: 0.5 }));
-      this.body!.add(addButton(this, W / 2 + 150, 640, '▶', () => this.turn(1, pages), { width: 90, height: 48, disabled: this.page >= pages - 1 }));
-    }
+    if (pages > 1) this.pager(pages, 640);
     trimTextures(this, onPage);
+  }
+
+  /** 쪽 넘김(◀ n / m ▶) */
+  private pager(pages: number, y: number): void {
+    this.body!.add(addButton(this, W / 2 - 150, y, '◀', () => this.turn(-1, pages), { width: 90, height: 48, disabled: this.page === 0 }));
+    this.body!.add(addText(this, W / 2, y, `${this.page + 1} / ${pages}`, { size: 'small', color: COLORS.silver, originX: 0.5, originY: 0.5 }));
+    this.body!.add(addButton(this, W / 2 + 150, y, '▶', () => this.turn(1, pages), { width: 90, height: 48, disabled: this.page >= pages - 1 }));
+  }
+
+  /** 한 쪽에 per 개씩: 이 쪽에 들어갈 것과 쪽 수 */
+  private slice<T>(list: T[], per: number): { items: T[]; pages: number; first: number } {
+    const pages = Math.max(1, Math.ceil(list.length / per));
+    this.page = Math.min(this.page, pages - 1);
+    const first = this.page * per;
+    return { items: list.slice(first, first + per), pages, first };
   }
 
   private turn(dir: -1 | 1, pages: number): void {
@@ -200,7 +211,8 @@ export class CollectionScene extends Phaser.Scene {
   private drawNames(): void {
     const known = shelfSnapshot().names;
     this.count.setText(`부른 이름 ${NAMES.filter((n) => known.includes(n.id)).length} / ${NAMES.length}`);
-    NAMES.forEach((n, i) => {
+    const { items, pages } = this.slice(NAMES, 16);
+    items.forEach((n, i) => {
       const x = 175 + (i % 4) * 310;
       const y = 200 + Math.floor(i / 4) * 128;
       const has = known.includes(n.id);
@@ -217,6 +229,7 @@ export class CollectionScene extends Phaser.Scene {
         this.body!.add(addText(this, x, y + 38, '— 아직 부르지 못한 이름 —', { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5 }));
       }
     });
+    if (pages > 1) this.pager(pages, H - 44);
   }
 
   // ───────── 사전 ─────────
@@ -225,7 +238,8 @@ export class CollectionScene extends Phaser.Scene {
     const cleared = shelfSnapshot().cleared;
     const open = (chapter: string) => cleared.includes(chapter);
     this.count.setText(`열린 항목 ${LORE.filter((l) => open(l.chapter)).length} / ${LORE.length}`);
-    LORE.forEach((l, i) => {
+    const { items, pages } = this.slice(LORE, 12);
+    items.forEach((l, i) => {
       const x = 230 + (i % 3) * 410;
       const y = 200 + Math.floor(i / 3) * 128;
       const has = open(l.chapter);
@@ -237,5 +251,6 @@ export class CollectionScene extends Phaser.Scene {
         this.body!.add(addText(this, x, y, '???', { size: 'heading', color: COLORS.dim, originX: 0.5, originY: 0.5 }));
       }
     });
+    if (pages > 1) this.pager(pages, H - 44);
   }
 }

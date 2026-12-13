@@ -15,6 +15,13 @@
   "cg.ch11": { "kind": "cg", "art": "cg.ch11" },
   "cg.ch06b": { "kind": "cg", "art": "cg.ch06b" },
   "cg.ch10b": { "kind": "cg", "art": "cg.ch10b" },
+  "cg.ch12": { "kind": "cg", "art": "cg.ch12" },
+  "cg.ch13": { "kind": "cg", "novel": "13.png" },
+  "cg.ch14": { "kind": "cg", "art": "cg.ch14" },
+  "cg.ch16": { "kind": "cg", "art": "cg.ch16" },
+  "cg.ch17": { "kind": "cg", "novel": "17.png" },
+  "cg.ch14b": { "kind": "cg", "art": "cg.ch14b" },
+  "cg.ch16b": { "kind": "cg", "art": "cg.ch16b" },
   "cg.arthur_p1": { "kind": "cg", "art": "cg.arthur_p1" },
   "cg.arthur_p2": { "kind": "cg", "art": "cg.arthur_p2" },
   "cg.arthur_p3": { "kind": "cg", "art": "cg.arthur_p3" },
@@ -28,6 +35,9 @@
   "bg.zaflan_camp": { "kind": "bg", "art": "bg.zaflan_camp" },
   "bg.orc_forest": { "kind": "bg", "art": "bg.orc_forest" },
   "bg.morhan_wall": { "kind": "bg", "art": "bg.morhan_wall" },
+  "bg.quarry": { "kind": "bg", "art": "bg.quarry" },
+  "bg.dorenhatten": { "kind": "bg", "art": "bg.dorenhatten" },
+  "bg.zaflan_far": { "kind": "bg", "art": "bg.zaflan_far" },
 
   "portrait.chail.base": { "kind": "portrait", "art": "portrait.chail.base" },
   "portrait.chail.smile": { "kind": "portrait", "art": "portrait.chail.smile", "alphaFrom": "portrait.chail.base" },
@@ -56,6 +66,13 @@
   "portrait.linden_father.base": { "kind": "portrait", "art": "portrait.linden_father.base" },
   "portrait.linden_mother.base": { "kind": "portrait", "art": "portrait.linden_mother.base" },
   "portrait.valen_elder.base": { "kind": "portrait", "art": "portrait.valen_elder.base" },
+  "portrait.dwik.base": { "kind": "portrait", "art": "portrait.dwik.base" },
+  "portrait.dwik.sad": { "kind": "portrait", "art": "portrait.dwik.sad", "alphaFrom": "portrait.dwik.base" },
+  "portrait.dwik.smile": { "kind": "portrait", "art": "portrait.dwik.smile", "alphaFrom": "portrait.dwik.base" },
+  "portrait.eiris.base": { "kind": "portrait", "art": "portrait.eiris.base" },
+  "portrait.eiris.sharp": { "kind": "portrait", "art": "portrait.eiris.sharp", "alphaFrom": "portrait.eiris.base" },
+  "portrait.sam.base": { "kind": "portrait", "art": "portrait.sam.base" },
+  "portrait.sam.smile": { "kind": "portrait", "art": "portrait.sam.smile", "alphaFrom": "portrait.sam.base" },
 
   "portrait.set_heroes": {
     "kind": "sheet",
@@ -71,6 +88,19 @@
     "grid": [2, 2],
     "as": "portrait",
     "keys": ["portrait.orc_warrior.base", "portrait.orc_young.base", "portrait.demon_guard.base", "portrait.old_soldier.base"]
+  },
+  "portrait.set_quarry": {
+    "kind": "sheet",
+    "art": "portrait.set_quarry",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.hero_crow.base", "portrait.hero_club.base", "portrait.hero_dagger.base", "portrait.innkeeper.base"]
+  },
+  "prop.set_quarry": {
+    "kind": "sheet",
+    "art": "prop.set_quarry",
+    "grid": [3, 2],
+    "keys": ["prop.pulley", "prop.stones", "prop.block", "prop.barrow", "prop.hook", "prop.cairn"]
   },
   "prop.set_village": {
     "kind": "sheet",

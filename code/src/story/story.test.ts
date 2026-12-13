@@ -5,6 +5,7 @@ import { SFX_KEYS } from '../audio/sfx';
 import { BATTLES } from '../battle/maps';
 import { DEFENSES } from '../defense/maps';
 import { JOURNEYS, neighbors } from '../journey/maps';
+import { DECKS, deckOrder, drawCard } from './cards';
 import { actOf, ACTS, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, routeChapters, SHELF_VARS, type RouteId } from './routes';
 import { parseTags, StoryRunner, type Beat } from './runner';
 import { parseSpeaker } from './speakers';
@@ -63,13 +64,19 @@ function liveness(json: string, route: RouteId): (chapter: string) => string[] {
   const root = (JSON.parse(json) as { root: Json[] }).root;
   const named = root[root.length - 1] as Record<string, Json>;
   const order = routeChapters(route);
+  // 막 결산 매듭(act1_tally …)은 그 막의 마지막 장에서만 닿는다 — 다음 막에서는 그 변수들이 이미 다 쓰였다
+  const tallyAt = new Map<string, number>(
+    Object.values(ACTS)
+      .filter((a) => a.route === route)
+      .map((a) => [`${a.result}_tally`, order.indexOf(a.chapters[a.chapters.length - 1])] as const),
+  );
   const always = new Set<string>();
   const perChapter = order.map(() => new Set<string>());
   for (const [knot, body] of Object.entries(named)) {
     if (knot === 'global decl' || knot === '#f') continue;
     const reads = new Set<string>();
     collectReads(body, reads);
-    const at = order.indexOf(knot);
+    const at = tallyAt.get(knot) ?? order.indexOf(knot);
     for (const v of reads) (at >= 0 ? perChapter[at] : always).add(v);
   }
   const cache = new Map<string, string[]>();
@@ -96,6 +103,8 @@ interface Exploration {
   states: number;
   /** 들른 여정 노드 「지도:노드」 */
   journeyNodes: Set<string>;
+  /** 뽑힌 사건 카드 「묶음:번호」 */
+  cards: Set<string>;
   /** 대본이 이름 수첩에 새기는 이름 */
   names: Set<string>;
   /** 나온 줄(다른 눈을 본 뒤에만 보이는 줄을 찾는 데 쓴다) */
@@ -112,7 +121,7 @@ function exploreRoute(route: RouteId): Exploration {
   const json = ROUTES[route].json;
   const r = new StoryRunner(json);
   const liveAt = liveness(json, route);
-  const out: Exploration = { outcomes: new Set(), quoteCounts: [], unknownNames: [], states: 0, journeyNodes: new Set(), names: new Set(), texts: new Set(), errors: [] };
+  const out: Exploration = { outcomes: new Set(), quoteCounts: [], unknownNames: [], states: 0, journeyNodes: new Set(), cards: new Set(), names: new Set(), texts: new Set(), errors: [] };
   const bgm = new Set<string>([...BGM_KEYS, 'none']);
   const sfx = new Set<string>(SFX_KEYS);
   const fail = (msg: string) => out.errors.push(msg);
@@ -162,6 +171,10 @@ function exploreRoute(route: RouteId): Exploration {
         if (!JOURNEYS[id]) fail(`여정 지도 없음: ${id}`);
         else if (!JOURNEYS[id].nodes[String(r.getVar(varName))]) fail(`${varName} 가 ${id} 의 노드가 아님: ${String(r.getVar(varName))}`);
         break;
+      case 'card':
+        if (!DECKS[id]) fail(`사건 카드 묶음 없음: ${id}`);
+        if (!varName || r.getVar(varName) === undefined) fail(`사건 카드를 받을 변수 없음: ${varName}`);
+        break;
       case 'ending':
         if (ENDINGS[id]?.route !== route || ENDINGS[id].kind !== '이른 엔딩') fail(`엔딩 없음: ${id}`);
         break;
@@ -202,6 +215,12 @@ function exploreRoute(route: RouteId): Exploration {
       const next = neighbors(map, String(r.getVar(varName)), []).map((n) => n.id);
       for (const n of next) out.journeyNodes.add(`${id}:${n}`);
       return setTo(next);
+    }
+    if (b.name === 'card' && varName) {
+      // 게임은 저장본마다 섞인 순서로 겹치지 않게 뽑지만, 탐색은 어느 카드든 나올 수 있다고 본다
+      const all = [...Array(DECKS[id]?.cards.length ?? 0).keys()];
+      for (const i of all) out.cards.add(`${id}:${i}`);
+      return setTo(all);
     }
     return null;
   };
@@ -316,7 +335,10 @@ describe.each([
 
   it('대본이 이름 수첩에 새기는 이름(설계서 16.2)', () => {
     const expected: Record<RouteId, string[]> = {
-      chail: ['berk', 'dorin', 'grab', 'hashan', 'kardan', 'mork', 'nia', 'orban', 'pei', 'sarai', 'soen', 'tobi', 'twins'],
+      chail: [
+        'berk', 'dorin', 'dwik', 'eiris', 'grab', 'hag', 'hashan', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai', 'skal', 'soen',
+        'tobi', 'tun', 'twins',
+      ],
       arthur: ['kruk'],
       maou: ['linden', 'valen'],
     };
@@ -352,6 +374,58 @@ describe('차일 루트 대본', () => {
         expect(ex.journeyNodes.has(`${map.id}:${node}`), `${map.id}:${node}`).toBe(true);
       }
     }
+  });
+
+  it('사건 카드는 묶음의 모든 카드가 어느 갈래에선가 나온다(설계서 16.8)', () => {
+    const all = Object.entries(DECKS).flatMap(([id, d]) => d.cards.map((_, i) => `${id}:${i}`));
+    expect([...ex.cards].sort()).toEqual(all.sort());
+  });
+
+  it('2막 우회 갈래는 다음 장에서 합류하고, 거기서 얻는 인연은 원작 길보다 높지 않다(2막 문서 3절)', () => {
+    /** from 매듭에서 until 장이 시작될 때까지 모든 선택을 따라가, 큰 선택 변수 값마다 인연의 최댓값과 지나간 장을 모은다 */
+    const span = (from: string, until: string, choice: string, bonds: string[]) => {
+      const best = new Map<number, { bond: number[]; chapters: Set<string> }>();
+      const r = new StoryRunner(ROUTES.chail.json);
+      r.story.ChoosePathString(from);
+      const stack = [{ state: r.saveState(), chapters: [] as string[] }];
+      while (stack.length) {
+        const node = stack.pop()!;
+        r.loadState(node.state);
+        const chapters = [...node.chapters];
+        for (let guard = 0; guard < 2000; guard++) {
+          const b = r.next();
+          if (b.type === 'command' && b.name === 'chapter') {
+            if (b.args[0] === until) {
+              const k = Number(r.getVar(choice));
+              const got = best.get(k) ?? { bond: bonds.map(() => -99), chapters: new Set<string>() };
+              bonds.forEach((v, i) => (got.bond[i] = Math.max(got.bond[i], Number(r.getVar(v)))));
+              chapters.forEach((c) => got.chapters.add(c));
+              best.set(k, got);
+              break;
+            }
+            chapters.push(b.args[0]);
+          }
+          if (b.type === 'command' && (b.name === 'battle' || b.name === 'minigame') && b.args[1]) r.setVar(b.args[1], 1);
+          if (b.type === 'choices') {
+            const snap = r.saveState();
+            for (const c of b.choices) {
+              r.loadState(snap);
+              r.choose(c.index);
+              stack.push({ state: r.saveState(), chapters });
+            }
+            break;
+          }
+          if (b.type === 'end') break;
+        }
+      }
+      return best;
+    };
+    const dwik = span('ch14', 'ch15', 'c2_dwik', ['bond_dwik']);
+    expect([...dwik.get(2)!.chapters]).toContain('ch14b');
+    expect(dwik.get(2)!.bond[0]).toBeLessThan(dwik.get(1)!.bond[0]);
+    const elf = span('ch16', 'ch17', 'c2_elf', ['bond_eiris', 'bond_sam']);
+    expect([...elf.get(2)!.chapters]).toContain('ch16b');
+    elf.get(2)!.bond.forEach((v, i) => expect(v).toBeLessThan(elf.get(1)!.bond[i]));
   });
 
   it('카르단에게 원작대로 받아치면 「이름」이 오른다', () => {
@@ -420,6 +494,19 @@ describe('차일 루트 대본', () => {
     expect(songLine(true)).toBe(true);
     // 아서 외전을 본 사람의 줄도 어딘가의 갈래에 있다
     expect([...ex.texts].some((t) => t.includes('증표를 받아 본 사람'))).toBe(true);
+  });
+});
+
+describe('사건 카드 뽑기(설계서 16.8)', () => {
+  it('한 묶음 안에서는 겹치지 않고, 같은 변수는 다시 뽑아도 같은 카드, 저장본마다 순서가 다르다', () => {
+    const n = DECKS.town.cards.length;
+    const drawn: string[] = [];
+    const got = ['a', 'b', 'c', 'd', 'e'].map((v) => drawCard(1234, 'town', drawn, v));
+    expect(new Set(got).size).toBe(n);
+    expect(drawCard(1234, 'town', drawn, 'b')).toBe(got[1]);
+    expect(drawn).toEqual(['a', 'b', 'c', 'd', 'e']);
+    const orders = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => deckOrder(seed, 'town').join()));
+    expect(orders.size).toBeGreaterThan(3);
   });
 });
 

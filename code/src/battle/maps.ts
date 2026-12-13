@@ -478,7 +478,7 @@ const B04: MapDef = {
   },
 };
 
-/** B05 「혼자 남은 도끼」(만약 · 14장 우회 갈래): 밤길. 채석장의 용사 둘이 홀로 뒤따라오던 드위크를 덮친다. 되돌아가 둘의 버팀을 꺾는다 */
+/** B05 「혼자 남은 도끼」(만약 · 14장 우회 갈래): 밤길. 채석장에서 물러났던 용사 셋이 홀로 뒤따라오던 드위크를 덮친다. 되돌아가 셋의 버팀을 꺾는다 */
 const B05: MapDef = {
   id: 'B05',
   name: '혼자 남은 도끼',
@@ -486,7 +486,7 @@ const B05: MapDef = {
   place: '만약 · 도렌하튼 가는 밤길',
   backdrop: 'bg.forest_camp',
   bgm: 'battle',
-  objective: '4턴 안에 두 용사의 버팀을 꺾어 물러나게 한다 — 드위크가 쓰러지면 진다',
+  objective: '4턴 안에 세 용사의 버팀을 꺾어 물러나게 한다 — 드위크가 쓰러지면 진다',
   rows: [
     ',,H,,,,', //
     ',.....,',
@@ -518,10 +518,10 @@ const B05: MapDef = {
   ],
   check: (s, when) => {
     if (!enemies(s).length) {
-      return { win: true, code: 1, title: '용사 둘이 물러났다', text: '어둠 속으로 발소리가 멀어졌다. 드위크가 횃불을 다시 주워 들었다.' };
+      return { win: true, code: 1, title: '용사들이 물러났다', text: '어둠 속으로 발소리가 멀어졌다. 드위크가 횃불을 다시 주워 들었다.' };
     }
     if (when === 'roundEnd' && s.round >= 4) {
-      return { win: false, code: 0, title: '밤길을 지키지 못했다', text: '4턴 안에 두 용사를 물리치지 못했다. 처음부터 다시 해 보자.' };
+      return { win: false, code: 0, title: '밤길을 지키지 못했다', text: '4턴 안에 세 용사를 물리치지 못했다. 처음부터 다시 해 보자.' };
     }
     return null;
   },

@@ -10,6 +10,7 @@ import { forgetChapter, formatPlayTime, LOG_LIMIT, loadSave, storeSave, type Sav
 import { JOURNEYS } from '../journey/maps';
 import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
 import { actOf, chapterTitle, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, SHELF_VARS, type ActDef } from '../story/routes';
+import { DECKS, drawCard, type DeckDef } from '../story/cards';
 import { StoryRunner, type Beat, type ChoiceBeat, type ChoiceOption, type CommandBeat, type LineBeat, type Tags } from '../story/runner';
 import { statDelta, type Stats } from '../story/trace';
 import { chapterPrint, hasKnot, restartChapter, snapVars } from '../story/version';
@@ -461,6 +462,18 @@ export class StoryScene extends Phaser.Scene {
         this.autosave();
         return false;
       }
+      case 'card': {
+        // 사건 카드(설계서 16.8): 저장본마다 섞인 묶음에서 한 장. 무슨 일이 일어날지는 대본이 정한다
+        const [deck, varName] = cmd.args;
+        const def = DECKS[deck];
+        if (!def || !varName) return false;
+        const i = drawCard(this.save.createdAt, deck, (this.save.cards[deck] ??= []), varName);
+        this.runner.setVar(varName, i);
+        this.pushLog('', `— 사건 카드 「${def.cards[i].title}」 —`);
+        this.autosave();
+        if (!this.skip) await this.cardReveal(def, i);
+        return false;
+      }
       case 'ending': {
         const id = cmd.args[0];
         markEnding(id);
@@ -772,6 +785,38 @@ export class StoryScene extends Phaser.Scene {
   }
 
   // ───────── 겹쳐 뜨는 창 ─────────
+
+  /** 사건 카드: 뒷면에서 뒤집혀 제목과 한 줄이 보인다. 탭하면(또는 잠시 뒤) 닫힌다 */
+  private cardReveal(deck: DeckDef, i: number): Promise<void> {
+    return new Promise((resolve) => {
+      const card = deck.cards[i];
+      const root = this.add.container(0, 0).setDepth(40).setAlpha(0);
+      const shade = this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0).setInteractive();
+      const face = this.add.container(W / 2, H / 2 - 20);
+      face.add(this.add.rectangle(0, 0, 340, 440, 0x2a2118, 1).setStrokeStyle(4, COLORS.majorHex));
+      face.add(this.add.rectangle(0, 0, 310, 410).setStrokeStyle(1, COLORS.accentHex, 0.6));
+      face.add(addText(this, 0, -170, deck.name, { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5 }));
+      face.add(addText(this, 0, -120, '사건 카드', { size: 'small', color: COLORS.accent, originX: 0.5, originY: 0.5 }));
+      face.add(addText(this, 0, -40, card.title, { size: 'heading', bold: true, color: COLORS.quote, originX: 0.5, originY: 0.5, wrap: 300, align: 'center' }));
+      face.add(addText(this, 0, 70, card.line, { size: 'small', color: COLORS.text, originX: 0.5, originY: 0.5, wrap: 280, align: 'center', lineSpacing: 6 }));
+      face.add(addText(this, 0, 186, '탭하면 이어진다', { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5 }));
+      root.add([shade, face]);
+      playSfx('ui.page');
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        this.tweens.add({ targets: root, alpha: 0, duration: 300, onComplete: () => (root.destroy(), resolve()) });
+      };
+      this.tweens.add({ targets: root, alpha: 1, duration: 250 });
+      if (fxOn()) {
+        face.setScale(0.05, 1);
+        this.tweens.add({ targets: face, scaleX: 1, duration: 420, ease: 'Back.easeOut' });
+      }
+      this.time.delayedCall(4500, finish);
+      shade.on('pointerup', finish);
+    });
+  }
 
   private chapterCard(id: string): Promise<void> {
     return new Promise((resolve) => {

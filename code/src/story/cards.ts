@@ -1,0 +1,82 @@
+/**
+ * 여정 사건 카드(설계서 16.8): 여정 지도의 노드에서 묶음(deck) 하나를 뽑는다. 대본은 `@card 묶음 변수`.
+ * 게임은 저장본마다 다른 순서(씨앗 = 저장본을 만든 시각)로 섞어 둔 묶음에서 차례로 뽑아 변수에 카드 번호를 넣는다.
+ * 같은 변수는 다시 뽑아도 같은 카드다(앱이 꺼졌다 켜져도, 장을 처음부터 다시 해도). 한 묶음 안에서는 겹치지 않는다(카드 수만큼).
+ * 카드에서 무슨 일이 일어날지는 대본이 정한다. 탐색 테스트는 모든 카드를 따라간다.
+ */
+export interface CardDef {
+  title: string;
+  /** 카드에 적힌 한 줄 */
+  line: string;
+}
+
+export interface DeckDef {
+  name: string;
+  cards: CardDef[];
+}
+
+export const DECKS: Record<string, DeckDef> = {
+  town: {
+    name: '도렌하튼의 하루',
+    cards: [
+      { title: '떠돌이 땜장이', line: '솥을 때우던 사람이, 망토 아래의 장갑을 오래 본다.' },
+      { title: '길 잃은 아이', line: '장터 한복판에서 아이 하나가 울고 있다.' },
+      { title: '증표를 단 용사', line: '가슴에 반짝이는 것을 단 사내가 목소리를 높인다.' },
+      { title: '빵집 노파', line: '「피곤해 보이는구먼.」 따뜻한 빵 냄새.' },
+      { title: '도랑에 빠진 수레', line: '짐수레 바퀴 하나가 골목 도랑에 깊이 박혔다.' },
+    ],
+  },
+  road: {
+    name: '자플랜 가는 길',
+    cards: [
+      { title: '소나기', line: '맑던 하늘이 한순간에 쏟아진다. 비 피할 곳은 좁다.' },
+      { title: '쓰러진 이정표', line: '길가의 이정표가 쓰러져 진흙에 반쯤 묻혀 있다.' },
+      { title: '순찰대의 말발굽', line: '큰길 쪽에서 말발굽 소리가 다가온다.' },
+      { title: '샘의 질문', line: '「차일, 하나만 더 물어봐도 돼요?」' },
+      { title: '삐걱이는 널다리', line: '개울 위 널다리가 반쯤 썩었다. 건너는 법을 두고 또 말이 갈린다.' },
+    ],
+  },
+};
+
+/** 문자열 → 32비트 씨앗 */
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** 씨앗으로 섞은 카드 순서 */
+export function deckOrder(seed: number, deck: string): number[] {
+  const n = DECKS[deck]?.cards.length ?? 0;
+  const order = [...Array(n).keys()];
+  let s = hash(`${seed}:${deck}`) || 1;
+  const rnd = () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return (s >>> 0) / 4294967296;
+  };
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+/**
+ * 묶음에서 한 장 뽑는다. drawn = 이 저장본이 이 묶음에서 이미 뽑은 변수들(뽑은 차례대로, 이 함수가 채운다).
+ * 같은 변수면 같은 카드를 돌려준다.
+ */
+export function drawCard(seed: number, deck: string, drawn: string[], varName: string): number {
+  const order = deckOrder(seed, deck);
+  if (!order.length) return 0;
+  let k = drawn.indexOf(varName);
+  if (k < 0) {
+    drawn.push(varName);
+    k = drawn.length - 1;
+  }
+  return order[k % order.length];
+}

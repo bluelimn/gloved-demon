@@ -33,10 +33,24 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   '린덴차인 부인': { id: 'linden_mother', color: '#a89ab8', demon: true },
   근위대장: { id: 'demon_guard', color: '#8f7a9a', demon: true },
   '발렌 용사': { id: 'valen_elder', color: '#e6dcb8' },
+  드위크: { id: 'dwik', color: '#c9a27a' },
+  // 이름을 듣기 전(12~14장)의 드위크. 드위크보다 뒤에 두어야 speakerNameOf('dwik') 이 「드위크」가 된다.
+  드워프: { id: 'dwik', color: '#c9a27a' },
+  에이리스: { id: 'eiris', color: '#c9d8a8' },
+  엘프: { id: 'eiris', color: '#c9d8a8' },
+  샘: { id: 'sam', color: '#d8b27a' },
+  호빗: { id: 'sam', color: '#d8b27a' },
+  '까마귀 문장': { id: 'hero_crow', color: '#9aa3b8' },
+  '곤봉 용사': { id: 'hero_club', color: '#b88a6a' },
+  '단검 용사': { id: 'hero_dagger', color: '#a8b07a' },
+  '여관 주인': { id: 'innkeeper', color: '#c2a77f' },
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */
-const EXTRAS = ['누군가', '사람들', '전사', '원로', '용사', '병사', '목소리', '일꾼', '사제', '궁수', '기록관', '전령', '시녀', '하샨', '경계의 정령'];
+const EXTRAS = [
+  '누군가', '사람들', '전사', '원로', '용사', '병사', '목소리', '일꾼', '사제', '궁수', '기록관', '전령', '시녀', '하샨', '경계의 정령',
+  '땜장이', '아이', '빵집 노파', '농부', '순찰병', '술꾼', '대장장이',
+];
 
 export function speakerByName(name: string): Speaker | null {
   const c = CAST[name];

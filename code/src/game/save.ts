@@ -63,6 +63,8 @@ export interface SaveData {
   choices: ChoiceRecord[];
   /** 여정 지도마다 들른 곳 */
   journeys: Record<string, string[]>;
+  /** 사건 카드 묶음마다 뽑은 변수(뽑은 차례, story/cards.ts) */
+  cards: Record<string, string[]>;
   /** 장 → 그 장의 큰 선택 직전 */
   snaps: Record<string, MajorSnap>;
   /** 지금 장이 시작될 때의 숨은 수치 */
@@ -95,6 +97,7 @@ export function newSave(name: string, route: RouteId): SaveData {
     log: [],
     choices: [],
     journeys: {},
+    cards: {},
     snaps: {},
     mark: null,
     print: null,
@@ -138,6 +141,7 @@ export function normalize(raw: unknown): SaveData | null {
     log: Array.isArray(o.log) ? o.log.slice(-LOG_LIMIT) : [],
     choices: Array.isArray(o.choices) ? o.choices : [],
     journeys: o.journeys && typeof o.journeys === 'object' ? o.journeys : {},
+    cards: o.cards && typeof o.cards === 'object' ? o.cards : {},
     snaps: o.snaps && typeof o.snaps === 'object' ? o.snaps : {},
     mark: statMark(o.mark),
     print: typeof o.print === 'number' ? o.print : null,

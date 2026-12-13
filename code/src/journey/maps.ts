@@ -136,7 +136,82 @@ const J11: JourneyMap = {
   ],
 };
 
-export const JOURNEYS: Record<string, JourneyMap> = { J07, J11 };
+/** 15장 「처음 듣는 이름」: 도렌하튼 외곽의 여관에서. 마을로 나가려면 빨랫줄의 망토가 있어야 한다(대본이 막는다) */
+const J15: JourneyMap = {
+  id: 'J15',
+  name: '도렌하튼',
+  chapter: 'ch15',
+  bgm: 'village',
+  start: 'yard',
+  nodes: link({
+    yard: { name: '여관 마당', x: 170, y: 280, type: 'start', desc: '짐을 정리하는 척 기다리는 자리. 장작더미와 빨랫줄.', links: ['flag', 'window', 'laundry', 'room'] },
+    flag: { name: '깃발 아래', x: 300, y: 110, type: 'explore', desc: '마당 한쪽에 길게 늘어진 빛바랜 깃발.', links: ['laundry'] },
+    window: { name: '술집 창가', x: 330, y: 430, type: 'talk', desc: '여관 안쪽 술집. 창 너머로 드위크의 넓은 등이 보인다.', links: ['laundry'] },
+    laundry: { name: '빨랫줄', x: 460, y: 280, type: 'story', desc: '마른 빨래 사이에 낡은 회색 망토 한 장.', links: ['market', 'smithy'] },
+    market: { name: '시장', x: 680, y: 130, type: 'talk', desc: '채소와 빵이 쌓인 장터. 소엔이 망토를 쓰고 사람들 사이에 섞여 있다.', links: ['stone', 'smithy'] },
+    smithy: { name: '대장간', x: 720, y: 420, type: 'explore', desc: '쇠 두드리는 소리. 가슴에 무언가를 단 사람들이 드나든다.', links: ['stone'] },
+    stone: { name: '마을 어귀 표지석', x: 980, y: 280, type: 'explore', desc: '닳아 희미해진 글자. 그 옆에 새 종이 한 장이 붙어 있다.', links: [] },
+    room: {
+      name: '여관 구석방',
+      x: 90,
+      y: 450,
+      type: 'end',
+      desc: '저녁에 셋이 다시 모일 곳.',
+      links: [],
+      requires: ['flag'],
+      lockText: '해가 지려면 아직 멀었다. 마당에서 조금 더 지켜보자.',
+    },
+  }),
+  forest: [
+    [60, 70, 70],
+    [1120, 80, 80],
+    [1110, 450, 70],
+    [560, 470, 50],
+  ],
+  streams: [
+    [
+      [590, 0],
+      [570, 200],
+      [600, 330],
+      [580, 500],
+    ],
+  ],
+};
+
+/** 17장 「다섯이 걷는 길」: 다리에서 첫 야영지까지(그 뒤 도성이 보이는 언덕은 대본이 잇는다) */
+const J17: JourneyMap = {
+  id: 'J17',
+  name: '자플랜 가는 외곽 길',
+  chapter: 'ch17',
+  bgm: 'journey',
+  start: 'bridge',
+  nodes: link({
+    bridge: { name: '다리', x: 90, y: 300, type: 'start', desc: '다섯이 처음 함께 건넌 작은 다리.', links: ['field'] },
+    field: { name: '들판 길', x: 260, y: 300, type: 'path', desc: '큰길을 피해 숲과 들판이 섞인 길. 샘의 질문이 끝이 없다.', links: ['creek', 'mound'] },
+    creek: { name: '개울', x: 420, y: 120, type: 'explore', desc: '물소리. 에이리스가 걸음을 늦춘다.', links: ['fork'] },
+    mound: { name: '둔덕', x: 440, y: 440, type: 'talk', desc: '바람이 낮게 지나가는 둔덕.', links: ['fork'] },
+    fork: { name: '갈림길', x: 660, y: 290, type: 'story', desc: '큰길과 샛길이 갈린다. 드위크와 에이리스가 또 서로 다른 쪽을 가리킨다.', links: ['camp'] },
+    camp: { name: '첫 야영지', x: 900, y: 290, type: 'end', desc: '다섯이 처음 함께 불을 피울 곳. 어디에 피울지는 아직 정하지 못했다. 저 너머가 자플랜 도성이다.', links: [] },
+  }),
+  forest: [
+    [180, 110, 90],
+    [200, 470, 80],
+    [560, 90, 90],
+    [560, 470, 90],
+    [780, 130, 70],
+    [960, 450, 80],
+  ],
+  streams: [
+    [
+      [330, 0],
+      [400, 200],
+      [470, 260],
+      [520, 500],
+    ],
+  ],
+};
+
+export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17 };
 
 /** 지금 노드에서 갈 수 있는 곳(들른 곳에 따라 잠긴 곳은 locked) */
 export function neighbors(map: JourneyMap, at: string, visited: string[]): Array<{ id: string; locked: boolean }> {

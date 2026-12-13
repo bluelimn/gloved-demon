@@ -18,6 +18,15 @@ INCLUDE act1/ch10b.ink
 INCLUDE act1/ch11.ink
 INCLUDE act1/tally.ink
 INCLUDE act1/endings.ink
+INCLUDE act2/ch12.ink
+INCLUDE act2/ch13.ink
+INCLUDE act2/ch14.ink
+INCLUDE act2/ch14b.ink
+INCLUDE act2/ch15.ink
+INCLUDE act2/ch16.ink
+INCLUDE act2/ch16b.ink
+INCLUDE act2/ch17.ink
+INCLUDE act2/tally.ink
 
 VAR hand = 0
 VAR king = 0
@@ -64,4 +73,62 @@ VAR v11_spring = false
 VAR v11_cliff = false
 VAR v11_hut = false
 
+// ───────── 2막 「다섯의 그림자」(설계서 막별/2막.md) ─────────
+// 2막 결산(act2/tally.ink)은 2막에서 움직인 양만 본다(설계서 4.1). 손 · 왕은 hand_up · king_up 으로 고친다 — h2 · k2 에도 함께 적힌다.
+// 2막 대본은 hand · king · names 를 읽지 않는다(탐색 테스트가 1막의 갈래를 합쳐 셀 수 있게).
+VAR h2 = 0
+VAR k2 = 0
+// 동료 인연(설계서 4.6 · 16.9): 숨긴 채 쌓여 결말에서 돌아온다. 2막 대본은 더하기만 하고 읽지 않는다
+VAR bond_soen = 0
+VAR bond_dwik = 0
+VAR bond_eiris = 0
+VAR bond_sam = 0
+// 12장 작은 선택(B04 시작 상태): 1 = 진형을 끝까지 읽음 · 0 = 바로 뛰어듦
+VAR a2_read = 0
+VAR b04 = 0
+VAR b05 = 0
+VAR t03 = 0
+// 13장 끝 장갑 기술 고르기(재미 요소 7): 1 = 돌 흩뿌리기 · 2 = 허리띠 잡아채기. 전투에 skill=glove_skill 로 넘긴다
+VAR glove_skill = 0
+// 큰 선택(1 = 원작 길, 2 = 「만약」 우회 갈래)
+VAR c2_dwik = 0
+VAR c2_elf = 0
+// 쓰러진 다섯의 이름을 물었나(이름 수첩)
+VAR asked_five = false
+// 15장: 망토를 쓰고 마을에 나갔나 · 모은 소문 조각
+VAR cloak = false
+VAR clues = 0
+// 사건 카드(story/cards.ts): 뽑힌 카드 번호. 장면이 끝나면 -1 로 되돌린다
+VAR card15_market = -1
+VAR card15_smithy = -1
+VAR card15_stone = -1
+VAR card17_creek = -1
+VAR card17_mound = -1
+VAR card17_fork = -1
+// 여정 지도
+VAR j15 = "yard"
+VAR v15_flag = false
+VAR v15_window = false
+VAR v15_market = false
+VAR v15_smithy = false
+VAR v15_stone = false
+VAR j17 = "bridge"
+VAR v17_field = false
+VAR v17_creek = false
+VAR v17_mound = false
+VAR v17_fork = false
+// 17장 MG04 야영지 고르기: 결과(0·1·2) · 말을 따른 동료(비트 합: 소엔 1 · 드위크 2 · 에이리스 4 · 샘 8)
+VAR mg_camp = -1
+VAR mg_heeded = 0
+// 2막 결산(act2/tally.ink): act2_reach · act2_forge · act2_probe · act2_clasp
+VAR act2 = ""
+
 -> ch01
+
+=== function hand_up(n)
+~ hand += n
+~ h2 += n
+
+=== function king_up(n)
+~ king += n
+~ k2 += n
