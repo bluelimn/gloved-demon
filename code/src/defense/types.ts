@@ -324,6 +324,11 @@ export interface DefenseMapDef {
   /** 판 그림: 건물 덩어리[x, y, w, h], 불빛 자리 */
   scenery: Array<[number, number, number, number]>;
   glow: Pt[];
+  /**
+   * 판 그림(화면 그림 map.*, 설계서 8.5): 3:2 그림을 판 너비에 맞추고 위아래를 잘라 깐다(판 좌표 (x, y) = 그림 (x·w/1000, h·82/1024 + y·w/1000)).
+   * 그림이 있으면 코드로 그린 땅 · 건물 · 길 대신 쓴다. 길 · 탑 자리 좌표는 그림에 맞춘다.
+   */
+  art?: string;
   /** 이겼을 때의 연출 */
   winFx: 'spirits' | 'sword';
 }

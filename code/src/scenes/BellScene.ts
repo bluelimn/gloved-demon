@@ -58,23 +58,44 @@ export class BellScene extends Phaser.Scene {
     this.views = new Map();
     this.g = new BellGame(getOptions().difficulty);
     this.cameras.main.setBackgroundColor('#120806');
-    void loadAssets(this, ['token.chail']).then(() => this.build());
+    void loadAssets(this, ['token.chail', 'map.mg03_street', 'prop.beam', 'prop.firecart', 'prop.blaze']).then(() => this.build());
+  }
+
+  /** 달린 거리만큼 내려오는 길 그림(화면 그림 U07). 한 장씩 위아래로 뒤집어 이어 붙여 이음매를 감춘다 */
+  private street: Phaser.GameObjects.Image[] = [];
+  private streetH = 0;
+
+  private scrollStreet(): void {
+    if (!this.street.length) return;
+    const o = (this.g.dist * PX) % (this.streetH * 2);
+    this.street.forEach((img, i) => img.setY(o - (2 - i) * this.streetH));
   }
 
   private build(): void {
     const sky = this.add.graphics();
     sky.fillGradientStyle(0x2a0c06, 0x2a0c06, 0x0c0504, 0x0c0504, 1).fillRect(0, 0, W, H);
-    for (let i = 0; i < 7; i++) {
-      for (const side of [0, 1]) {
-        const x = side ? 1010 + (i % 2) * 40 : 150 + (i % 2) * 40;
-        const y = 40 + i * 110;
-        this.add.rectangle(x, y, 150, 90, 0x241712).setStrokeStyle(2, 0x3a2418);
-        const flame = this.add.rectangle(x, y - 46, 120, 26, 0xd2582a, 0.55);
-        if (fxOn()) this.tweens.add({ targets: flame, alpha: 0.2, scaleX: 0.8, duration: 300 + i * 40, yoyo: true, repeat: -1 });
+    this.street = [];
+    if (this.textures.exists('map.mg03_street')) {
+      // 그림 속 길(가로 가운데 약 40%)이 세 줄(350~930)에 오도록 너비 1450 으로 편다
+      const tex = this.textures.get('map.mg03_street').getSourceImage() as { width: number; height: number };
+      const s = 1450 / tex.width;
+      this.streetH = tex.height * s;
+      this.street = [false, true, false].map((flip) => this.add.image(W / 2, 0, 'map.mg03_street').setOrigin(0.5, 0).setScale(s).setFlipY(flip));
+      this.scrollStreet();
+      for (const x of [540, 740]) this.add.rectangle(x, H / 2, 3, H, 0x1a0f0a, 0.3);
+    } else {
+      for (let i = 0; i < 7; i++) {
+        for (const side of [0, 1]) {
+          const x = side ? 1010 + (i % 2) * 40 : 150 + (i % 2) * 40;
+          const y = 40 + i * 110;
+          this.add.rectangle(x, y, 150, 90, 0x241712).setStrokeStyle(2, 0x3a2418);
+          const flame = this.add.rectangle(x, y - 46, 120, 26, 0xd2582a, 0.55);
+          if (fxOn()) this.tweens.add({ targets: flame, alpha: 0.2, scaleX: 0.8, duration: 300 + i * 40, yoyo: true, repeat: -1 });
+        }
       }
+      for (const x of LANE_X) this.add.rectangle(x, H / 2, 180, H, 0x3b2a1e, 0.85);
+      for (const x of [540, 740]) this.add.rectangle(x, H / 2, 4, H, 0x1a0f0a, 0.8);
     }
-    for (const x of LANE_X) this.add.rectangle(x, H / 2, 180, H, 0x3b2a1e, 0.85);
-    for (const x of [540, 740]) this.add.rectangle(x, H / 2, 4, H, 0x1a0f0a, 0.8);
     if (fxOn()) {
       this.add.particles(0, 0, 'fx.mote', {
         x: { min: 300, max: 980 },
@@ -91,12 +112,21 @@ export class BellScene extends Phaser.Scene {
 
     // 뒤쫓는 불길(아래쪽): 가까워질수록 위로 올라온다
     const wall: Phaser.GameObjects.GameObject[] = [];
-    for (let i = 0; i < 9; i++) {
-      const f = this.add.triangle(330 + i * 78, 0, 0, 60, 39, -40 - (i % 3) * 18, 78, 60, i % 2 ? 0xff7a2a : 0xd2401a, 0.92);
-      wall.push(f);
-      if (fxOn()) this.tweens.add({ targets: f, scaleY: 1.25, duration: 220 + i * 37, yoyo: true, repeat: -1 });
-    }
     wall.push(this.add.rectangle(640, 70, 720, 90, 0x9a2a0a, 0.95));
+    if (this.textures.exists('prop.blaze')) {
+      // 화면 그림 U08의 큰 불길을 한 줄로
+      for (let i = 0; i < 7; i++) {
+        const f = this.add.image(330 + i * 105, 40, 'prop.blaze').setOrigin(0.5, 0.8).setDisplaySize(170, 170).setFlipX(i % 2 === 1);
+        wall.push(f);
+        if (fxOn()) this.tweens.add({ targets: f, scaleY: f.scaleY * 1.18, duration: 240 + i * 37, yoyo: true, repeat: -1 });
+      }
+    } else {
+      for (let i = 0; i < 9; i++) {
+        const f = this.add.triangle(330 + i * 78, 0, 0, 60, 39, -40 - (i % 3) * 18, 78, 60, i % 2 ? 0xff7a2a : 0xd2401a, 0.92);
+        wall.push(f);
+        if (fxOn()) this.tweens.add({ targets: f, scaleY: 1.25, duration: 220 + i * 37, yoyo: true, repeat: -1 });
+      }
+    }
     this.fireWall = this.add.container(0, H + 120, wall).setDepth(6);
     this.danger = this.add.rectangle(0, 0, W, H, 0xff3a1a, 0).setOrigin(0).setDepth(7);
 
@@ -159,6 +189,7 @@ export class BellScene extends Phaser.Scene {
     if (!this.running) return;
     const happened = this.g.advance(Math.min(0.05, delta / 1000));
     for (const h of happened) this.react(h);
+    this.scrollStreet();
     this.drawEvents();
     this.drawFire();
     this.bar.height = 480 * (this.g.dist / BELL.length);
@@ -202,7 +233,7 @@ export class BellScene extends Phaser.Scene {
       }
       v.y = PLAYER_Y - ahead * PX;
       if (e.kind === 'pillar') {
-        const [shadow, beam] = v.list as [Phaser.GameObjects.Ellipse, Phaser.GameObjects.Rectangle];
+        const [shadow, beam] = v.list as [Phaser.GameObjects.Ellipse, Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle];
         const warn = this.g.warnFor(e);
         shadow.setAlpha(Math.min(0.8, 0.3 + (warn - ahead) / warn));
         const fall = ahead < 7;
@@ -218,18 +249,23 @@ export class BellScene extends Phaser.Scene {
     const x = LANE_X[e.lane];
     if (e.kind === 'pillar') {
       const shadow = this.add.ellipse(0, 0, 150, 44, 0x000000, 0);
-      const beam = this.add.rectangle(0, 0, 150, 34, 0x6b4426).setStrokeStyle(3, 0xd2582a).setVisible(false);
+      const beam = this.textures.exists('prop.beam')
+        ? this.add.image(0, 0, 'prop.beam').setDisplaySize(190, 190).setVisible(false)
+        : this.add.rectangle(0, 0, 150, 34, 0x6b4426).setStrokeStyle(3, 0xd2582a).setVisible(false);
       return this.add.container(x, 0, [shadow, beam]);
     }
     if (e.kind === 'cart') {
-      const parts: Phaser.GameObjects.GameObject[] = [
-        this.add.ellipse(0, 26, 140, 30, 0x000000, 0.5),
-        this.add.rectangle(0, 0, 120, 56, 0x5a3a22).setStrokeStyle(3, 0xd2582a),
-        this.add.circle(-44, 28, 14, 0x2a1d16).setStrokeStyle(2, 0x8a6a4a),
-        this.add.circle(44, 28, 14, 0x2a1d16).setStrokeStyle(2, 0x8a6a4a),
-        this.add.triangle(0, -38, -50, 20, 0, -34, 50, 20, 0xff7a2a, 0.9),
-        addText(this, 0, -76, '불수레!', { size: 'tiny', bold: true, color: '#ffb080', originX: 0.5, originY: 0.5 }),
-      ];
+      const art = this.textures.exists('prop.firecart');
+      const parts: Phaser.GameObjects.GameObject[] = art
+        ? [this.add.ellipse(0, 40, 150, 30, 0x000000, 0.5), this.add.image(0, 0, 'prop.firecart').setDisplaySize(170, 170)]
+        : [
+            this.add.ellipse(0, 26, 140, 30, 0x000000, 0.5),
+            this.add.rectangle(0, 0, 120, 56, 0x5a3a22).setStrokeStyle(3, 0xd2582a),
+            this.add.circle(-44, 28, 14, 0x2a1d16).setStrokeStyle(2, 0x8a6a4a),
+            this.add.circle(44, 28, 14, 0x2a1d16).setStrokeStyle(2, 0x8a6a4a),
+            this.add.triangle(0, -38, -50, 20, 0, -34, 50, 20, 0xff7a2a, 0.9),
+          ];
+      parts.push(addText(this, 0, art ? -92 : -76, '불수레!', { size: 'tiny', bold: true, color: '#ffb080', originX: 0.5, originY: 0.5 }));
       return this.add.container(x, 0, parts);
     }
     if (e.trapped) {

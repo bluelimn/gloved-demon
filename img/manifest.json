@@ -1,6 +1,6 @@
 {
   "art": {
-    "received": 24,
+    "received": 29,
     "total": 56
   },
   "images": {
@@ -39,6 +39,16 @@
       "w": 1280,
       "h": 768
     },
+    "cg.ch06b": {
+      "file": "cg/cg.ch06b.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.ch07": {
+      "file": "cg/cg.ch07.webp",
+      "w": 1248,
+      "h": 749
+    },
     "cg.ch08": {
       "file": "cg/cg.ch08.webp",
       "w": 2000,
@@ -48,6 +58,21 @@
       "file": "cg/cg.ch09.webp",
       "w": 1152,
       "h": 691
+    },
+    "cg.ch10": {
+      "file": "cg/cg.ch10.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.ch10b": {
+      "file": "cg/cg.ch10b.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.ch11": {
+      "file": "cg/cg.ch11.webp",
+      "w": 1536,
+      "h": 922
     },
     "icon.bait": {
       "file": "icon/icon.bait.webp",
@@ -128,6 +153,21 @@
       "file": "icon/icon.wait.webp",
       "w": 160,
       "h": 160
+    },
+    "map.d01": {
+      "file": "map/map.d01.webp",
+      "w": 1536,
+      "h": 1024
+    },
+    "map.d02": {
+      "file": "map/map.d02.webp",
+      "w": 1536,
+      "h": 1024
+    },
+    "map.mg03_street": {
+      "file": "map/map.mg03_street.webp",
+      "w": 1536,
+      "h": 1024
     },
     "portrait.chail.base": {
       "file": "portrait/portrait.chail.base.webp",
@@ -234,8 +274,43 @@
       "w": 800,
       "h": 1200
     },
+    "prop.banner": {
+      "file": "prop/prop.banner.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.beam": {
+      "file": "prop/prop.beam.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.blaze": {
+      "file": "prop/prop.blaze.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.cart": {
       "file": "prop/prop.cart.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.crack_mark": {
+      "file": "prop/prop.crack_mark.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.ditch_mark": {
+      "file": "prop/prop.ditch_mark.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.fence_broken": {
+      "file": "prop/prop.fence_broken.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.firecart": {
+      "file": "prop/prop.firecart.webp",
       "w": 256,
       "h": 256
     },
@@ -256,6 +331,16 @@
     },
     "prop.rope": {
       "file": "prop/prop.rope.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.slot_ring": {
+      "file": "prop/prop.slot_ring.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.torch": {
+      "file": "prop/prop.torch.webp",
       "w": 256,
       "h": 256
     },
@@ -433,6 +518,11 @@
       "file": "ui/ui.frame_panel.webp",
       "w": 437,
       "h": 727
+    },
+    "ui.parchment": {
+      "file": "map/ui.parchment.webp",
+      "w": 1536,
+      "h": 1024
     }
   }
 }

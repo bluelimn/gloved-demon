@@ -134,5 +134,15 @@
       "tower.obelisk": [0.5, 0.5, 0.734, 1],
       "tower.barrier": [0.734, 0.5, 1, 1]
     }
+  },
+  "map.d01": { "kind": "map", "art": "map.d01" },
+  "map.d02": { "kind": "map", "art": "map.d02" },
+  "map.mg03_street": { "kind": "map", "art": "map.mg03_street" },
+  "ui.parchment": { "kind": "map", "art": "ui.parchment" },
+  "prop.set_misc": {
+    "kind": "sheet",
+    "art": "prop.set_misc",
+    "grid": [3, 3],
+    "keys": ["prop.beam", "prop.firecart", "prop.blaze", "prop.ditch_mark", "prop.crack_mark", "prop.slot_ring", "prop.banner", "prop.torch", "prop.fence_broken"]
   }
 }

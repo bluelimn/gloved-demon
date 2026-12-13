@@ -4,7 +4,7 @@ import { isBgmKey, playBgm, playSfx } from '../audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { Defense, DEF } from '../defense/engine';
 import { DEFENSES } from '../defense/maps';
-import { ABILITIES, FOES, TOWERS, type AbilityId, type Ally, type Barricade, type DefFx, type Foe, type Pt, type SpotDef, type Tower, type TowerKind } from '../defense/types';
+import { ABILITIES, FOES, TOWERS, type AbilityId, type Ally, type Barricade, type DefFx, type Foe, type Pt, type SpotDef, type Tower, type TowerKind, type Zone } from '../defense/types';
 import { recordBattle } from '../game/bookshelf';
 import { DIFFICULTY_NAMES, fxOn, getOptions, setOptions } from '../options';
 import { burst } from '../ui/ambience';
@@ -79,6 +79,8 @@ export class DefenseScene extends Phaser.Scene {
   private wallViews = new Map<number, Phaser.GameObjects.Container>();
   private towerViews = new Map<number, Phaser.GameObjects.Container>();
   private spotViews = new Map<string, Phaser.GameObjects.Container>();
+  /** 도랑 자리의 흙 자국 그림 */
+  private zoneViews = new Map<Zone, Phaser.GameObjects.Image>();
   private allyViews = new Map<string, Phaser.GameObjects.Container>();
   private hero!: Phaser.GameObjects.Container;
   private zones!: Phaser.GameObjects.Graphics;
@@ -121,6 +123,7 @@ export class DefenseScene extends Phaser.Scene {
     this.wallViews = new Map();
     this.towerViews = new Map();
     this.spotViews = new Map();
+    this.zoneViews = new Map();
     this.allyViews = new Map();
     this.bossAt = null;
     const map = DEFENSES[data.id];
@@ -132,7 +135,7 @@ export class DefenseScene extends Phaser.Scene {
     this.d = new Defense(map, { difficulty: getOptions().difficulty, seed: (Math.random() * 0x7fffffff) >>> 0, extra: data.extra });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (this.alive = false));
     const kinds = new Set(map.waves.flatMap((w) => w.foes));
-    const keys = [map.backdrop, `token.${map.hero.token}`, 'token.elder_war', ...this.d.allies.map((a) => `token.${a.token}`), ...[...kinds].map((k) => `token.${FOES[k].token}`), 'prop.cart', 'prop.log'];
+    const keys = [map.backdrop, map.art, `token.${map.hero.token}`, 'token.elder_war', ...this.d.allies.map((a) => `token.${a.token}`), ...[...kinds].map((k) => `token.${FOES[k].token}`), 'prop.cart', 'prop.log', 'prop.slot_ring', 'prop.ditch_mark', 'prop.crack_mark'];
     void loadAssets(this, keys).then(() => {
       if (!this.alive) return;
       this.build();
@@ -162,32 +165,58 @@ export class DefenseScene extends Phaser.Scene {
     bg.setScale(Math.max(W / bg.width, H / bg.height));
     this.add.rectangle(0, 0, W, H, 0x0b0705, 0.78).setOrigin(0);
 
-    // 판: 어두운 땅 + 불빛 + 건물 덩어리 + 길
     const g = this.add.graphics();
-    g.fillStyle(0x1d1611, 0.95).fillRect(BX, BY, 1000, 560);
     const glow = this.add.graphics();
-    for (const p of map.glow) glow.fillStyle(0xd2582a, 0.16).fillCircle(BX + p.x, BY + p.y, 200);
+    const art = map.art && this.textures.exists(map.art) ? map.art : null;
+    if (art) {
+      // 판 그림(화면 그림 U05 · U06): 3:2 그림을 판 너비에 맞추고 위아래를 잘라 깐다(types.ts DefenseMapDef.art)
+      const img = this.add.image(BX, BY, art).setOrigin(0);
+      const s = 1000 / img.width;
+      const top = (img.height * 82) / 1024;
+      img.setScale(s).setCrop(0, top, img.width, 560 / s).setY(BY - top * s);
+      for (const p of map.glow) glow.fillStyle(0xd2582a, 0.08).fillCircle(BX + p.x, BY + p.y, 160);
+      // 적이 걷는 길: 그림의 흙길 위에 옅은 점선으로
+      for (const lane of map.lanes) {
+        const pts = lane.points.map((p) => this.P(p));
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1];
+          const b = pts[i];
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          for (let t = 0; t < len; t += 22) {
+            const k = t / len;
+            const k2 = Math.min(1, (t + 10) / len);
+            g.lineStyle(3, 0xffe2b0, 0.28).lineBetween(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.x + (b.x - a.x) * k2, a.y + (b.y - a.y) * k2);
+          }
+        }
+        addText(this, pts[0].x - 14, pts[0].y - 44, lane.name, { size: 'tiny', color: '#ffb080', originX: 1 });
+      }
+    } else {
+      // 판: 어두운 땅 + 불빛 + 건물 덩어리 + 길
+      g.fillStyle(0x1d1611, 0.95).fillRect(BX, BY, 1000, 560);
+      for (const p of map.glow) glow.fillStyle(0xd2582a, 0.16).fillCircle(BX + p.x, BY + p.y, 200);
+      g.fillStyle(0x2c221b, 1);
+      for (const [x, y, w, h] of map.scenery) {
+        g.fillRect(BX + x, BY + y, w, h);
+        g.lineStyle(2, 0x3c2e23, 1).strokeRect(BX + x, BY + y, w, h);
+      }
+      for (const lane of map.lanes) {
+        const pts = lane.points.map((p) => this.P(p));
+        g.lineStyle(64, 0x4a3828, 1);
+        g.beginPath();
+        g.moveTo(pts[0].x, pts[0].y);
+        for (const p of pts.slice(1)) g.lineTo(p.x, p.y);
+        g.strokePath();
+        g.lineStyle(2, 0x6a5038, 0.6).strokePoints(pts.map((q) => new Phaser.Math.Vector2(q.x, q.y)));
+        const ent = pts[0];
+        addText(this, ent.x - 14, ent.y - 44, lane.name, { size: 'tiny', color: '#ffb080', originX: 1 });
+      }
+    }
     if (fxOn()) this.tweens.add({ targets: glow, alpha: 0.55, duration: 900, yoyo: true, repeat: -1 });
-    g.fillStyle(0x2c221b, 1);
-    for (const [x, y, w, h] of map.scenery) {
-      g.fillRect(BX + x, BY + y, w, h);
-      g.lineStyle(2, 0x3c2e23, 1).strokeRect(BX + x, BY + y, w, h);
-    }
-    for (const lane of map.lanes) {
-      const pts = lane.points.map((p) => this.P(p));
-      g.lineStyle(64, 0x4a3828, 1);
-      g.beginPath();
-      g.moveTo(pts[0].x, pts[0].y);
-      for (const p of pts.slice(1)) g.lineTo(p.x, p.y);
-      g.strokePath();
-      g.lineStyle(2, 0x6a5038, 0.6).strokePoints(pts.map((q) => new Phaser.Math.Vector2(q.x, q.y)));
-      const ent = pts[0];
-      addText(this, ent.x - 14, ent.y - 44, lane.name, { size: 'tiny', color: '#ffb080', originX: 1 });
-    }
     const goal = this.P(map.goal.at);
-    g.fillStyle(0x2f5a3a, 0.9).fillCircle(goal.x, goal.y, 46);
-    g.lineStyle(3, 0x9fd68a, 1).strokeCircle(goal.x, goal.y, 46);
-    addText(this, goal.x, goal.y + 54, map.goal.name, { size: 'tiny', color: COLORS.good, originX: 0.5 });
+    const gr = art ? 36 : 46;
+    g.fillStyle(0x2f5a3a, art ? 0.45 : 0.9).fillCircle(goal.x, goal.y, gr);
+    g.lineStyle(3, 0x9fd68a, 1).strokeCircle(goal.x, goal.y, gr);
+    addText(this, goal.x, goal.y + gr + 8, map.goal.name, { size: 'tiny', color: COLORS.good, originX: 0.5 });
     addText(this, goal.x, goal.y, map.goal.label, { size: 'small', bold: true, color: '#e9ffe0', originX: 0.5, originY: 0.5 });
 
     this.zones = this.add.graphics().setDepth(2);
@@ -442,13 +471,16 @@ export class DefenseScene extends Phaser.Scene {
     return c;
   }
 
-  /** 탑 자리: 길가 ＋, 길 위 고리 */
+  /** 탑 자리: 길가 ＋(그림이 있으면 돌로 두른 빈 탑 자리 위에), 길 위 고리 */
   private makeSpot(s: SpotDef): void {
     const p = this.P(s.at);
     const road = !!s.road;
-    const ring = this.add.circle(0, 0, road ? 20 : 26, road ? 0xf0c56c : 0x8ec8ea, 0.08).setStrokeStyle(2, road ? 0xf0c56c : 0x8ec8ea, road ? 0.45 : 0.6);
-    const plus = addText(this, 0, 0, '＋', { size: road ? 'tiny' : 'small', color: road ? '#f0c56c' : '#cfe8f8', originX: 0.5, originY: 0.5, shadow: false }).setAlpha(0.8);
-    const c = this.add.container(p.x, p.y, [ring, plus]).setDepth(4);
+    const slot = !road && this.textures.exists('prop.slot_ring');
+    const ring = this.add.circle(0, 0, road ? 20 : 26, road ? 0xf0c56c : 0x8ec8ea, slot ? 0 : 0.08).setStrokeStyle(2, road ? 0xf0c56c : 0x8ec8ea, road ? 0.45 : slot ? 0.4 : 0.6);
+    const plus = addText(this, 0, 0, '＋', { size: road ? 'tiny' : 'small', color: road ? '#f0c56c' : '#cfe8f8', originX: 0.5, originY: 0.5, shadow: true }).setAlpha(0.85);
+    const parts: Phaser.GameObjects.GameObject[] = [ring, plus];
+    if (slot) parts.unshift(this.add.image(0, 4, 'prop.slot_ring').setDisplaySize(74, 74));
+    const c = this.add.container(p.x, p.y, parts).setDepth(4);
     c.setSize(road ? 48 : 60, road ? 48 : 60).setInteractive({ useHandCursor: true });
     c.on('pointerup', () => this.tapSpot(s.id));
     this.spotViews.set(s.id, c);
@@ -561,11 +593,29 @@ export class DefenseScene extends Phaser.Scene {
   private drawZones(): void {
     const g = this.zones;
     g.clear();
+    const seen = new Set<Zone>();
     for (const z of this.d.zones) {
       const p = this.P(z.at);
       const left = Math.min(1, (z.until - this.d.t) / 3);
+      seen.add(z);
+      if (this.textures.exists('prop.ditch_mark')) {
+        // 도랑(화면 그림 U08의 파헤친 흙 자국): 남은 시간이 줄면 흐려진다
+        let img = this.zoneViews.get(z);
+        if (!img) {
+          img = this.add.image(p.x, p.y, 'prop.ditch_mark').setDisplaySize(z.r * 2.1, z.r * 2.1).setDepth(2);
+          this.zoneViews.set(z, img);
+        }
+        img.setAlpha(0.9 * left);
+        g.lineStyle(2, 0xc8a070, 0.35 * left).strokeCircle(p.x, p.y, z.r);
+        continue;
+      }
       g.fillStyle(0x5a4028, 0.35 * left).fillCircle(p.x, p.y, z.r);
       g.lineStyle(2, 0xc8a070, 0.5 * left).strokeCircle(p.x, p.y, z.r);
+    }
+    for (const [z, img] of this.zoneViews) {
+      if (seen.has(z)) continue;
+      img.destroy();
+      this.zoneViews.delete(z);
     }
   }
 
@@ -783,6 +833,11 @@ export class DefenseScene extends Phaser.Scene {
     ring.setScale(implode ? 1 : 0.3);
     this.tweens.add({ targets: ring, scale: implode ? 0.3 : 1, alpha: 0, duration: id === 'ult' || id === 'collapse' ? 700 : 450, ease: implode ? 'Cubic.easeIn' : 'Cubic.easeOut', onComplete: () => ring.destroy() });
     const big = id === 'ult' || id === 'collapse';
+    if (implode && this.textures.exists('prop.crack_mark')) {
+      // 마왕의 중력: 갈라진 땅(화면 그림 U08)이 잠깐 남는다
+      const crack = this.add.image(at.x, at.y, 'prop.crack_mark').setDisplaySize(r * 2, r * 2).setDepth(2).setAlpha(0.95);
+      this.tweens.add({ targets: crack, alpha: 0, delay: big ? 1400 : 700, duration: 900, onComplete: () => crack.destroy() });
+    }
     if (big) this.banner(ABILITIES[id].name, id === 'collapse' ? '#d7b0ff' : COLORS.quote);
     playSfx(big ? 'ult' : id === 'ditch' ? 'dig' : id === 'throw' ? 'thud' : 'crest', { pitch: id === 'crush' ? 0.7 : 1 });
     if (fxOn()) this.cameras.main.shake(big ? 320 : 140, big ? 0.012 : 0.005);

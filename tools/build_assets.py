@@ -62,11 +62,13 @@ ICONS = GAME / "code" / "public" / "icons"
 
 EXTS = (".png", ".webp", ".jpg", ".jpeg")
 CG_MAX_W = 2000
+# 화면 그림 「지도」(디펜스 판 · 미니게임 길 · 양피지, 설계서 8.5): 비율을 자르지 않고 게임이 판 크기에 맞춰 잘라 쓴다
+MAP_MAX_W = 1600
 PORTRAIT_SIZE = (800, 1200)
 PROP_SIZE = 256
 TOKEN_SIZE = 256
 SYMBOL_SIZE = 512
-WEBP_Q = {"cg": 82, "bg": 82, "portrait": 88, "prop": 88, "token": 88, "ui": 90, "icon": 90, "tile": 86, "tower": 88}
+WEBP_Q = {"cg": 82, "bg": 82, "map": 84, "portrait": 88, "prop": 88, "token": 88, "ui": 90, "icon": 90, "tile": 86, "tower": 88}
 
 ART_FILES: dict[str, Path] = {}
 WARNINGS: list[str] = []
@@ -432,8 +434,8 @@ STAGE_HEAD = re.compile(r"^#{2,4}\s+(M\d+)\b")
 # 게임 타이틀의 「그림 n/N」은 시험판(M0) 그림만 센다
 TRIAL_STAGE = "M0"
 ORDER_BOOKS = (("art", README), ("ui", UI_README))
-FOLDER = {"cg": "cg", "bg": "bg", "portrait": "portrait", "symbol": "ui"}
-OUT_FOLDERS = ("cg", "bg", "portrait", "prop", "token", "ui", "icon", "tile", "tower")
+FOLDER = {"cg": "cg", "bg": "bg", "map": "map", "portrait": "portrait", "symbol": "ui"}
+OUT_FOLDERS = ("cg", "bg", "map", "portrait", "prop", "token", "ui", "icon", "tile", "tower")
 
 
 def strip_ext(name: str) -> str:
@@ -496,6 +498,8 @@ def check_aspect(key: str, img: Image.Image, kind: str, frame: bool) -> None:
         warn(key, f"가로 3:2 가 아니다({w}×{h}) — 5:3 으로 자를 때 많이 잘린다(focus 로 남길 곳을 고를 수 있다)")
     if kind == "portrait" and not 0.55 <= r <= 0.8:
         warn(key, f"세로 2:3 이 아니다({w}×{h}) — 늘이지 않고 비율대로 넣었다")
+    if kind == "map" and not 1.4 <= r <= 1.6:
+        warn(key, f"가로 3:2 가 아니다({w}×{h}) — 게임의 판 · 길 좌표와 어긋날 수 있다")
 
 
 def check_cutout(key: str, img: Image.Image) -> None:
@@ -670,6 +674,11 @@ def main() -> int:
             check_aspect(key, raw, kind, bool(spec.get("frame")))
         if kind in ("cg", "bg"):
             out = make_scene(src, dest, WEBP_Q[kind], frame=bool(spec.get("frame")), focus=spec.get("focus"))
+        elif kind == "map":
+            out = raw.convert("RGB")
+            if out.width > MAP_MAX_W:
+                out = out.resize((MAP_MAX_W, round(out.height * MAP_MAX_W / out.width)), Image.LANCZOS)
+            save_webp(out, dest, WEBP_Q["map"])
         elif kind == "portrait":
             img = raw
             if spec.get("alphaFrom"):

@@ -14,6 +14,46 @@
     "sha": "fa4645b42d46ef49",
     "since": "2026-12-12"
   },
+  "cg.ch06b": {
+    "file": "cg.ch06b.png",
+    "sha": "1236f80dbb68b7a8",
+    "since": "2026-12-13"
+  },
+  "cg.ch07": {
+    "file": "cg.ch07.png",
+    "sha": "8c57ec0bd40cd914",
+    "since": "2026-12-13"
+  },
+  "cg.ch10": {
+    "file": "cg.ch10.png",
+    "sha": "7de6358d0fee1a7e",
+    "since": "2026-12-13"
+  },
+  "cg.ch10b": {
+    "file": "cg.ch10b.png",
+    "sha": "9a0e7c652681c636",
+    "since": "2026-12-13"
+  },
+  "cg.ch11": {
+    "file": "cg.ch11.png",
+    "sha": "f1107b2a33af33a3",
+    "since": "2026-12-13"
+  },
+  "map.d01": {
+    "file": "map.d01.png",
+    "sha": "7ff7284030679f7f",
+    "since": "2026-12-13"
+  },
+  "map.d02": {
+    "file": "map.d02.png",
+    "sha": "5dd6298269fe9db7",
+    "since": "2026-12-13"
+  },
+  "map.mg03_street": {
+    "file": "map.mg03_street.png",
+    "sha": "c870d741659d052e",
+    "since": "2026-12-13"
+  },
   "portrait.chail.base": {
     "file": "portrait.chail.base.png",
     "sha": "201b2ee629e49116",
@@ -104,6 +144,11 @@
     "sha": "b17ed021c131bb90",
     "since": "2026-12-11"
   },
+  "prop.set_misc": {
+    "file": "prop.set_misc.png",
+    "sha": "2c317382064982b7",
+    "since": "2026-12-13"
+  },
   "prop.set_village": {
     "file": "prop.set_village.png",
     "sha": "a6e9b5a6ef9777d7",
@@ -128,6 +173,11 @@
     "file": "tower.set_defense.png",
     "sha": "fe9011793e70c140",
     "since": "2026-12-12"
+  },
+  "ui.parchment": {
+    "file": "ui.parchment.png",
+    "sha": "0042c0705b1591e5",
+    "since": "2026-12-13"
   },
   "ui.set_frames": {
     "file": "ui.set_frames.png",

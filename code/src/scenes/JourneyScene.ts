@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { loadAssets } from '../assets';
 import { isBgmKey, playBgm, playSfx } from '../audio';
-import { COLORS } from '../config';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { JOURNEYS, neighbors, NODE_COLORS, NODE_TYPE_NAMES, type JourneyMap } from '../journey/maps';
 import { CHAPTERS } from '../story/routes';
 import { addText } from '../ui/text';
@@ -51,7 +51,7 @@ export class JourneyScene extends Phaser.Scene {
       this.time.delayedCall(600, () => returnToStory(this, data.from, null));
       return;
     }
-    void loadAssets(this, ['token.chail', 'token.soen']).then(() => this.build());
+    void loadAssets(this, ['token.chail', 'token.soen', 'ui.parchment']).then(() => this.build());
   }
 
   private at(): string {
@@ -64,13 +64,17 @@ export class JourneyScene extends Phaser.Scene {
 
   private build(): void {
     const m = this.map;
-    // 양피지 바탕(켈리game 지도와 같은 결) — 숲 덩어리와 개울은 코드로 그린다
+    const paper = this.textures.exists('ui.parchment');
+    // 양피지 바탕: 그림(화면 그림 U09)이 있으면 화면 가득, 없으면 켈리game 지도와 같은 결을 코드로 — 숲 덩어리와 개울은 코드로 그린다
+    if (paper) this.add.image(0, 0, 'ui.parchment').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
     const g = this.add.graphics();
-    g.fillStyle(0xcdb98e).fillRect(MX, MY, MW, MH);
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < (MW * MH) / 600; i++) {
-      g.fillStyle(rnd() < 0.5 ? 0xbfa978 : 0xd8c69d, 0.6).fillRect(MX + 2 + rnd() * (MW - 6), MY + 2 + rnd() * (MH - 6), 2, 1);
+    if (!paper) {
+      g.fillStyle(0xcdb98e).fillRect(MX, MY, MW, MH);
+      for (let i = 0; i < (MW * MH) / 600; i++) {
+        g.fillStyle(rnd() < 0.5 ? 0xbfa978 : 0xd8c69d, 0.6).fillRect(MX + 2 + rnd() * (MW - 6), MY + 2 + rnd() * (MH - 6), 2, 1);
+      }
     }
     for (const [x, y, r] of m.forest) {
       for (let k = 0; k < 14; k++) {
@@ -86,10 +90,10 @@ export class JourneyScene extends Phaser.Scene {
       line.forEach(([x, y], i) => (i ? g.lineTo(MX + x, MY + y) : g.moveTo(MX + x, MY + y)));
       g.strokePath();
     }
-    g.lineStyle(3, 0x6b5232).strokeRect(MX, MY, MW, MH);
+    if (!paper) g.lineStyle(3, 0x6b5232).strokeRect(MX, MY, MW, MH);
 
-    addText(this, 40, 24, `여정 — ${m.name}`, { size: 'heading', bold: true, color: COLORS.accent });
-    addText(this, 42, 70, CHAPTERS[m.chapter]?.title ?? '', { size: 'tiny', color: COLORS.silver });
+    addText(this, 40, 24, `여정 — ${m.name}`, { size: 'heading', bold: true, color: paper ? INK : COLORS.accent, shadow: !paper });
+    addText(this, 42, 70, CHAPTERS[m.chapter]?.title ?? '', { size: 'tiny', color: paper ? '#5a4126' : COLORS.silver, shadow: !paper });
     this.trail = this.add.graphics().setDepth(3);
     this.layer = this.add.container(0, 0).setDepth(2);
     this.panel = this.add.container(0, 0).setDepth(10);
