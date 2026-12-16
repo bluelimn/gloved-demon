@@ -1,8 +1,33 @@
 {
+  "bg.orc_forest": {
+    "file": "bg.orc_forest.png",
+    "sha": "d12eeec85d0ed00d",
+    "since": "2026-12-17"
+  },
   "bg.village_ditch": {
     "file": "bg.village_ditch.png",
     "sha": "aff1e8ef98898802",
     "since": "2026-12-11"
+  },
+  "bg.village_square": {
+    "file": "bg.village_square.png",
+    "sha": "de5fac22048dd90c",
+    "since": "2026-12-17"
+  },
+  "cg.arthur_p1": {
+    "file": "cg.arthur_p1.png",
+    "sha": "b124f3890b4712f6",
+    "since": "2026-12-17"
+  },
+  "cg.arthur_p2": {
+    "file": "cg.arthur_p2.png",
+    "sha": "2ff79ce69136eaf9",
+    "since": "2026-12-17"
+  },
+  "cg.arthur_p3": {
+    "file": "cg.arthur_p3.png",
+    "sha": "d40fbe1da1789583",
+    "since": "2026-12-17"
   },
   "cg.ch03": {
     "file": "cg.ch03.png",
@@ -39,6 +64,26 @@
     "sha": "f1107b2a33af33a3",
     "since": "2026-12-13"
   },
+  "cg.maou_p1": {
+    "file": "cg.maou_p1.png",
+    "sha": "81c233df1d4f06b8",
+    "since": "2026-12-17"
+  },
+  "cg.maou_p1_1": {
+    "file": "cg.maou_p1_1.png",
+    "sha": "6113567f3b1f2094",
+    "since": "2026-12-17"
+  },
+  "cg.maou_p2": {
+    "file": "cg.maou_p2.png",
+    "sha": "32fdfd138b148197",
+    "since": "2026-12-17"
+  },
+  "cg.maou_p3": {
+    "file": "cg.maou_p3.png",
+    "sha": "d45a39ff2337d9a0",
+    "since": "2026-12-17"
+  },
   "map.d01": {
     "file": "map.d01.png",
     "sha": "7ff7284030679f7f",
@@ -53,6 +98,21 @@
     "file": "map.mg03_street.png",
     "sha": "c870d741659d052e",
     "since": "2026-12-13"
+  },
+  "portrait.arthur.base": {
+    "file": "portrait.arthur.base.png",
+    "sha": "b262c3097ddc5d9c",
+    "since": "2026-12-17"
+  },
+  "portrait.arthur.hard": {
+    "file": "portrait.arthur.hard.png",
+    "sha": "379c1d87955d3b22",
+    "since": "2026-12-17"
+  },
+  "portrait.arthur.shaken": {
+    "file": "portrait.arthur.shaken.png",
+    "sha": "0fd88ecbcad79e0b",
+    "since": "2026-12-17"
   },
   "portrait.chail.base": {
     "file": "portrait.chail.base.png",
@@ -94,10 +154,40 @@
     "sha": "cec52df7186e324e",
     "since": "2026-12-11"
   },
+  "portrait.hero_captain.base": {
+    "file": "portrait.hero_captain.base.png",
+    "sha": "05e1ab5a7fcf1393",
+    "since": "2026-12-17"
+  },
   "portrait.kardan.base": {
     "file": "portrait.kardan.base.png",
     "sha": "db77d2f4c6baaa02",
     "since": "2026-12-11"
+  },
+  "portrait.linden_father.base": {
+    "file": "portrait.linden_father.base.png",
+    "sha": "64c32657ff7578b7",
+    "since": "2026-12-17"
+  },
+  "portrait.linden_mother.base": {
+    "file": "portrait.linden_mother.base.png",
+    "sha": "f02b58e638688d04",
+    "since": "2026-12-17"
+  },
+  "portrait.maou.base": {
+    "file": "portrait.maou.base.png",
+    "sha": "0e32e6e2c96d53ff",
+    "since": "2026-12-17"
+  },
+  "portrait.maou.cold": {
+    "file": "portrait.maou.cold.png",
+    "sha": "382483d01d6f7921",
+    "since": "2026-12-17"
+  },
+  "portrait.maou.gentle": {
+    "file": "portrait.maou.gentle.png",
+    "sha": "773f28fd34e408fb",
+    "since": "2026-12-17"
   },
   "portrait.pei.base": {
     "file": "portrait.pei.base.png",
@@ -124,6 +214,11 @@
     "sha": "d04616b5a8d6cf21",
     "since": "2026-12-11"
   },
+  "portrait.set_war": {
+    "file": "portrait.set_war.png",
+    "sha": "c2a81debe10c9c37",
+    "since": "2026-12-17"
+  },
   "portrait.soen.base": {
     "file": "portrait.soen.base.png",
     "sha": "432e63fdb551af74",
@@ -144,6 +239,11 @@
     "sha": "b17ed021c131bb90",
     "since": "2026-12-11"
   },
+  "portrait.valen_elder.base": {
+    "file": "portrait.valen_elder.base.png",
+    "sha": "b87a6a9e947eb934",
+    "since": "2026-12-17"
+  },
   "prop.set_misc": {
     "file": "prop.set_misc.png",
     "sha": "2c317382064982b7",
@@ -154,10 +254,20 @@
     "sha": "a6e9b5a6ef9777d7",
     "since": "2026-12-11"
   },
+  "ref.arthur": {
+    "file": "ref.arthur.png",
+    "sha": "14e9bf10e8dac11c",
+    "since": "2026-12-17"
+  },
   "ref.chail": {
     "file": "ref.chail.png",
     "sha": "e89dc9c0663add9c",
     "since": "2026-12-11"
+  },
+  "ref.maou": {
+    "file": "ref.maou.png",
+    "sha": "7464e6453f73dd9f",
+    "since": "2026-12-17"
   },
   "ref.soen": {
     "file": "ref.soen.png",
@@ -188,5 +298,10 @@
     "file": "ui.set_icons.png",
     "sha": "a1b0cbbc9f36026e",
     "since": "2026-12-12"
+  },
+  "ui.stone_wall": {
+    "file": "ui.stone_wall.png",
+    "sha": "0e73ef2f0fb5e3bc",
+    "since": "2026-12-17"
   }
 }

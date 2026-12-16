@@ -1,11 +1,36 @@
 {
   "art": {
-    "received": 29,
+    "received": 50,
     "total": 56
   },
   "images": {
+    "bg.orc_forest": {
+      "file": "bg/bg.orc_forest.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.village_ditch": {
       "file": "bg/bg.village_ditch.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.village_square": {
+      "file": "bg/bg.village_square.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.arthur_p1": {
+      "file": "cg/cg.arthur_p1.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.arthur_p2": {
+      "file": "cg/cg.arthur_p2.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.arthur_p3": {
+      "file": "cg/cg.arthur_p3.webp",
       "w": 1536,
       "h": 922
     },
@@ -83,6 +108,26 @@
       "file": "cg/cg.ch17.webp",
       "w": 1280,
       "h": 768
+    },
+    "cg.maou_p1": {
+      "file": "cg/cg.maou_p1.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.maou_p1b": {
+      "file": "cg/cg.maou_p1b.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.maou_p2": {
+      "file": "cg/cg.maou_p2.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.maou_p3": {
+      "file": "cg/cg.maou_p3.webp",
+      "w": 1536,
+      "h": 922
     },
     "icon.bait": {
       "file": "icon/icon.bait.webp",
@@ -179,6 +224,21 @@
       "w": 1536,
       "h": 1024
     },
+    "portrait.arthur.base": {
+      "file": "portrait/portrait.arthur.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.arthur.hard": {
+      "file": "portrait/portrait.arthur.hard.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.arthur.shaken": {
+      "file": "portrait/portrait.arthur.shaken.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.chail.base": {
       "file": "portrait/portrait.chail.base.webp",
       "w": 800,
@@ -204,6 +264,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.demon_guard.base": {
+      "file": "portrait/portrait.demon_guard.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.dorin.base": {
       "file": "portrait/portrait.dorin.base.webp",
       "w": 800,
@@ -216,6 +281,11 @@
     },
     "portrait.elder_war.base": {
       "file": "portrait/portrait.elder_war.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.hero_captain.base": {
+      "file": "portrait/portrait.hero_captain.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -236,6 +306,46 @@
     },
     "portrait.kardan.base": {
       "file": "portrait/portrait.kardan.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.linden_father.base": {
+      "file": "portrait/portrait.linden_father.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.linden_mother.base": {
+      "file": "portrait/portrait.linden_mother.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.maou.base": {
+      "file": "portrait/portrait.maou.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.maou.cold": {
+      "file": "portrait/portrait.maou.cold.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.maou.gentle": {
+      "file": "portrait/portrait.maou.gentle.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.old_soldier.base": {
+      "file": "portrait/portrait.old_soldier.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.orc_warrior.base": {
+      "file": "portrait/portrait.orc_warrior.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.orc_young.base": {
+      "file": "portrait/portrait.orc_young.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -281,6 +391,11 @@
     },
     "portrait.tobi.base": {
       "file": "portrait/portrait.tobi.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.valen_elder.base": {
+      "file": "portrait/portrait.valen_elder.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -409,8 +524,18 @@
       "w": 1280,
       "h": 768
     },
+    "token.arthur": {
+      "file": "token/token.arthur.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.chail": {
       "file": "token/token.chail.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.demon_guard": {
+      "file": "token/token.demon_guard.webp",
       "w": 256,
       "h": 256
     },
@@ -421,6 +546,11 @@
     },
     "token.elder_war": {
       "file": "token/token.elder_war.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.hero_captain": {
+      "file": "token/token.hero_captain.webp",
       "w": 256,
       "h": 256
     },
@@ -441,6 +571,36 @@
     },
     "token.kardan": {
       "file": "token/token.kardan.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.linden_father": {
+      "file": "token/token.linden_father.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.linden_mother": {
+      "file": "token/token.linden_mother.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.maou": {
+      "file": "token/token.maou.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.old_soldier": {
+      "file": "token/token.old_soldier.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.orc_warrior": {
+      "file": "token/token.orc_warrior.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.orc_young": {
+      "file": "token/token.orc_young.webp",
       "w": 256,
       "h": 256
     },
@@ -466,6 +626,11 @@
     },
     "token.tobi": {
       "file": "token/token.tobi.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.valen_elder": {
+      "file": "token/token.valen_elder.webp",
       "w": 256,
       "h": 256
     },
@@ -533,6 +698,11 @@
       "file": "map/ui.parchment.webp",
       "w": 1536,
       "h": 1024
+    },
+    "ui.stone_wall": {
+      "file": "bg/ui.stone_wall.webp",
+      "w": 1536,
+      "h": 922
     }
   }
 }

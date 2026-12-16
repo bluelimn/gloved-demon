@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { loadAssets } from '../assets';
 import { playSfx } from '../audio';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { isUnlocked, shelfSnapshot } from '../game/bookshelf';
@@ -36,7 +37,11 @@ export class NameWallScene extends Phaser.Scene {
 
   create(): void {
     fitCamera(this);
-    this.add.image(0, 0, 'ph.stone').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
+    const back = this.add.image(0, 0, 'ph.stone').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
+    // 화면 그림 U10(돌벽)이 있으면 코드로 그린 돌벽 대신
+    void loadAssets(this, ['ui.stone_wall']).then(() => {
+      if (this.sys.isActive() && this.textures.exists('ui.stone_wall')) back.setTexture('ui.stone_wall').setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
+    });
     this.add.image(0, 0, 'fx.vignette').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
     addText(this, GAME_WIDTH / 2, 54, '이름의 벽', { size: 'heading', color: COLORS.accent, bold: true, originX: 0.5 });
     addText(this, GAME_WIDTH / 2, 104, '누구의 눈으로 볼 것인가', { size: 'small', color: COLORS.silver, originX: 0.5 });
@@ -92,7 +97,7 @@ export class NameWallScene extends Phaser.Scene {
     });
   }
 
-  /** 진행도: 차일은 1막의 장과 본 결말 수, 프롤로그 · 외전은 끝냈는지 */
+  /** 진행도: 차일은 본편 장(우회 갈래 빼고)과 본 결말 수, 프롤로그 · 외전은 끝냈는지 */
   private progressOf(id: string): string {
     const shelf = shelfSnapshot();
     if (!isRouteId(id)) return '';
@@ -102,7 +107,7 @@ export class NameWallScene extends Phaser.Scene {
       const all = Object.entries(ENDINGS).filter(([, e]) => e.route === id);
       const seen = all.filter(([k]) => shelf.endings.includes(k)).length;
       const cleared = main.filter((c) => shelf.cleared.includes(c)).length;
-      return `1막 ${cleared} / ${main.length}장 · 결말 ${seen} / ${all.length}`;
+      return `${cleared} / ${main.length}장 · 결말 ${seen} / ${all.length}`;
     }
     const done = chapters.every((c) => shelf.cleared.includes(c));
     if (ROUTES[id].side) return done ? '외전 ✓' : '외전';

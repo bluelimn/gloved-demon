@@ -26,6 +26,7 @@
   "cg.arthur_p2": { "kind": "cg", "art": "cg.arthur_p2" },
   "cg.arthur_p3": { "kind": "cg", "art": "cg.arthur_p3" },
   "cg.maou_p1": { "kind": "cg", "art": "cg.maou_p1" },
+  "cg.maou_p1b": { "kind": "cg", "art": "cg.maou_p1_1" },
   "cg.maou_p2": { "kind": "cg", "art": "cg.maou_p2" },
   "cg.maou_p3": { "kind": "cg", "art": "cg.maou_p3" },
 
@@ -38,6 +39,7 @@
   "bg.quarry": { "kind": "bg", "art": "bg.quarry" },
   "bg.dorenhatten": { "kind": "bg", "art": "bg.dorenhatten" },
   "bg.zaflan_far": { "kind": "bg", "art": "bg.zaflan_far" },
+  "ui.stone_wall": { "kind": "bg", "art": "ui.stone_wall" },
 
   "portrait.chail.base": { "kind": "portrait", "art": "portrait.chail.base" },
   "portrait.chail.smile": { "kind": "portrait", "art": "portrait.chail.smile", "alphaFrom": "portrait.chail.base" },
@@ -60,11 +62,11 @@
   "portrait.arthur.hard": { "kind": "portrait", "art": "portrait.arthur.hard", "alphaFrom": "portrait.arthur.base" },
   "portrait.arthur.shaken": { "kind": "portrait", "art": "portrait.arthur.shaken", "alphaFrom": "portrait.arthur.base" },
   "portrait.hero_captain.base": { "kind": "portrait", "art": "portrait.hero_captain.base" },
-  "portrait.maou.base": { "kind": "portrait", "art": "portrait.maou.base" },
+  "portrait.maou.base": { "kind": "portrait", "art": "portrait.maou.base", "face": [0.50, 0.16, 0.40] },
   "portrait.maou.gentle": { "kind": "portrait", "art": "portrait.maou.gentle", "alphaFrom": "portrait.maou.base" },
   "portrait.maou.cold": { "kind": "portrait", "art": "portrait.maou.cold", "alphaFrom": "portrait.maou.base" },
   "portrait.linden_father.base": { "kind": "portrait", "art": "portrait.linden_father.base" },
-  "portrait.linden_mother.base": { "kind": "portrait", "art": "portrait.linden_mother.base" },
+  "portrait.linden_mother.base": { "kind": "portrait", "art": "portrait.linden_mother.base", "face": [0.55, 0.16, 0.38] },
   "portrait.valen_elder.base": { "kind": "portrait", "art": "portrait.valen_elder.base" },
   "portrait.dwik.base": { "kind": "portrait", "art": "portrait.dwik.base" },
   "portrait.dwik.sad": { "kind": "portrait", "art": "portrait.dwik.sad", "alphaFrom": "portrait.dwik.base" },
@@ -87,7 +89,8 @@
     "art": "portrait.set_war",
     "grid": [2, 2],
     "as": "portrait",
-    "keys": ["portrait.orc_warrior.base", "portrait.orc_young.base", "portrait.demon_guard.base", "portrait.old_soldier.base"]
+    "keys": ["portrait.orc_warrior.base", "portrait.orc_young.base", "portrait.demon_guard.base", "portrait.old_soldier.base"],
+    "face": { "portrait.orc_warrior.base": [0.62, 0.47, 0.42], "portrait.demon_guard.base": [0.55, 0.47, 0.42] }
   },
   "portrait.set_quarry": {
     "kind": "sheet",
