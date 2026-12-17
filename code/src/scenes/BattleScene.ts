@@ -725,7 +725,7 @@ export class BattleScene extends Phaser.Scene {
     };
     if (u.side === 'enemy') {
       if (u.untouchable) {
-        line('칠 수 없다. 원작에서 살아남는 이 — 싸워 이길 상대가 아니라, 판을 뒤집는 상대다.', COLORS.quote);
+        line('칠 수 없다 — 싸워 이길 상대가 아니라, 판을 뒤집는 상대다.', COLORS.quote);
         const gi = this.battle.s.intents.find((it) => it.by === u.id);
         if (gi?.label) line(gi.label, COLORS.bad);
         else line('이번 차례에는 아무것도 하지 않는다.', COLORS.silver);

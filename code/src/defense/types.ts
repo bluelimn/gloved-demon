@@ -184,7 +184,7 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     glyph: '결',
     road: true,
     strongOnly: true,
-    desc: '길 위의 결계. 기사 · 용사 같은 강자만 막고, 약한 징집병은 그대로 지나간다(원작 95장의 복선).',
+    desc: '길 위의 결계. 기사 · 용사 같은 강자만 막고, 약한 징집병은 그대로 지나간다.',
     color: 0xb17ad1,
     levels: [
       { cost: 40, range: 0, dmg: 0, rate: 0, hp: 14 },
@@ -238,7 +238,7 @@ export interface AbilityDef {
 
 export const ABILITIES: Record<AbilityId, AbilityDef> = {
   throw: { name: '던지기', r: 70, dmg: 2, stun: 1.5, cd: 7, desc: '탭한 곳에 통나무를 던진다. 둘레의 적이 다치고 넘어진다.' },
-  ditch: { name: '도랑 파기', r: 90, dmg: 0, stun: 0, slow: 0.45, slowTime: 10, cd: 16, desc: '탭한 곳 둘레를 파헤친다. 그곳을 지나는 적이 한동안 느려진다(원작 1장의 도랑).' },
+  ditch: { name: '도랑 파기', r: 90, dmg: 0, stun: 0, slow: 0.45, slowTime: 10, cd: 16, desc: '탭한 곳 둘레를 파헤친다. 그곳을 지나는 적이 한동안 느려진다.' },
   ult: { name: '헤라클레스의 일손', r: 150, dmg: 4, stun: 3, cd: 0, ult: true, desc: '기세가 차면, 탭한 곳 둘레를 통째로 쓸어 낸다.' },
   crush: { name: '중력 짓누르기', r: 95, dmg: 1, stun: 2.5, cd: 9, desc: '탭한 곳 둘레의 적을 짓눌러 잠시 멈춘다.' },
   collapse: { name: '중력 붕괴', r: 150, dmg: 4, stun: 4, cd: 0, ult: true, desc: '기세가 차면, 탭한 곳 둘레를 통째로 짓누른다.' },

@@ -124,7 +124,7 @@ const B01: MapDef = {
     foe({ id: 'flame', name: '불꽃 문장', token: 'hero_flame', color: '#e08a5a', pos: { x: 3, y: 2 }, hp: 5, move: 3, skills: [], ai: { shape: 'line', dmg: 2, targets: ['chail'] } }),
   ],
   par: 4,
-  results: { 1: '소엔을 빼냄', 2: '원작의 길(세 용사를 묶음)' },
+  results: { 1: '소엔을 빼냄', 2: '세 용사를 한꺼번에 묶음' },
   events: { kinds: ['collapse'], chance: 0.35 },
   items: { chance: 0.4, pool: ['shovel', 'crowbar', 'rope'] },
   progress: (s) => {
@@ -133,7 +133,7 @@ const B01: MapDef = {
   },
   challenges: [
     { text: '4턴 안에', ok: (s) => s.round <= 4 },
-    { text: '원작의 길(세 용사를 한꺼번에 넘어뜨림)', ok: (s) => s.result?.code === 2 },
+    { text: '세 용사를 한꺼번에 넘어뜨리기', ok: (s) => s.result?.code === 2 },
   ],
   check: (s, when) => {
     const soen = getUnit(s, 'soen');
@@ -152,7 +152,7 @@ const B01: MapDef = {
           win: true,
           code: 2,
           title: '세 용사가 땅에 묶였다',
-          text: '세 명이 한꺼번에 쓰러진 그 짧은 틈에, 소엔의 뿌리가 솟아 팔다리를 휘감았다. (원작의 길)',
+          text: '세 명이 한꺼번에 쓰러진 그 짧은 틈에, 소엔의 뿌리가 솟아 팔다리를 휘감았다.',
         };
       }
     }
