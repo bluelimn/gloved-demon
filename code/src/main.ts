@@ -11,6 +11,7 @@ import { BattleScene } from './scenes/BattleScene';
 import { BellScene } from './scenes/BellScene';
 import { CampScene } from './scenes/CampScene';
 import { ChapterEndScene } from './scenes/ChapterEndScene';
+import { BarracksScene } from './scenes/BarracksScene';
 import { CollectionScene } from './scenes/CollectionScene';
 import { DefenseScene } from './scenes/DefenseScene';
 import { EndingScene } from './scenes/EndingScene';
@@ -70,6 +71,7 @@ async function start(): Promise<void> {
       BellScene,
       CampScene,
       JourneyScene,
+      BarracksScene,
       ChapterEndScene,
       EndingScene,
       FlowScene,

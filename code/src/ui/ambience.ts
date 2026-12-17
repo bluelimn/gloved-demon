@@ -41,6 +41,14 @@ const AIR: Record<string, Air> = {
   'bg.quarry': 'dust',
   'bg.dorenhatten': 'dust',
   'bg.zaflan_far': 'dust',
+  // 용사 1막
+  'bg.fort_barracks': 'dust',
+  'bg.liben_ash': 'ash',
+  'cg.h01': 'leaves',
+  'cg.h03': 'embers',
+  'cg.h04': 'embers',
+  'cg.h04b': 'ash',
+  'cg.h04c': 'ash',
 };
 
 export function airOf(key: string | null | undefined): Air | null {

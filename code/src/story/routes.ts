@@ -1,10 +1,11 @@
 import arthurJson from '../../../story/arthur/main.ink';
 import chailJson from '../../../story/chail/main.ink';
+import heroJson from '../../../story/hero/main.ink';
 import maouJson from '../../../story/maou/main.ink';
 import { HEEDED_VALUES } from '../minigame/camp';
 
 /** 루트(주인공)와 장 목록. 대본은 story/<루트>/main.ink 하나에 장 파일들이 INCLUDE 로 이어진다. */
-export type RouteId = 'chail' | 'arthur' | 'maou';
+export type RouteId = 'chail' | 'arthur' | 'maou' | 'hero';
 
 export interface RouteDef {
   id: RouteId;
@@ -25,6 +26,8 @@ export const ROUTES: Record<RouteId, RouteDef> = {
   // 아서는 외전(결정 2026-12-12): 차일 일행과 만나기 전의 이야기. 인간 본편 주인공은 새 용사(설계서 3.2)
   arthur: { id: 'arthur', name: '아서', protagonist: 'arthur', json: arthurJson, first: 'arthur_p', span: '아서 외전 「첫 증표」', side: true },
   maou: { id: 'maou', name: '마왕', protagonist: 'maou', json: maouJson, first: 'maou_p1', span: '프롤로그 「왕이 홀로 선 밤」' },
+  // 인간 본편(설계서 3.2 ②, 막별/용사1막.md): 1막 습격 파티의 막내. 이야기 위에 얹는 전술 RPG(6.14)
+  hero: { id: 'hero', name: '루카', protagonist: 'luka', json: heroJson, first: 'h01', span: '용사 1막 「막내」' },
 };
 
 export function isRouteId(v: unknown): v is RouteId {
@@ -42,6 +45,8 @@ export const SHELF_VARS: Record<RouteId, Array<{ name: string; cleared: string }
   ],
   arthur: [],
   maou: [],
+  // 아서 외전을 본 사람만: 우두머리가 그 「우두머리」라는 것을 알아본다(막별/용사1막.md 3절)
+  hero: [{ name: 'seen_arthur', cleared: 'arthur_p' }],
 };
 
 export interface ChapterDef {
@@ -69,7 +74,7 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   ch09: { route: 'chail', act: '1막 · 장갑', title: '9장. 셋째와 넷째', original: true },
   ch10: { route: 'chail', act: '1막 · 장갑', title: '10장. 남은 둘이 할 수 있는 일', original: true },
   ch10b: { route: 'chail', act: '1막 · 장갑 · 만약', title: '만약. 정령 마을의 경계', detour: { from: 'ch10', to: 'ch11' } },
-  ch11: { route: 'chail', act: '1막 · 장갑', title: '11장. 숲의 끝에서', original: true, unlocks: ['arthur', 'maou'] },
+  ch11: { route: 'chail', act: '1막 · 장갑', title: '11장. 숲의 끝에서', original: true, unlocks: ['arthur', 'maou', 'hero'] },
   ch12: { route: 'chail', act: '2막 · 다섯의 그림자', title: '12장. 채석장의 소리', original: true },
   ch13: { route: 'chail', act: '2막 · 다섯의 그림자', title: '13장. 세 갈래의 틈', original: true },
   ch14: { route: 'chail', act: '2막 · 다섯의 그림자', title: '14장. 다섯 중 하나', original: true },
@@ -81,6 +86,11 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   arthur_p: { route: 'arthur', act: '아서 외전 · 몇 년 전, 자플랜', title: '외전. 첫 증표' },
   maou_p1: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 1. 성벽 위의 밤' },
   maou_p2: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 2. 왕이 홀로 선 밤' },
+  h01: { route: 'hero', act: '용사 1막 · 막내', title: '용사 1장. 막내' },
+  h02: { route: 'hero', act: '용사 1막 · 막내', title: '용사 2장. 숲으로 가는 길' },
+  // 원작 3 · 4 · 5장을 인간 쪽에서(원작 장면의 명대사를 원문 그대로 쓴다)
+  h03: { route: 'hero', act: '용사 1막 · 막내', title: '용사 3장. 두 번째 종', original: true },
+  h04: { route: 'hero', act: '용사 1막 · 막내', title: '용사 4장. 장갑 낀 꼬마', original: true },
 };
 
 export function chapterTitle(id: string): string {
@@ -119,7 +129,7 @@ export const ACTS: Record<string, ActDef> = {
     chapters: ['ch01', 'ch02', 'ch03', 'ch04', 'ch05', 'ch06', 'ch06b', 'ch07', 'ch08', 'ch09', 'ch10', 'ch10b', 'ch11'],
     result: 'act1',
     next: 'ch12',
-    note: '이름의 벽에 마왕의 이름과 외전 「아서」가 새겨졌다. 「새로 시작」에서 할 수 있다.',
+    note: '이름의 벽에 마왕과 용사 루카의 이름, 외전 「아서」가 새겨졌다. 「새로 시작」에서 할 수 있다.',
   },
   chail2: {
     route: 'chail',
@@ -127,6 +137,14 @@ export const ACTS: Record<string, ActDef> = {
     kind: '2막 결산',
     chapters: ['ch12', 'ch13', 'ch14', 'ch14b', 'ch15', 'ch16', 'ch16b', 'ch17'],
     result: 'act2',
+  },
+  hero1: {
+    route: 'hero',
+    name: '용사 1막 「막내」',
+    kind: '1막 결산',
+    chapters: ['h01', 'h02', 'h03', 'h04'],
+    result: 'hact1',
+    note: '용사 2막 「증표의 값」은 다음 업데이트에서 이어진다.',
   },
 };
 
@@ -274,5 +292,38 @@ export const ENDINGS: Record<string, EndingDef> = {
     cg: 'cg.ch10b',
     hint: '10장에서 돌아서고, 정령 마을의 경계에서도 돌아선다면.',
     about: '장갑은 다시 도구가 되었다. 회색 지붕은 해마다 가까워졌다.',
+  },
+  // 용사 1막 결산(hero/act1/tally.ink): 결산 이름은 용사 루트의 말 「계단」(증표 하나에 한 계단)으로 잇는다
+  hact1_blood: {
+    name: '피로 오른 계단',
+    kind: '1막 결산',
+    route: 'hero',
+    chapter: 'h04',
+    hint: '증표가 나오는 쪽으로, 망설이지 않고 벤다면.',
+    about: '막내가 가장 높이 올랐다. 손바닥의 증표는 생각보다 가벼웠다.',
+  },
+  hact1_unclimbed: {
+    name: '오르지 않은 계단',
+    kind: '1막 결산',
+    route: 'hero',
+    chapter: 'h04',
+    hint: '증표가 될 수 있었던 것들을 살려 보낸다면.',
+    about: '장부에 적을 것이 없었다. 오델은 그 빈칸을 오래 들여다보았다.',
+  },
+  hact1_lookback: {
+    name: '돌아본 계단',
+    kind: '1막 결산',
+    route: 'hero',
+    chapter: 'h04',
+    hint: '칼이 무엇인지, 명령이 왜인지 묻는다면.',
+    about: '오르는 대신 뒤를 돌아보았다. 헤스는 그런 놈이 오래 가거나, 일찍 간다고 했다.',
+  },
+  hact1_first: {
+    name: '첫 계단',
+    kind: '1막 결산',
+    route: 'hero',
+    chapter: 'h04',
+    hint: '어느 쪽으로도 크게 기울지 않는다면.',
+    about: '첫 계단에 발을 올렸다. 위가 어디로 이어지는지는 아직 몰랐다.',
   },
 };

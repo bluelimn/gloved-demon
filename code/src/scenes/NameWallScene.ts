@@ -2,8 +2,8 @@ import * as Phaser from 'phaser';
 import { loadAssets } from '../assets';
 import { playSfx } from '../audio';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { isUnlocked, shelfSnapshot } from '../game/bookshelf';
-import { CHAPTERS, ENDINGS, isRouteId, ROUTES, routeChapters } from '../story/routes';
+import { isUnlocked, shelfSnapshot, unlock } from '../game/bookshelf';
+import { ACTS, CHAPTERS, ENDINGS, isRouteId, ROUTES, routeChapters } from '../story/routes';
 import { addButton } from '../ui/button';
 import { addText } from '../ui/text';
 import { showToast } from '../ui/toast';
@@ -20,10 +20,10 @@ interface Slab {
   about: string;
 }
 
-/** 본편 주인공 셋(설계서 3.2). 인간 본편의 용사는 아직 만들지 않아 지워진 이름으로 둔다(결정 2026-12-12). */
+/** 본편 주인공 셋(설계서 3.2). 인간 본편은 1막 습격 파티의 막내 용사 루카(막별/용사1막.md). */
 const MAIN: Array<Slab | null> = [
   { id: 'chail', name: '차일', role: '원작의 눈 · 마족 일꾼', about: '누구도 무기로 보지 않은 장갑을,\n단 한 사람만 무기라고 믿었다.' },
-  null,
+  { id: 'hero', name: '루카', role: '인간의 눈 · 변경의 막내 용사', about: '적을 모두 물리치면, 더는\n어느 마을도 불타지 않는다고\n믿었다.' },
   { id: 'maou', name: '마왕', role: '왕좌의 눈 · 마족의 왕', about: '마족이라면 누구나 아는 노래가 있다.\n이것은 그 노래가 생기기 전의 밤.' },
 ];
 /** 외전 주인공(설계서 3.3). 새겨진 외전만 이름이 보인다. 나머지 자리는 지워진 이름 */
@@ -37,6 +37,9 @@ export class NameWallScene extends Phaser.Scene {
 
   create(): void {
     fitCamera(this);
+    // 이름이 새겨지기 전에 그 장을 끝낸 책장도(예: 용사 루트가 생기기 전에 1막을 끝냄) 이름을 새긴다
+    const cleared = shelfSnapshot().cleared;
+    for (const [ch, def] of Object.entries(CHAPTERS)) if (def.unlocks && cleared.includes(ch)) unlock(def.unlocks);
     const back = this.add.image(0, 0, 'ph.stone').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
     // 화면 그림 U10(돌벽)이 있으면 코드로 그린 돌벽 대신
     void loadAssets(this, ['ui.stone_wall']).then(() => {
@@ -97,12 +100,12 @@ export class NameWallScene extends Phaser.Scene {
     });
   }
 
-  /** 진행도: 차일은 본편 장(우회 갈래 빼고)과 본 결말 수, 프롤로그 · 외전은 끝냈는지 */
+  /** 진행도: 막이 있는 루트(차일 · 용사)는 본편 장(우회 갈래 빼고)과 본 결말 수, 프롤로그 · 외전은 끝냈는지 */
   private progressOf(id: string): string {
     const shelf = shelfSnapshot();
     if (!isRouteId(id)) return '';
     const chapters = routeChapters(id);
-    if (id === 'chail') {
+    if (Object.values(ACTS).some((a) => a.route === id)) {
       const main = chapters.filter((c) => !CHAPTERS[c].detour);
       const all = Object.entries(ENDINGS).filter(([, e]) => e.route === id);
       const seen = all.filter(([k]) => shelf.endings.includes(k)).length;

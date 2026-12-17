@@ -59,10 +59,12 @@ export interface MapDef {
   stayDown?: Partial<Record<Difficulty, number>>;
   /** 숨은 예고(설계서 6.11 「칸 숨김」): 이 턴까지 적이 칠 칸을 숨긴다. 대본에서 넘어온 값으로 정한다 */
   hideIntents?: (extra: Record<string, number>) => number;
+  /** 전공 증표 줄(오른쪽 판). 없으면 아서 외전의 「3개부터 일격 +1」 */
+  tokenText?: string;
 }
 
 export type UnitSpec = Pick<Unit, 'id' | 'name' | 'side' | 'token' | 'color' | 'pos' | 'hp' | 'move' | 'skills'> &
-  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy' | 'moved' | 'acted'>> & {
+  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy' | 'moved' | 'acted' | 'fleeing' | 'untouchable' | 'gimmick' | 'tied' | 'bonus'>> & {
     /** 처음 체력이 최대보다 낮다(다친 채로 시작) */
     maxHp?: number;
   };
@@ -246,14 +248,14 @@ export class Battle {
     return getUnit(this.s, id);
   }
 
-  /** 아직 할 일이 남은 아군(움직이지도 기술을 쓰지도 못하는 사람은 빼고) */
+  /** 아직 할 일이 남은 아군(움직이지도 기술을 쓰지도 못하는 사람 · 뿌리에 묶인 사람은 빼고) */
   ready(): Unit[] {
-    return allies(this.s).filter((u) => onBoard(u) && !u.acted && (u.move > 0 || u.skills.length > 0 || !!u.item));
+    return allies(this.s).filter((u) => onBoard(u) && !u.acted && !u.tied && (u.move > 0 || u.skills.length > 0 || !!u.item));
   }
 
   canMove(id: string): boolean {
     const u = this.unit(id);
-    return this.s.phase === 'player' && u.side === 'ally' && onBoard(u) && !u.moved && !u.acted;
+    return this.s.phase === 'player' && u.side === 'ally' && onBoard(u) && !u.moved && !u.acted && !u.tied;
   }
 
   /** 갈 수 있는 칸과 길(제자리는 빼고) */
@@ -347,6 +349,8 @@ export class Battle {
     const c = this.ctx('enemy', ['end']);
     this.after(c, 'playerEnd');
     if (this.done) return c.fx;
+    // 지난 턴의 멈칫(기믹)은 이번 턴에 이미 치렀다. 적 차례에 새로 맞으면 다음 턴에 다시 움직이지 못한다
+    for (const u of allies(this.s)) u.rooted = false;
     executeEnemies(c);
     if (this.s.nextEvent) {
       applyEvent(c, this.s.nextEvent);
@@ -366,7 +370,8 @@ export class Battle {
     this.history = [];
     this.lastActor = null;
     for (const u of allies(s)) {
-      u.moved = false;
+      // 기믹에 맞아 멈칫한 아군은 이번 턴에 움직이지 못한다(행동은 할 수 있다)
+      u.moved = !!u.rooted;
       u.acted = false;
       for (const k of Object.keys(u.cd) as SkillId[]) u.cd[k] = Math.max(0, (u.cd[k] ?? 0) - 1);
     }

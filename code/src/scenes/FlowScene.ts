@@ -88,9 +88,11 @@ export class FlowScene extends Phaser.Scene {
     // 오른쪽: 결산 · 엔딩(프롤로그 · 외전은 기억된 선택)과 전투 기록
     const rx = 900;
     let ry = 76;
-    if (route === 'chail') {
+    if (Object.values(ACTS).some((a) => a.route === route)) {
       const anySeen = shelf.endings.length > 0;
-      const kinds = [...Object.values(ACTS).filter((a) => a.route === route).map((a) => a.kind), '이른 엔딩' as const];
+      const kinds = [...new Set([...Object.values(ACTS).filter((a) => a.route === route).map((a) => a.kind), '이른 엔딩' as const])].filter((kind) =>
+        Object.values(ENDINGS).some((e) => e.route === route && e.kind === kind),
+      );
       for (const kind of kinds) {
         addText(this, rx, ry, kind, { size: 'small', bold: true, color: COLORS.accent });
         ry += 36;

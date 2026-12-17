@@ -44,6 +44,20 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   '곤봉 용사': { id: 'hero_club', color: '#b88a6a' },
   '단검 용사': { id: 'hero_dagger', color: '#a8b07a' },
   '여관 주인': { id: 'innkeeper', color: '#c2a77f' },
+  // 용사 1막(막별/용사1막.md 3절). 우두머리(게르트) · 레온 · 프리츠 · 오토는 차일 루트 · 아서 외전과 같은 그림을 쓴다
+  루카: { id: 'luka', color: '#9fb8d0' },
+  게르트: { id: 'hero_captain', color: '#c9a37a' },
+  레온: { id: 'hero_lion', color: '#d9b45b' },
+  프리츠: { id: 'hero_flame', color: '#e08a5a' },
+  오토: { id: 'hero_trident', color: '#c9a37a' },
+  헤스: { id: 'hess', color: '#a8a49a' },
+  오델: { id: 'odel', color: '#7fbfb0' },
+  세른: { id: 'sern', color: '#b08a6a', demon: true },
+  '젊은 정찰병': { id: 'scout_a', color: '#8fa36a', demon: true },
+  '어린 정찰병': { id: 'scout_b', color: '#9fb07a', demon: true },
+  '늙은 사제': { id: 'priest', color: '#e6dcb8' },
+  // 용사 루트에서 이름을 모르는 차일(4장)
+  '장갑 낀 꼬마': { id: 'chail', color: '#e0b26a', demon: true },
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */

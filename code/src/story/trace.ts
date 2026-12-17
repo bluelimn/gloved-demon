@@ -26,6 +26,11 @@ const TEXT: Record<RouteId, { hand: [string, string]; king: [string, string]; na
     king: ['움켜쥔 것을 조금 내려놓았다', '더 굳게 움켜쥐었다'],
     names: '노래에 남길 이름이 늘었다',
   },
+  hero: {
+    hand: ['살려 보낸 손이 늘었다', '증표를 위해 벤 손이 늘었다'],
+    king: ['칼과 명령을 묻기 시작했다', '시키는 대로 따르는 마음이 굳었다'],
+    names: '쓰러뜨린 이의 이름을 알았다',
+  },
 };
 
 export function statDelta(now: Stats, before: Stats | null | undefined): Stats {

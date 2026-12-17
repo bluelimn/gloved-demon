@@ -27,7 +27,14 @@ export interface JourneyMap {
   /** 숲 덩어리(원 중심·반지름), 개울(꺾은선) */
   forest: Array<[number, number, number]>;
   streams: Array<Array<[number, number]>>;
+  /** 지도 위를 걷는 일행의 말(뒤 사람부터). 없으면 소엔 · 차일 */
+  party?: Array<{ token: string; name: string; color: string }>;
 }
+
+export const DEFAULT_PARTY: NonNullable<JourneyMap['party']> = [
+  { token: 'soen', name: '소엔', color: '#8ec8ea' },
+  { token: 'chail', name: '차일', color: '#e0b26a' },
+];
 
 export const NODE_COLORS: Record<NodeType, number> = {
   start: 0x8a8170,
@@ -211,7 +218,53 @@ const J17: JourneyMap = {
   ],
 };
 
-export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17 };
+/** 용사 2장 「숲으로 가는 길」: 변경 요새에서 숲 야영지까지. 망루의 깃발(→ 차일 7장의 찢어진 조각), 숲의 파수꾼(H02) */
+const JH02: JourneyMap = {
+  id: 'JH02',
+  name: '숲으로 가는 길',
+  chapter: 'h02',
+  bgm: 'journey',
+  start: 'fort',
+  party: [
+    { token: 'hero_lion', name: '레온', color: '#d9b45b' },
+    { token: 'luka', name: '루카', color: '#9fb8d0' },
+  ],
+  nodes: link({
+    fort: { name: '변경 요새', x: 80, y: 290, type: 'start', desc: '목책 문이 닫힌다. 일곱의 발소리만 남았다.', links: ['creek'] },
+    creek: { name: '얕은 개울', x: 250, y: 290, type: 'path', desc: '숲의 첫 물길. 발자국이 남기 쉬운 곳.', links: ['tower', 'hut'] },
+    tower: { name: '버려진 망루', x: 440, y: 120, type: 'explore', desc: '오래전 누군가 세웠다가 버린 망루. 썩은 기둥 끝에 낡은 깃발이 걸려 있다.', links: ['hut', 'sentries'] },
+    hut: { name: '사냥꾼 오두막', x: 460, y: 450, type: 'talk', desc: '지붕이 내려앉은 오두막. 하룻밤 쉬어 가기에는 모자라다.', links: ['tower', 'sentries'] },
+    sentries: { name: '숲의 파수꾼', x: 700, y: 290, type: 'story', desc: '나무 사이로 뿔 달린 그림자 둘. 마을이 가깝다.', links: ['camp'] },
+    camp: {
+      name: '숲 야영지',
+      x: 960,
+      y: 290,
+      type: 'camp',
+      desc: '불을 피우지 않는 야영. 내일 밤이 습격이다.',
+      links: [],
+      requires: ['sentries'],
+      lockText: '파수꾼을 지나지 않고는 마을에 다가갈 수 없다.',
+    },
+  }),
+  forest: [
+    [170, 100, 90],
+    [180, 470, 90],
+    [600, 80, 100],
+    [620, 470, 100],
+    [840, 130, 90],
+    [1100, 120, 80],
+    [1100, 460, 90],
+  ],
+  streams: [
+    [
+      [230, 0],
+      [270, 200],
+      [240, 500],
+    ],
+  ],
+};
+
+export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17, JH02 };
 
 /** 지금 노드에서 갈 수 있는 곳(들른 곳에 따라 잠긴 곳은 locked) */
 export function neighbors(map: JourneyMap, at: string, visited: string[]): Array<{ id: string; locked: boolean }> {

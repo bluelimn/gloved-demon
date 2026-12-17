@@ -93,6 +93,17 @@ export type SkillId =
   | 'tow'
   | 'roll'
   | 'chop'
+  | 'blade'
+  | 'combo'
+  | 'taunt'
+  | 'trap'
+  | 'firstaid'
+  | 'cleave'
+  | 'shove'
+  | 'flame'
+  | 'polesweep'
+  | 'snare'
+  | 'cut'
   | 'item.pickaxe'
   | 'item.rope'
   | 'item.shovel'
@@ -118,6 +129,12 @@ export interface EnemyAi {
 }
 
 export type GoneReason = 'ko' | 'retreat' | 'fell' | 'escaped';
+
+/**
+ * 판을 뒤집는 상대(설계서 6.13 · 6.14, 용사 루트): 원작에서 살아남는 이들이라 칠 수 없고, 차례마다 판을 흔든다.
+ * chail 수레 · 바퀴 · 밧줄, soen 뿌리를 다시 키움, dorin 발을 묶는 뿌리 자리, pei 그림자 새, sarai 빛의 채찍
+ */
+export type GimmickKind = 'chail' | 'soen' | 'dorin' | 'pei' | 'sarai';
 
 export interface Unit {
   id: string;
@@ -151,6 +168,14 @@ export interface Unit {
   blind: boolean;
   /** 버팀이 꺾여 달아나는 중(B03): 공격하지 않고 판 가장자리로 간다. 쫓아 벨 수도, 보내 줄 수도 있다 */
   fleeing?: boolean;
+  /** 칠 수 없는 상대(차일 · 정령): 피해 · 넘어짐 · 밀림을 받지 않고, 기술의 대상이 되지 않는다 */
+  untouchable?: boolean;
+  /** 판을 뒤집는 기믹(untouchable 과 함께) */
+  gimmick?: GimmickKind;
+  /** 뿌리에 묶인 동료(H04): 남은 뿌리. 0이 될 때까지 움직이지도 행동하지도 못한다 */
+  tied?: number;
+  /** 검 · 연속 베기의 피해 보정(용사의 「벼린 날」) */
+  bonus?: number;
   item: ItemKind | null;
   carrying: string | null;
   carriedBy: string | null;
@@ -170,6 +195,10 @@ export interface Intent {
   dmg: number;
   /** 노리는 인물(설명용) */
   target: string | null;
+  /** 기믹의 말(「손수레 던지기 — …」). 있으면 공격 모양 대신 이것을 보여 준다 */
+  label?: string;
+  /** 기믹: stagger = 맞은 아군이 다음 턴에 움직이지 못한다 · block = 빈칸이면 사물이 떨어져 길을 막는다 · regrow = 묶인 동료의 뿌리가 다시 자란다 */
+  gimmick?: { effect: 'stagger' | 'block' | 'regrow'; prop?: PropKind; first?: boolean };
 }
 
 /** collapse 지붕 · fire 불길(운) · flood 물이 차오름(T03, 판에 정해진 대로) */

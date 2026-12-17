@@ -51,6 +51,13 @@ const ART_LABELS: Record<string, string> = {
   'cg.maou_p2': '프롤로그 1. 결계 앞의 검',
   'cg.maou_p3': '프롤로그 2. 강보의 아기',
   'cg.maou_p3b': '프롤로그 2. 아기를 안고 온 근위병',
+  'bg.fort_barracks': '배경 · 동쪽 변경 요새의 막사',
+  'bg.liben_ash': '배경 · 불탄 리벤 마을',
+  'cg.h01': '용사 1장. 막내 · 새벽의 출정',
+  'cg.h03': '용사 3장. 두 번째 종 · 떨어지는 빛',
+  'cg.h04': '용사 4장. 장갑 낀 꼬마',
+  'cg.h04b': '용사 4장. 장갑 낀 꼬마 · 잿빛 칼날',
+  'cg.h04c': '용사 4장. 장갑 낀 꼬마 · 퇴각로의 늙은 전사',
 };
 
 function artLabel(key: string): string {

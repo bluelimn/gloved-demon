@@ -17,6 +17,8 @@ export function evaluate(s: BattleState): number {
   let v = 0;
   for (const u of s.units) {
     if (u.side === 'enemy') {
+      // 칠 수 없는 상대(차일 · 정령)는 셈하지 않는다
+      if (u.untouchable) continue;
       if (u.gone) v += 60;
       else {
         v += (u.maxHp - u.hp) * 4 + ((u.maxMorale ?? 0) - (u.morale ?? 0)) * 8;
@@ -32,7 +34,7 @@ export function evaluate(s: BattleState): number {
     if (!e || e.gone || e.down || e.bound) continue;
     for (const p of i.tiles) {
       const u = unitAt(s, p);
-      if (u?.side === 'ally') v -= i.dmg * 12 * (u.vip ? 2 : 1);
+      if (u?.side === 'ally' && !u.tied) v -= (i.dmg * 12 + (i.gimmick ? 8 : 0)) * (u.vip ? 2 : 1);
       else if (u && u.id !== e.id) v += i.dmg * 4;
     }
   }
@@ -62,6 +64,41 @@ export function evaluate(s: BattleState): number {
     v += s.tokens * 3;
     const held = !s.units.some((u) => u.side === 'enemy' && !u.gone && !u.fleeing && dist(u.pos, arthur.pos) <= 2);
     if (!s.wavesLeft.length && gate === 0 && held) v += 500;
+  }
+  if (s.mapId === 'H02') {
+    // 정찰병: 빠져나가면 진다. 멈춰 있으면(넘어짐 · 쓰러짐) 좋고, 출구에서 멀수록 좋다
+    for (const u of s.units) {
+      if (u.side !== 'enemy') continue;
+      if (u.gone === 'escaped') v -= 2000;
+      else if (u.gone) v += 40;
+      else {
+        v += u.down ? 40 : 0;
+        v += Math.min(u.pos.x, 7) * 12;
+        const near = s.units.filter((a) => a.side === 'ally' && !a.gone).map((a) => dist(a.pos, u.pos));
+        v -= Math.min(...near) * 6;
+      }
+    }
+  }
+  if (s.mapId === 'H03') {
+    // 광장 어귀(위쪽 금빛 칸)까지: 가장 가까운 두 사람의 거리
+    const goal = [
+      { x: 3, y: 0 },
+      { x: 4, y: 0 },
+    ];
+    const d = s.units
+      .filter((u) => u.side === 'ally' && !u.gone)
+      .map((u) => Math.min(...goal.map((g) => dist(u.pos, g))))
+      .sort((a, b) => a - b);
+    v -= ((d[0] ?? 9) + (d[1] ?? 9)) * 16;
+  }
+  if (s.mapId === 'H04') {
+    // 묶인 동료의 남은 뿌리, 그리고 풀어 줄 사람이 묶인 동료에게서 얼마나 먼가
+    const tied = s.units.filter((u) => u.side === 'ally' && (u.tied ?? 0) > 0);
+    v -= tied.reduce((n, u) => n + (u.tied ?? 0), 0) * 60;
+    for (const u of s.units) {
+      if (u.side !== 'ally' || u.gone || u.tied) continue;
+      if (tied.length) v -= Math.min(...tied.map((t) => dist(t.pos, u.pos))) * 6;
+    }
   }
   return v;
 }

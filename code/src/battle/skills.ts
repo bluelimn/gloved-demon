@@ -1,4 +1,6 @@
 import { ALL_DIRS, dirTo, dist, getUnit, inBounds, isFloor, isOpen, onBoard, propAt, sides, step, terrainAt, unitAt } from './board';
+import { josa } from '../ui/josa';
+import { shapeTiles } from './enemy';
 import {
   Ctx,
   critFor,
@@ -88,6 +90,17 @@ export const SKILLS: Record<SkillId, SkillMeta> = {
   tow: { name: '밧줄 던지기', desc: '3칸 안 한 줄에 선, 업을 수 있는 동료에게 밧줄을 던져 2칸 끌어온다. 사이의 물은 끌려서 건넌다.', cooldown: 1 },
   roll: { name: '굴리기', desc: '곁의 통나무 · 통 · 바퀴를 굴린다(막힐 때까지). 물에 빠진 통나무는 다리가 된다.' },
   chop: { name: '도끼 자루', desc: '곁의 적을 도끼 자루로 후려 넘어뜨린다. 1 피해.' },
+  blade: { name: '검', desc: '곁의 적을 벤다. 2 피해(「벼린 날」이면 +1). 체력이 0이 되면 쓰러지고 증표가 하나 쌓인다.' },
+  combo: { name: '연속 베기', desc: '곁의 적을 베고, 그 뒤 칸의 적까지 이어 벤다(각 2 피해, 「벼린 날」이면 +1). 2턴 쉰다.', cooldown: 2 },
+  taunt: { name: '도발', desc: '둘레 2칸 적의 이번 공격을 루카에게로 돌린다. 루카를 칠 수 없는 자리의 적은 공격을 거둔다. 3턴 쉰다.', cooldown: 3 },
+  trap: { name: '덫 놓기', desc: '2칸 안 빈칸에 덫을 놓는다. 그 칸에 들어선 적은 걸려 넘어진다. 3턴 쉰다.', cooldown: 3 },
+  firstaid: { name: '응급 주문', desc: '곁의 동료(자신 포함) 체력 +2. 2턴 쉰다.', cooldown: 2 },
+  cleave: { name: '휩쓸기', desc: '곁의 적과 그 양옆 칸을 한꺼번에 벤다(각 1 피해). 1턴 쉰다.', cooldown: 1 },
+  shove: { name: '방패 치기', desc: '곁의 적을 방패로 쳐 1칸 밀고 넘어뜨린다.' },
+  flame: { name: '불꽃 검', desc: '한 줄 3칸 안, 처음 닿는 적에게 2 피해. 1턴 쉰다.', cooldown: 1 },
+  polesweep: { name: '창 자루 걸기', desc: '한 줄 2칸 안의 적을 창 자루로 걸어 넘어뜨린다(피해 없음). 1턴 쉰다.', cooldown: 1 },
+  snare: { name: '발 묶는 주문', desc: '3칸 안의 적은 다음 턴에 움직이지 못한다(버팀 -1). 1턴 쉰다.', cooldown: 1 },
+  cut: { name: '뿌리 끊기', desc: '곁의 묶인 동료를 감은 뿌리를 한 줄 끊는다. 다 끊으면 풀려나 다음 턴부터 움직인다.' },
   'item.pickaxe': { name: '곡괭이', desc: '(주운 것, 한 번) 곁의 적을 걸어 넘어뜨리고 1 피해.' },
   'item.rope': { name: '밧줄', desc: '(주운 것, 한 번) 3칸 안 한 줄의 적을 1칸 끌어당기고 넘어뜨린다.' },
   'item.shovel': { name: '삽', desc: '(주운 것, 한 번) 곁의 적에게 흙을 끼얹어 이번 공격을 막는다.' },
@@ -120,7 +133,8 @@ export function skillsOf(u: Unit): SkillId[] {
 const adjacent = (s: BattleState, p: Pos): Pos[] => ALL_DIRS.map((d) => step(p, d)).filter((q) => inBounds(s, q));
 const enemyAt = (s: BattleState, p: Pos): Unit | null => {
   const u = unitAt(s, p);
-  return u && u.side === 'enemy' ? u : null;
+  // 칠 수 없는 상대(차일 · 정령)는 기술의 대상이 되지 않는다
+  return u && u.side === 'enemy' && !u.untouchable ? u : null;
 };
 const within = (s: BattleState, p: Pos, r: number): Pos[] => {
   const out: Pos[] = [];
@@ -141,7 +155,7 @@ function lineEnemies(s: BattleState, p: Pos, r: number, minDist = 1): Pos[] {
       if (!inBounds(s, q) || terrainAt(s, q) === 'wall' || propAt(s, q)) break;
       const u = unitAt(s, q);
       if (u) {
-        if (u.side === 'enemy' && k >= minDist) out.push(q);
+        if (u.side === 'enemy' && !u.untouchable && k >= minDist) out.push(q);
         break;
       }
     }
@@ -201,6 +215,7 @@ export interface SkillCheck {
 export function checkSkill(s: BattleState, u: Unit, skill: SkillId): SkillCheck {
   const meta = SKILLS[skill];
   if (s.phase !== 'player' || u.side !== 'ally' || !onBoard(u)) return { ok: false, why: '지금은 못 한다' };
+  if (u.tied) return { ok: false, why: '뿌리에 묶여 있다' };
   if (meta.free) {
     if (skill === 'shout' && s.shoutUsed) return { ok: false, why: '이번 턴에 이미 외쳤다' };
   } else if (u.acted) return { ok: false, why: '이미 행동했다' };
@@ -278,7 +293,32 @@ export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
     case 'wind':
     case 'bash':
     case 'slash':
+    case 'blade':
+    case 'combo':
+    case 'cleave':
+    case 'shove':
       return T(adjacent(s, here).filter((q) => !!enemyAt(s, q)));
+    case 'flame':
+      return T(lineEnemies(s, here, 3));
+    case 'polesweep':
+      return T(lineEnemies(s, here, 2).filter((q) => !enemyAt(s, q)?.down));
+    case 'snare':
+      return T(within(s, here, 3).filter((q) => !!enemyAt(s, q) && !enemyAt(s, q)!.rooted));
+    case 'taunt': {
+      const near = s.units.some((e) => e.side === 'enemy' && onBoard(e) && !e.untouchable && dist(e.pos, here) <= 2 && s.intents.some((i) => i.by === e.id && i.target !== u.id));
+      return near ? [{ at: { ...here } }] : [];
+    }
+    case 'trap':
+      return T(within(s, here, 2).filter((q) => isOpen(s, q) && !(s.stones ?? []).some((t) => t.x === q.x && t.y === q.y)));
+    case 'firstaid':
+      return T(
+        [here, ...adjacent(s, here)].filter((q) => {
+          const a = unitAt(s, q);
+          return !!a && a.side === 'ally' && a.hp < a.maxHp;
+        }),
+      );
+    case 'cut':
+      return T(adjacent(s, here).filter((q) => (unitAt(s, q)?.tied ?? 0) > 0));
     case 'mark':
       return ring8(s, here).some((q) => !!enemyAt(s, q)) ? [{ at: { ...here } }] : [];
     case 'shoot':
@@ -607,6 +647,92 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
     case 'roll': {
       const o = propAt(s, at);
       if (o && d !== null) pushProp(c, o, d, 1);
+      break;
+    }
+    case 'blade': {
+      if (foe) damage(c, foe, 2 + (u.bonus ?? 0), { crit: critFor(c) });
+      break;
+    }
+    case 'combo': {
+      if (!foe || d === null) break;
+      const dmg = 2 + (u.bonus ?? 0);
+      damage(c, foe, dmg, { crit: critFor(c) });
+      const behind = enemyAt(s, step(at, d));
+      if (behind) damage(c, behind, dmg, { crit: critFor(c) });
+      break;
+    }
+    case 'cleave': {
+      if (d === null) break;
+      const tiles = [at, ...sides(d).map((sd) => step(at, sd))].filter((q) => inBounds(s, q));
+      c.emit({ t: 'sweep', id: u.id, tiles });
+      for (const q of tiles) {
+        const e = enemyAt(s, q);
+        if (e) damage(c, e, 1, { crit: critFor(c) });
+      }
+      break;
+    }
+    case 'shove': {
+      if (foe && d !== null) pushUnit(c, foe, d, 1, 1, true);
+      break;
+    }
+    case 'flame': {
+      if (foe) damage(c, foe, 2, { crit: critFor(c) });
+      break;
+    }
+    case 'polesweep': {
+      if (foe) knockDown(c, foe);
+      break;
+    }
+    case 'snare': {
+      if (!foe) break;
+      foe.rooted = true;
+      c.emit({ t: 'root', id: foe.id });
+      loseMorale(c, foe, 1);
+      break;
+    }
+    case 'trap': {
+      s.stones = [...(s.stones ?? []), { ...at }];
+      c.emit({ t: 'stones', id: u.id, tiles: [{ ...at }] });
+      break;
+    }
+    case 'firstaid': {
+      const a = unitAt(s, at);
+      if (!a) break;
+      const amount = Math.min(2, a.maxHp - a.hp);
+      a.hp += amount;
+      c.emit({ t: 'heal', id: a.id, amount });
+      break;
+    }
+    case 'taunt': {
+      // 둘레 2칸 적의 이번 예고를 쓴 사람에게로 돌린다(닿지 않으면 거둔다)
+      c.emit({ t: 'text', at: { ...u.pos }, text: '도발!', color: '#ffd27a' });
+      for (const e of s.units) {
+        if (e.side !== 'enemy' || !onBoard(e) || e.untouchable || dist(e.pos, u.pos) > 2) continue;
+        const i = s.intents.find((x) => x.by === e.id);
+        if (!i || i.target === u.id) continue;
+        const dir = ALL_DIRS.find((dd) => shapeTiles(s, e.pos, dd, i.shape).some((p) => p.x === u.pos.x && p.y === u.pos.y));
+        if (dir !== undefined) {
+          i.dir = dir;
+          i.tiles = shapeTiles(s, e.pos, dir, i.shape);
+          i.target = u.id;
+          c.emit({ t: 'text', at: { ...e.pos }, text: `${josa(u.name, '을')} 노린다`, color: '#ffb080' });
+        } else {
+          s.intents = s.intents.filter((x) => x !== i);
+          c.emit({ t: 'cancel', id: e.id, why: '도발에 걸려 자리를 놓쳤다' });
+        }
+      }
+      break;
+    }
+    case 'cut': {
+      const a = unitAt(s, at);
+      if (!a?.tied) break;
+      a.tied -= 1;
+      c.emit({ t: 'text', at: { ...a.pos }, text: a.tied ? `뿌리를 끊었다(남은 ${a.tied})` : '풀려났다!', color: '#9fd68a' });
+      // 풀려난 사람은 다음 턴부터 움직인다
+      if (!a.tied) {
+        a.moved = true;
+        a.acted = true;
+      }
       break;
     }
   }

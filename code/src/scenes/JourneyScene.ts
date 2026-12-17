@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { loadAssets } from '../assets';
 import { isBgmKey, playBgm, playSfx } from '../audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { JOURNEYS, neighbors, NODE_COLORS, NODE_TYPE_NAMES, type JourneyMap } from '../journey/maps';
+import { DEFAULT_PARTY, JOURNEYS, neighbors, NODE_COLORS, NODE_TYPE_NAMES, type JourneyMap } from '../journey/maps';
 import { CHAPTERS } from '../story/routes';
 import { addText } from '../ui/text';
 import { showToast } from '../ui/toast';
@@ -51,7 +51,7 @@ export class JourneyScene extends Phaser.Scene {
       this.time.delayedCall(600, () => returnToStory(this, data.from, null));
       return;
     }
-    void loadAssets(this, ['token.chail', 'token.soen', 'ui.parchment']).then(() => this.build());
+    void loadAssets(this, [...(this.map.party ?? DEFAULT_PARTY).map((p) => `token.${p.token}`), 'ui.parchment']).then(() => this.build());
   }
 
   private at(): string {
@@ -99,14 +99,15 @@ export class JourneyScene extends Phaser.Scene {
     this.panel = this.add.container(0, 0).setDepth(10);
 
     const body: Phaser.GameObjects.GameObject[] = [this.add.ellipse(0, 22, 44, 12, 0x000000, 0.35)];
-    for (const [id, dx, r] of [
-      ['soen', -16, 15],
-      ['chail', 6, 20],
-    ] as const) {
-      const key = `token.${id}`;
-      const tex = this.textures.exists(key) ? key : tokenPlaceholder(this, { token: id, name: id === 'chail' ? '차일' : '소엔', color: id === 'chail' ? '#e0b26a' : '#8ec8ea' });
-      body.push(this.add.image(dx, 0, tex).setDisplaySize(r * 2, r * 2));
-    }
+    const party = m.party ?? DEFAULT_PARTY;
+    party.forEach((who, i) => {
+      // 뒤 사람은 조금 작게 왼쪽에, 마지막(주인공)은 크게 앞에
+      const last = i === party.length - 1;
+      const key = `token.${who.token}`;
+      const tex = this.textures.exists(key) ? key : tokenPlaceholder(this, { token: who.token, name: who.name, color: who.color });
+      const r = last ? 20 : 15;
+      body.push(this.add.image(last ? 6 : -16 + i * 4, 0, tex).setDisplaySize(r * 2, r * 2));
+    });
     const here = m.nodes[this.at()];
     const p = this.S(here.x, here.y);
     this.marker = this.add.container(p.x, p.y - 26, body).setDepth(5);

@@ -89,7 +89,8 @@ export function goAway(c: Ctx, u: Unit, why: GoneReason): void {
 
 /** 피해. 아군이 준 피해는 강타(15%)가 붙을 수 있다. 돌려준 값 = 실제 피해 */
 export function damage(c: Ctx, u: Unit, base: number, opts: { crit?: number } = {}): number {
-  if (u.gone || base <= 0) return 0;
+  // 칠 수 없는 상대(차일 · 정령)는 맞지 않는다
+  if (u.gone || base <= 0 || u.untouchable) return 0;
   let dmg = base;
   let crit = false;
   if (opts.crit && c.chance(`crit:${u.id}`, opts.crit)) {
@@ -126,7 +127,7 @@ export const tokenBonus = (s: BattleState): number => (s.tokens >= 6 ? 2 : s.tok
 export const critFor = (c: Ctx): number => (c.source === 'player' ? LUCK.crit : 0);
 
 export function knockDown(c: Ctx, u: Unit): void {
-  if (u.side !== 'enemy' || u.gone || u.down) return;
+  if (u.side !== 'enemy' || u.gone || u.down || u.untouchable) return;
   u.down = true;
   u.downLeft = c.s.downTurns ?? 1;
   c.emit({ t: 'down', id: u.id });
@@ -173,7 +174,7 @@ function shiftIntent(c: Ctx, u: Unit, from: Pos): void {
  * 아군은 밀리지 않는다(버틴다) — 적을 아군 쪽으로 밀면 아군도 1 피해를 입는다.
  */
 export function pushUnit(c: Ctx, u: Unit, d: Dir, n: number, chain = 1, forceDown = false): void {
-  if (u.gone || u.side === 'ally') return;
+  if (u.gone || u.side === 'ally' || u.untouchable) return;
   const start = { ...u.pos };
   const flush = () => {
     if (!same(start, u.pos)) c.emit({ t: 'push', id: u.id, from: start, to: { ...u.pos } });

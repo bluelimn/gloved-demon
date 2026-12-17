@@ -6,6 +6,7 @@ import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { DEFENSES } from '../defense/maps';
 import { flushShelf, isRead, isSeen, markArtSeen, markCleared, markEnding, markName, markRead, markSeen, shelfSnapshot, starText, unlock } from '../game/bookshelf';
 import { NAMES } from '../game/codex';
+import { BARRACKS, readHero } from '../game/hero';
 import { forgetChapter, formatPlayTime, LOG_LIMIT, loadSave, storeSave, type SaveData } from '../game/save';
 import { JOURNEYS } from '../journey/maps';
 import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
@@ -23,6 +24,7 @@ import { openSettings } from '../ui/settings';
 import { addText } from '../ui/text';
 import { delay, showToast } from '../ui/toast';
 import { fitCamera } from '../viewport';
+import type { BarracksResult } from './BarracksScene';
 import type { BattleOutcome } from './BattleScene';
 import { SUB_DONE } from './sub';
 import { addBackdrop } from './TitleScene';
@@ -472,6 +474,18 @@ export class StoryScene extends Phaser.Scene {
         this.pushLog('', `— 사건 카드 「${def.cards[i].title}」 —`);
         this.autosave();
         if (!this.skip) await this.cardReveal(def, i);
+        return false;
+      }
+      case 'barracks': {
+        // 막사(용사 루트, 막별/용사1막.md 7.2): 증표 정산 · 스킬. 상태는 대본 변수에 있다
+        const id = BARRACKS[cmd.args[0]] ? cmd.args[0] : 'fort';
+        const get = (k: string) => this.runner.getVar(k);
+        const out = await this.runSub<BarracksResult>('Barracks', { id, hero: readHero(get), from: 'story' }, cmd);
+        if (!this.alive) return true;
+        for (const [k, v] of Object.entries(out?.set ?? {})) this.runner.setVar(k, v);
+        const h = readHero(get);
+        this.pushLog('', `— 막사 「${BARRACKS[id].name}」: Lv ${h.level} · 증표 ${h.tokens} —`);
+        this.autosave();
         return false;
       }
       case 'ending': {

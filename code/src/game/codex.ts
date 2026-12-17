@@ -42,6 +42,14 @@ export const NAMES: NameEntry[] = [
   { id: 'roi', name: '로이', about: '도렌하튼 장터에서 엄마를 잃어버린 아이. 망토 쓴 손을 겁내지 않았다.', where: '15장 · 사건 카드' },
   { id: 'eiris', name: '에이리스', about: '또렷한 목소리의 엘프. 철을 녹이는 인간들의 연기를 쫓아 숲을 나왔다.', where: '16장' },
   { id: 'sam', name: '샘', about: '맨발의 호빗. 무엇이든 묻고, 무엇이든 자루에 담는다.', where: '16장' },
+  // 용사 1막(게임 오리지널, 막별/용사1막.md 10절)
+  { id: 'gert', name: '게르트', about: '습격 파티의 우두머리. 「증표 하나에 한 계단.」 칼 얘기는 없던 것으로 한다.', where: '용사 1장' },
+  { id: 'leon', name: '레온', about: '사자 문장의 용사. 이름난 가문의 아들. 막내가 우러러보는 등.', where: '용사 1장' },
+  { id: 'fritz', name: '프리츠', about: '불꽃 문장의 용사. 재미는 짧게 끝낸다고 웃는 사람.', where: '용사 1장' },
+  { id: 'otto', name: '오토', about: '세 갈래 창 문장의 용사. 말 대신 증표를 센다.', where: '용사 1장' },
+  { id: 'hess', name: '헤스', about: '천으로 감싼 칼을 찬 늙은 사내. 카르소 말씨, 잿빛 기침.', where: '용사 1장' },
+  { id: 'odel', name: '오델', about: '금빛 저울 브로치의 마법사. 쓰러뜨린 것을 하나하나 장부에 적는다.', where: '용사 1장' },
+  { id: 'sern', name: '세른', about: '물러나는 용사들 앞을 부러진 낫 하나로 막아선 늙은 마족 전사.', where: '용사 4장 · 퇴각로' },
 ];
 
 export interface LoreEntry {
@@ -71,6 +79,12 @@ export const LORE: LoreEntry[] = [
   { id: 'sanctuary', title: '성역 동맹', text: '자플랜 · 카르소 · 벨류엔 세 나라가 함께 만든 무언가. 마족과 「다른 것들」로부터 인간을 지킨다는 명분으로 움직인다고 한다.', chapter: 'ch15' },
   { id: 'licence', title: '용사의 자격증', text: '시장에서 들은 말. 전공을 인정받는 표식인데, 그게 있으면 더 강해진다고들 한다. 마법인지 장비인지는 아무도 모른다.', chapter: 'ch15' },
   { id: 'elf_dwarf', title: '엘프와 드워프', text: '처음 봐도 서로 날을 세운다. 소엔의 말로는 「그게 기본값」. 둘 다 자기 방식이 최고라고 믿는다 — 그게 제일 닮은 점이다.', chapter: 'ch17' },
+  // 용사 1막(게임 오리지널)
+  { id: 'liben', title: '리벤 마을', text: '자플랜 동쪽 변경의 작은 마을. 루카가 아홉 살 때 오크의 습격으로 불탔다. 멀리 회색 돌산이 보이는 곳.', chapter: 'h01' },
+  { id: 'crests', title: '세 나라의 문장', text: '자플랜의 쌍두 매, 카르소의 검은 모루, 벨류엔의 금빛 저울. 한 파티 안에서도 셋은 서로를 곁눈질한다.', chapter: 'h01' },
+  { id: 'barracks', title: '막사', text: '증표를 셈하고, 계단을 세고, 다음에 무엇을 배울지 정하는 곳. 숫자는 막사에서, 뜻은 이야기에서.', chapter: 'h01' },
+  { id: 'wrapped_blade', title: '천에 감긴 칼', text: '헤스가 한 번도 풀지 않던 칼. 정령의 빛이 그 칼날에 닿자 잿빛으로 흐려졌다. 무엇으로 벼린 것인지 아무도 말하지 않는다.', chapter: 'h04' },
+  { id: 'sanctuary_priest', title: '성역의 사제', text: '증표를 내어 주는 사람. 「정의가 지나간 자리에 남는 발자국이다.」 이름 대신 숫자를 부른다.', chapter: 'h04' },
 ];
 
 export const SONGS: Record<BgmKey, { title: string; where: string }> = {

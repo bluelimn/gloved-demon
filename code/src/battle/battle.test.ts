@@ -279,6 +279,168 @@ describe('격자 전투 규칙', () => {
       expect(b.s.wavesLeft).toHaveLength(1);
     });
   });
+
+  describe('용사 루트(H01 ~ H04): 칠 수 없는 상대 · 기믹 · 묶인 동료 · 출구로 달아남', () => {
+    it('칠 수 없는 상대는 기술의 대상이 되지 않고, 밀려 부딪혀도 다치거나 넘어지지 않는다', () => {
+      const map = mini(['.....', '.....'], [
+        ally('a', P(1, 0), ['blade', 'shove']),
+        foe('c', P(1, 1), { untouchable: true, gimmick: 'pei' }),
+        foe('e', P(2, 0)),
+        foe('c2', P(3, 0), { untouchable: true, gimmick: 'pei' }),
+      ]);
+      const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+      expect(b.targets('a', 'blade').map((t) => t.at)).toEqual([P(2, 0)]);
+      b.act('a', 'shove', P(2, 0));
+      // e 는 c2 에 부딪혀 넘어진다. c2 는 그대로
+      expect(b.unit('e').down).toBe(true);
+      expect(b.unit('c2')).toMatchObject({ hp: 5, down: false, pos: P(3, 0) });
+    });
+
+    it('검 · 연속 베기는 「벼린 날」만큼 세지고, 연속 베기는 뒤 칸의 적까지 벤다', () => {
+      const map = mini(['......'], [ally('a', P(0, 0), ['combo'], { bonus: 1 }), foe('e1', P(1, 0)), foe('e2', P(2, 0)), foe('e3', P(3, 0))]);
+      const { b } = actWithoutCrest((seed) => new Battle(map, { difficulty: 'normal', seed }), (x) => x.act('a', 'combo', P(1, 0)));
+      expect([b.unit('e1').hp, b.unit('e2').hp, b.unit('e3').hp]).toEqual([2, 2, 5]);
+      expect(b.skills('a')[0].check.ok).toBe(false);
+    });
+
+    it('도발: 둘레 2칸 적의 공격을 쓴 사람에게 돌리고, 닿지 않는 적은 공격을 거둔다', () => {
+      const map = mini(['.....', '.....', '.....'], [
+        ally('a', P(2, 1), ['taunt'], { hp: 9 }),
+        ally('b', P(0, 0), []),
+        ally('c', P(4, 2), []),
+        foe('e1', P(1, 0), { ai: { shape: 'melee', dmg: 1, targets: ['b'] } }),
+        foe('e3', P(2, 2), { ai: { shape: 'line', dmg: 1, targets: ['c'] } }),
+      ]);
+      const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+      expect(b.s.intents.map((i) => [i.by, i.target])).toEqual([
+        ['e1', 'b'],
+        ['e3', 'c'],
+      ]);
+      b.act('a', 'taunt', P(2, 1));
+      // e1(1,0)은 a(2,1)를 칠 수 없는 자리라 공격을 거두고, e3(2,2)은 위로 돌아서 a 를 노린다
+      expect(b.s.intents.map((i) => [i.by, i.target])).toEqual([['e3', 'a']]);
+    });
+
+    it('덫: 달아나다 덫을 밟은 적은 넘어져 그 자리에 머문다', () => {
+      const map = mini(['E....'], [ally('a', P(4, 0), ['trap'], { move: 0 }), foe('s', P(3, 0), { fleeing: true, move: 1 })], { flee: true });
+      const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+      // 처음 계획에서 이미 두 칸 달아났다(3 → 1)
+      expect(b.unit('s').pos).toEqual(P(1, 0));
+      b.act('a', 'trap', P(2, 0));
+      b.s.units[1].pos = P(3, 0);
+      b.endTurn();
+      expect(b.unit('s').pos).toEqual(P(2, 0));
+      expect(b.unit('s').down).toBe(true);
+      expect(b.unit('s').gone).toBeNull();
+    });
+
+    it('달아나는 적은 출구가 있으면 출구로 가서, 출구에 선 다음 턴에 빠져나간다', () => {
+      const map = mini(['E....', '.....'], [ally('a', P(4, 1), []), foe('s', P(3, 0), { fleeing: true, move: 1 })], { flee: true });
+      const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+      expect(b.unit('s').pos).toEqual(P(1, 0));
+      b.endTurn();
+      expect(b.unit('s').pos).toEqual(P(0, 0));
+      b.endTurn();
+      expect(b.unit('s').gone).toBe('escaped');
+    });
+
+    it('기믹: 예고한 칸의 아군은 맞고 다음 턴에 움직이지 못한다. 칸을 비우면 수레가 떨어져 길을 막는다', () => {
+      const map = mini(['.....', '.....'], [ally('a', P(1, 0), [], { hp: 6 }), foe('c', P(4, 0), { untouchable: true, gimmick: 'chail' })]);
+      const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+      // 1턴(홀수): 손수레 던지기
+      expect(b.s.intents[0]).toMatchObject({ tiles: [P(1, 0)], gimmick: { effect: 'block', prop: 'cart' } });
+      b.endTurn();
+      expect(b.unit('a').hp).toBe(5);
+      expect(b.canMove('a')).toBe(false);
+      // 2턴(짝수): 같은 줄로 바퀴를 굴린다(처음 닿는 사람만)
+      expect(b.s.intents[0]).toMatchObject({ target: 'a', gimmick: { effect: 'stagger', first: true } });
+      b.endTurn();
+      expect(b.unit('a').hp).toBe(4);
+      expect(b.canMove('a')).toBe(false);
+
+      const b2 = new Battle(mini(['.....', '.....'], [ally('a', P(1, 1), []), foe('c', P(4, 0), { untouchable: true, gimmick: 'chail' })]), { difficulty: 'normal', seed: 1 });
+      b2.move('a', P(0, 0));
+      b2.endTurn();
+      expect(b2.s.props.map((o) => [o.kind, o.pos])).toEqual([['cart', P(1, 1)]]);
+      expect(b2.canMove('a')).toBe(true);
+    });
+
+    it('묶인 동료: 움직이지도 행동하지도 못하고, 곁에서 끊어 다 풀리면 다음 턴부터 움직인다. 정령은 반쯤 끊긴 뿌리를 다시 키운다', () => {
+      const map = mini(['....', '....'], [ally('a', P(1, 0), ['cut']), ally('t', P(0, 0), ['cut'], { tied: 3 }), foe('s', P(3, 1), { untouchable: true, gimmick: 'soen' })]);
+      const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+      expect(b.ready().map((u) => u.id)).toEqual(['a']);
+      b.act('a', 'cut', P(0, 0));
+      expect(b.unit('t').tied).toBe(2);
+      b.endTurn();
+      // 2턴(짝수): 정령이 반쯤 끊긴 뿌리를 다시 키운다고 예고한다
+      expect(b.s.intents[0]).toMatchObject({ target: 't', gimmick: { effect: 'regrow' } });
+      b.endTurn();
+      expect(b.unit('t').tied).toBe(3);
+      for (let k = 0; k < 12 && b.unit('t').tied; k++) {
+        b.act('a', 'cut', P(0, 0));
+        if (b.unit('t').tied) b.endTurn();
+      }
+      expect(b.unit('t').tied).toBe(0);
+      expect(b.ready()).toEqual([]);
+      b.endTurn();
+      expect(b.ready().map((u) => u.id).sort()).toEqual(['a', 't']);
+    });
+  });
+});
+
+describe('용사 1막 전투판', () => {
+  const kills = (s: BattleState) => s.units.filter((u) => u.side === 'enemy' && u.gone === 'ko').length;
+  const spare = (s: BattleState) => evaluate(s) - kills(s) * 400;
+  const greedy = (s: BattleState) => evaluate(s) + kills(s) * 150;
+  const lv1 = { lv: 1, sk: 0 };
+
+  it('루카는 레벨만큼 체력이 늘고, 연 스킬만 단추가 되고, 「벼린 날」은 피해 보정이다', () => {
+    const b = new Battle(BATTLES.H01, { difficulty: 'normal', seed: 1, extra: { lv: 3, sk: 1 | 4 } });
+    expect(b.unit('luka')).toMatchObject({ maxHp: 8, skills: ['blade', 'combo'], bonus: 1 });
+    expect(new Battle(BATTLES.H03, { difficulty: 'normal', seed: 1, extra: { lv: 1, sk: 32 } }).s.hideIntentsUntil).toBe(0);
+    expect(new Battle(BATTLES.H03, { difficulty: 'normal', seed: 1, extra: lv1 }).s.hideIntentsUntil).toBe(2);
+  });
+
+  it('H01 모의전: 레벨 1로 이긴다(증표 없음)', () => {
+    const b = botPlay(new Battle(BATTLES.H01, { difficulty: 'normal', seed: 1, extra: lv1 }), 6);
+    expect(b.s.result).toMatchObject({ win: true, code: 1 });
+    expect(b.s.tokens).toBe(0);
+  });
+
+  it('H02: 아무도 베지 않고 붙잡을 수도(결과 1), 베어 증표를 얻을 수도(결과 2 이상) 있다', { timeout: 60000 }, () => {
+    for (const seed of [1, 2, 3]) {
+      const b = botPlay(new Battle(BATTLES.H02, { difficulty: 'normal', seed, extra: lv1 }), 6, spare);
+      expect(b.s.result, renderAscii(b.s)).toMatchObject({ win: true, code: 1 });
+    }
+    const codes = [1, 2, 3, 4, 5].map((seed) => botPlay(new Battle(BATTLES.H02, { difficulty: 'normal', seed, extra: { lv: 3, sk: 1 } }), 6, greedy).s.result?.code ?? 0);
+    expect(Math.max(...codes)).toBeGreaterThanOrEqual(2);
+    // 가만히 있으면 정찰병이 빠져나간다
+    const idle = new Battle(BATTLES.H02, { difficulty: 'normal', seed: 1, extra: lv1 });
+    for (let r = 0; r < 5 && !idle.done; r++) idle.endTurn();
+    expect(idle.s.result).toMatchObject({ win: false });
+  });
+
+  it('H03: 2턴째 칠 수 없는 정령이 떨어지고, 레벨 1로 아무도 베지 않고도 광장 어귀에 닿는다', { timeout: 120000 }, () => {
+    const b = new Battle(BATTLES.H03, { difficulty: 'normal', seed: 1, extra: lv1 });
+    for (const u of b.ready()) b.wait(u.id);
+    b.endTurn();
+    expect(b.s.units.filter((u) => u.untouchable).map((u) => u.id)).toEqual(['dorin', 'pei', 'sarai']);
+    for (const seed of [1, 2, 3]) {
+      const won = botPlay(new Battle(BATTLES.H03, { difficulty: 'normal', seed, extra: lv1 }), 8, spare);
+      expect(won.s.result, renderAscii(won.s)).toMatchObject({ win: true, code: 1 });
+    }
+    const greedyWin = botPlay(new Battle(BATTLES.H03, { difficulty: 'normal', seed: 1, extra: lv1 }), 8, greedy);
+    expect(greedyWin.s.result?.code ?? 0).toBeGreaterThanOrEqual(2);
+  });
+
+  it('H04: 차일 · 정령은 칠 수 없지만, 6턴 안에 묶인 셋을 모두 풀어낸다(증표 없음)', { timeout: 60000 }, () => {
+    for (const seed of [1, 2, 3]) {
+      const b = botPlay(new Battle(BATTLES.H04, { difficulty: 'normal', seed, extra: lv1 }), 8);
+      expect(b.s.result, renderAscii(b.s)).toMatchObject({ win: true, code: 1 });
+      expect(b.s.tokens).toBe(0);
+      expect(b.unit('chail').gone).toBeNull();
+    }
+  });
 });
 
 describe('시험판 전투판', () => {

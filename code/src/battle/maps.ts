@@ -1,6 +1,7 @@
 import { enemies, getUnit, markAt, propAt } from './board';
 import type { MapDef, UnitSpec } from './battle';
-import type { BattleState, Pos, SkillId } from './types';
+import type { BattleState, Pos, SkillId, Unit } from './types';
+import { hasSkill, heroBattle } from '../game/hero';
 
 /**
  * 시험판 전투판(설계서 11.5). 칸 글자는 battle.ts 의 LEGEND:
@@ -591,7 +592,287 @@ const T03: MapDef = {
   },
 };
 
-export const BATTLES: Record<string, MapDef> = { T01, B01, B02, T02, B03, B04, B05, T03 };
+// ───────── 용사 1막 「막내」(막별/용사1막.md 8절) ─────────
+// 루카는 대본에서 넘어온 레벨(lv=h_level)과 연 스킬(sk=h_skills)로 짓는다(game/hero.ts). 동료는 레온 · 프리츠 · 오토 · 오델.
+// 차일 · 정령은 원작에서 살아남는 이들이라 칠 수 없고, 차례마다 판을 흔든다(기믹, battle/enemy.ts).
+
+const HERO_TOKENS = '전공 증표: 체력을 0으로 만든 적 하나에 하나. 넘어뜨리거나 묶거나 달아나게 하면 증표는 없다. 막사에서 정산하면 레벨이 오른다';
+
+const luka = (pos: Pos, extra: Record<string, number>, more: SkillId[] = []): UnitSpec => {
+  const h = heroBattle(extra.lv ?? 1, extra.sk ?? 0);
+  return { id: 'luka', name: '루카', side: 'ally', token: 'luka', color: '#9fb8d0', pos, hp: h.hp, move: 3, skills: [...h.skills, ...more], bonus: h.bonus, vip: true };
+};
+const leon = (pos: Pos, more: Partial<UnitSpec> = {}): UnitSpec => ({ id: 'leon', name: '레온', side: 'ally', token: 'hero_lion', color: '#d9b45b', pos, hp: 7, move: 3, skills: ['shove', 'cleave'], ...more });
+const fritz = (pos: Pos, more: Partial<UnitSpec> = {}): UnitSpec => ({ id: 'fritz', name: '프리츠', side: 'ally', token: 'hero_flame', color: '#e08a5a', pos, hp: 5, move: 3, skills: ['flame', 'blade'], ...more });
+const otto = (pos: Pos, more: Partial<UnitSpec> = {}): UnitSpec => ({ id: 'otto', name: '오토', side: 'ally', token: 'hero_trident', color: '#c9a37a', pos, hp: 6, move: 3, skills: ['polesweep', 'spear'], ...more });
+const odel = (pos: Pos, skills: SkillId[] = ['heal', 'snare']): UnitSpec => ({ id: 'odel', name: '오델', side: 'ally', token: 'odel', color: '#7fbfb0', pos, hp: 4, move: 3, skills });
+/** 칠 수 없는 상대(차일 · 정령) */
+const untouchable = (id: string, name: string, token: string, color: string, pos: Pos, gimmick: UnitSpec['gimmick']): UnitSpec =>
+  foe({ id, name, token, color, pos, hp: 1, move: 0, skills: [], untouchable: true, gimmick });
+
+const slainCount = (s: BattleState): number => s.units.filter((u) => u.side === 'enemy' && u.gone === 'ko').length;
+
+/** H01 「모의전」(용사 1장): 요새 마당에서 나무 검으로. 파티 전투를 익힌다(연습판이라 되돌리기는 마음껏). */
+const H01: MapDef = {
+  id: 'H01',
+  name: '모의전',
+  kind: 'tutorial',
+  place: '용사 1장 · 동쪽 변경 요새 마당',
+  backdrop: 'bg.fort_barracks',
+  bgm: 'tension',
+  objective: '나무 검 모의전. 프리츠와 오토를 같은 턴 끝에 함께 넘어뜨려 두거나, 둘 다 쓰러뜨린다',
+  rows: [
+    '.....', //
+    '.R...',
+    '.....',
+    '...R.',
+    '.....',
+  ],
+  units: (extra) => [
+    luka({ x: 2, y: 4 }, extra),
+    leon({ x: 1, y: 4 }),
+    foe({ id: 'fritz', name: '프리츠', token: 'hero_flame', color: '#e08a5a', pos: { x: 1, y: 0 }, hp: 4, move: 2, skills: [], ai: { shape: 'melee', dmg: 1, targets: ['luka'] } }),
+    foe({ id: 'otto', name: '오토', token: 'hero_trident', color: '#c9a37a', pos: { x: 3, y: 0 }, hp: 4, move: 2, skills: [], ai: { shape: 'lunge', dmg: 1 } }),
+  ],
+  par: 3,
+  results: { 1: '모의전에서 이김' },
+  hints: [
+    {
+      text: '루카를 탭하면 갈 칸이 파랗게 보인다. 상대 곁으로 가서 「검」 — 나무 검이라도 2 피해. 붉은 칸은 상대가 이번 턴 끝에 칠 곳이다.',
+      done: (s) => s.units.some((u) => u.side === 'enemy' && u.hp < u.maxHp),
+    },
+    {
+      text: '레온의 「방패 치기」는 곁의 상대를 밀어 넘어뜨린다. 넘어진 상대의 공격은 취소된다. 둘을 같은 턴에 넘어뜨려 두면 이긴다.',
+      done: (s) => s.units.some((u) => u.side === 'enemy' && (u.down || u.gone)),
+    },
+  ],
+  progress: (s) => `넘어지거나 쓰러진 상대 ${s.units.filter((u) => u.side === 'enemy' && (u.down || u.gone)).length} / 2`,
+  challenges: [
+    { text: '3턴 안에', ok: (s) => s.round <= 3 },
+    { text: '루카가 한 번도 맞지 않게', ok: (s) => getUnit(s, 'luka').hp === getUnit(s, 'luka').maxHp },
+  ],
+  check: (s, when) => {
+    const foes = s.units.filter((u) => u.side === 'enemy');
+    if (foes.every((e) => e.gone) || (when === 'playerEnd' && foes.every((e) => e.gone || e.down))) {
+      return { win: true, code: 1, title: '모의전에서 이겼다', text: '프리츠가 나무 검을 내던지며 웃었다. 「막내가 제법인데.」' };
+    }
+    if (when === 'roundEnd' && s.round >= 6) return { win: false, code: 0, title: '해가 졌다', text: '6턴 안에 끝내지 못했다. 처음부터 다시 해 보자.' };
+    return null;
+  },
+};
+
+const scout = (id: string, name: string, token: string, pos: Pos): UnitSpec =>
+  foe({ id, name, token, color: '#8fa36a', pos, hp: 3, move: 1, skills: [], fleeing: true, ai: { shape: 'melee', dmg: 1 } });
+
+/**
+ * H02 「숲의 파수꾼」(용사 2장, 추격전): 마족 정찰병 둘이 마을 쪽 출구로 달아난다. 같은 턴 끝에 둘 다 멈춰 있으면 이긴다.
+ * 체력을 0으로 만들면 증표(결과 2 · 3). 넘어뜨려 붙잡으면 증표가 없고 대본에서 벨지 묶어 둘지 고른다(결과 1).
+ */
+const H02: MapDef = {
+  id: 'H02',
+  name: '숲의 파수꾼',
+  kind: 'puzzle',
+  place: '용사 2장 · 마을로 가는 숲길',
+  backdrop: 'bg.forest_camp',
+  bgm: 'tension',
+  objective: '정찰병 둘이 왼쪽 출구(초록 칸)로 달아난다. 같은 턴 끝에 둘 다 넘어져 있거나 쓰러져 있으면 이긴다. 하나라도 빠져나가면 진다',
+  rows: [
+    'E...H...', //
+    '.,.,..,.',
+    'E..~~.H.',
+    '...~~...',
+    'E...H.,.',
+    '.,......',
+  ],
+  units: (extra) => [
+    luka({ x: 7, y: 2 }, extra),
+    leon({ x: 7, y: 1 }),
+    otto({ x: 7, y: 4 }),
+    scout('scout_a', '젊은 정찰병', 'scout_a', { x: 4, y: 1 }),
+    scout('scout_b', '어린 정찰병', 'scout_b', { x: 5, y: 4 }),
+  ],
+  flee: true,
+  lethal: true,
+  maxRounds: 4,
+  results: { 1: '둘 다 붙잡음', 2: '하나를 벰', 3: '둘 다 벰' },
+  tokenText: HERO_TOKENS,
+  hints: [
+    {
+      text: '정찰병은 공격하지 않고 출구로만 달린다(↗). 레온의 「방패 치기」, 오토의 「창 자루 걸기」는 넘어뜨리기만 한다 — 넘어진 정찰병은 그 자리에 머문다.',
+      done: (s) => s.units.some((u) => u.side === 'enemy' && (u.down || u.gone === 'ko')),
+    },
+    {
+      text: '둘이 같은 턴 끝에 함께 멈춰 있어야 한다. 검으로 베어 쓰러뜨려도 되지만, 그러면 대본이 그것을 기억한다.',
+      done: () => false,
+    },
+  ],
+  progress: (s) => {
+    const scouts = s.units.filter((u) => u.side === 'enemy');
+    return `멈춘 정찰병 ${scouts.filter((u) => u.gone === 'ko' || (!u.gone && u.down)).length} / 2 · 남은 턴 ${Math.max(0, 4 - s.round + 1)}`;
+  },
+  challenges: [
+    { text: '3턴 안에', ok: (s) => s.round <= 3 },
+    { text: '아무도 베지 않고', ok: (s) => slainCount(s) === 0 },
+  ],
+  check: (s, when) => {
+    const scouts = s.units.filter((u) => u.side === 'enemy');
+    if (scouts.some((u) => u.gone === 'escaped')) {
+      return { win: false, code: 0, title: '정찰병이 빠져나갔다', text: '마을에 알려지면 임무는 끝이다. 처음부터 다시 해 보자.' };
+    }
+    const stopped = (u: Unit) => u.gone === 'ko' || (!u.gone && u.down);
+    if (scouts.every((u) => u.gone === 'ko') || (when === 'playerEnd' && scouts.every(stopped))) {
+      const slain = slainCount(s);
+      return {
+        win: true,
+        code: 1 + slain,
+        title: slain ? `정찰병 ${slain}을 베었다` : '정찰병 둘을 붙잡았다',
+        text: slain === 2 ? `전공 증표 ${s.tokens}개. 숲이 다시 조용해졌다.` : slain ? '하나는 쓰러지고, 하나는 넘어진 채 숨을 몰아쉰다.' : '둘 다 넘어진 채 숨을 몰아쉰다. 이제 어떻게 할지 정해야 한다.',
+      };
+    }
+    if (when === 'roundEnd' && s.round >= 4) return { win: false, code: 0, title: '놓쳤다', text: '4턴 안에 붙잡지 못했다. 처음부터 다시 해 보자.' };
+    return null;
+  },
+};
+
+const elder = (id: string, pos: Pos): UnitSpec =>
+  foe({ id, name: '늙은 전사', token: 'elder_war', color: '#c48b6a', pos, hp: 3, move: 2, skills: [], maxMorale: 3, ai: { shape: 'melee', dmg: 1 } });
+
+/**
+ * H03 「목책」(용사 3장, 돌파전): 무너진 목책에서 광장 어귀(금빛 칸)까지. 늙은 전사들이 막고, 2턴째 하늘에서 정령 넷 중 셋이 떨어진다(칠 수 없다).
+ * 밤 연기에 처음 두 턴은 적이 칠 칸이 안 보인다(「값을 아는 눈」이면 보인다). 결과 = 1 + 벤 늙은 전사 수.
+ */
+const H03: MapDef = {
+  id: 'H03',
+  name: '목책',
+  kind: 'breakthrough',
+  place: '용사 3장 · 무너진 목책 안쪽',
+  backdrop: 'bg.village_square',
+  bgm: 'battle',
+  objective: '두 사람이 광장 어귀(위쪽 금빛 칸)에 들어선다. 2턴째 정령이 떨어진다 — 칠 수 없고, 발을 묶는다',
+  rows: [
+    '#..TT..#', //
+    '.D.....D',
+    '..n..n..',
+    'DD.D..DD',
+    '........',
+    '.,..D.,.',
+    '........',
+    '........',
+  ],
+  units: (extra) => [luka({ x: 3, y: 7 }, extra), leon({ x: 2, y: 7 }), otto({ x: 4, y: 7 }), fritz({ x: 5, y: 7 }), elder('elder1', { x: 2, y: 2 }), elder('elder2', { x: 5, y: 1 }), elder('elder3', { x: 6, y: 4 })],
+  waves: [
+    {
+      round: 2,
+      units: [
+        untouchable('dorin', '도린', 'dorin', '#b99566', { x: 1, y: 0 }, 'dorin'),
+        untouchable('pei', '페이', 'pei', '#8c93d8', { x: 6, y: 0 }, 'pei'),
+        untouchable('sarai', '사라이', 'sarai', '#b9dcd2', { x: 7, y: 2 }, 'sarai'),
+      ],
+    },
+  ],
+  flee: true,
+  lethal: true,
+  maxRounds: 7,
+  results: { 1: '광장 어귀에 닿음(아무도 베지 않음)', 2: '광장 어귀에 닿음(늙은 전사 하나를 벰)', 3: '광장 어귀에 닿음(늙은 전사 둘을 벰)', 4: '광장 어귀에 닿음(늙은 전사 셋을 벰)' },
+  events: { kinds: ['fire'], chance: 0.3 },
+  hideIntents: (extra) => (hasSkill(extra.sk ?? 0, 'appraise') ? 0 : 2),
+  tokenText: HERO_TOKENS,
+  hints: [
+    {
+      text: '밤 연기에 처음 두 턴은 적이 칠 칸이 보이지 않는다(「?」). 늙은 전사는 버팀이 꺾이면 달아난다 — 쫓아 벨지는 루카가 정한다.',
+      done: (s) => s.round >= 3,
+    },
+    {
+      text: '정령은 칠 수 없다. 붉은 칸에서 턴을 마치면 다음 턴에 움직이지 못한다. 그 칸을 비우고, 두 사람이 금빛 칸에 들어서자.',
+      done: () => false,
+    },
+  ],
+  progress: (s) => {
+    const on = allyOnTargets(s);
+    return `광장 어귀 ${on} / 2 · 벤 늙은 전사 ${slainCount(s)}${s.wavesLeft.length ? ' · 곧 하늘에서 무언가가' : ''}`;
+  },
+  challenges: [
+    { text: '5턴 안에', ok: (s) => s.round <= 5 },
+    { text: '동료가 하나도 쓰러지지 않게', ok: (s) => !s.units.some((u) => u.side === 'ally' && u.gone === 'ko') },
+  ],
+  check: (s, when) => {
+    if (when !== 'roundEnd' && allyOnTargets(s) >= 2) {
+      const slain = Math.min(3, slainCount(s));
+      return {
+        win: true,
+        code: 1 + slain,
+        title: '광장 어귀에 닿았다',
+        text: slain ? `늙은 전사 ${slain}을 베었다. 전공 증표 ${s.tokens}개.` : '늙은 전사들은 연기 속으로 물러났다. 증표는 없다.',
+      };
+    }
+    if (when === 'roundEnd' && s.round >= 7) return { win: false, code: 0, title: '날이 밝아 온다', text: '7턴 안에 광장 어귀에 닿지 못했다. 처음부터 다시 해 보자.' };
+    return null;
+  },
+};
+
+function allyOnTargets(s: BattleState): number {
+  return s.units.filter((u) => u.side === 'ally' && !u.gone && markAt(s, u.pos) === 'target').length;
+}
+
+/**
+ * H04 「장갑 낀 꼬마」(용사 4장, 기믹 전투, 원작 4장을 반대편에서): 레온 · 프리츠 · 오토가 뿌리에 묶여 있다(곁에서 세 번 끊으면 풀림).
+ * 차일과 소엔은 칠 수 없다. 차일은 수레 · 바퀴 · 밧줄로, 소엔은 두 턴마다 반쯤 끊긴 뿌리를 다시 키운다. 5턴 안에 셋을 풀면 이긴다. 증표는 나오지 않는다.
+ */
+const H04: MapDef = {
+  id: 'H04',
+  name: '장갑 낀 꼬마',
+  kind: 'puzzle',
+  place: '용사 4장 · 무너진 골목',
+  backdrop: 'bg.village_ditch',
+  bgm: 'tension',
+  objective: '뿌리에 묶인 레온 · 프리츠 · 오토를 6턴 안에 모두 풀어 준다(곁에서 「뿌리 끊기」 세 번). 장갑 낀 꼬마와 정령은 칠 수 없다',
+  rows: [
+    '######', //
+    '#....#',
+    'C.....',
+    '......',
+    '##..##',
+  ],
+  units: (extra) => [
+    luka({ x: 2, y: 4 }, extra, ['cut']),
+    odel({ x: 3, y: 4 }, ['cut', 'heal']),
+    leon({ x: 1, y: 1 }, { tied: 3, skills: ['cut', 'shove'] }),
+    otto({ x: 2, y: 1 }, { tied: 3, skills: ['cut', 'polesweep'] }),
+    fritz({ x: 1, y: 2 }, { tied: 3, skills: ['cut', 'flame'] }),
+    untouchable('chail', '장갑 낀 꼬마', 'chail', '#e0b26a', { x: 4, y: 1 }, 'chail'),
+    untouchable('soen', '정령', 'soen', '#8ec8ea', { x: 4, y: 2 }, 'soen'),
+  ],
+  maxRounds: 6,
+  results: { 1: '셋을 풀어냈다' },
+  hints: [
+    {
+      text: '셋은 뿌리에 묶여 움직이지 못한다. 곁에 서서 「뿌리 끊기」 — 세 번 끊으면 풀려나, 다음 턴부터 함께 움직인다(풀려난 사람도 끊을 수 있다).',
+      done: (s) => s.units.some((u) => u.side === 'ally' && u.id !== 'luka' && u.id !== 'odel' && u.tied === 0),
+    },
+    {
+      text: '꼬마는 칠 수 없다. 붉은 칸(수레 · 바퀴 · 밧줄)을 비우면 피할 수 있다. 정령은 두 턴마다 반쯤 끊긴 뿌리를 다시 키운다 — 끊기 시작했으면 그 턴에 끝내자.',
+      done: () => false,
+    },
+  ],
+  progress: (s) => {
+    const tied = s.units.filter((u) => u.side === 'ally' && u.tied !== undefined);
+    return `풀려난 동료 ${tied.filter((u) => !u.tied).length} / ${tied.length} · 남은 뿌리 ${tied.reduce((n, u) => n + (u.tied ?? 0), 0)} · 남은 턴 ${Math.max(0, 6 - s.round + 1)}`;
+  },
+  challenges: [
+    { text: '5턴 안에', ok: (s) => s.round <= 5 },
+    { text: '한 번도 맞지 않고', ok: (s) => s.stats.allyDamage === 0 },
+  ],
+  check: (s, when) => {
+    const tied = s.units.filter((u) => u.side === 'ally' && u.tied !== undefined);
+    if (tied.every((u) => !u.tied)) {
+      return { win: true, code: 1, title: '셋을 풀어냈다', text: '뿌리를 끊고 일어선 레온이 욕설을 뱉었다. 꼬마와 정령은 이미 광장 쪽으로 달려간 뒤였다.' };
+    }
+    if (when === 'roundEnd' && s.round >= 6) return { win: false, code: 0, title: '광장의 종이 다시 울린다', text: '6턴 안에 셋을 풀지 못했다. 처음부터 다시 해 보자.' };
+    return null;
+  },
+};
+
+export const BATTLES: Record<string, MapDef> = { T01, B01, B02, T02, B03, B04, B05, T03, H01, H02, H03, H04 };
 
 export function isBattleId(id: string): boolean {
   return id in BATTLES;

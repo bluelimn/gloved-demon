@@ -74,6 +74,13 @@ const SKILL_ICONS: Partial<Record<SkillId, string>> = {
   tow: 'icon.carry',
   roll: 'icon.log',
   chop: 'icon.pickaxe',
+  // 용사 루트(화면 그림 U12 · 그림이 오기 전에는 글자만)
+  blade: 'icon.sk_blade',
+  combo: 'icon.sk_combo',
+  taunt: 'icon.sk_taunt',
+  trap: 'icon.sk_trap',
+  firstaid: 'icon.sk_firstaid',
+  shove: 'icon.push',
 };
 
 type Mode = 'busy' | 'idle' | 'unit' | 'target' | 'target2' | 'confirm' | 'done';
@@ -400,18 +407,22 @@ export class BattleScene extends Phaser.Scene {
     v.token.setAngle(u.down ? 80 : 0);
     const dim = u.side === 'ally' && u.acted && this.battle.s.phase === 'player';
     v.token.setTint(u.down ? 0x9a8f86 : dim ? 0x8a8480 : 0xffffff);
-    const enemyRing = u.fleeing ? 0x9fd68a : 0xe8826f;
+    const enemyRing = u.untouchable ? 0xf0c56c : u.fleeing ? 0x9fd68a : 0xe8826f;
     v.ring.setStrokeStyle(u.id === this.selected ? 5 : 4, u.id === this.selected ? 0xffffff : u.side === 'ally' ? (dim ? 0x4f6a7a : 0x8ec8ea) : enemyRing);
     const tags: string[] = [];
     v.flee.setVisible(!!u.fleeing);
     if (u.down) tags.push('넘어짐');
     if (u.bound) tags.push('묶임');
-    if (u.rooted) tags.push('뿌리');
+    if (u.tied) tags.push(`뿌리 ${u.tied}`);
+    if (u.rooted) tags.push(u.side === 'ally' ? '멈칫' : '뿌리');
     if (u.blind) tags.push('눈가림');
+    if (u.untouchable) tags.push('칠 수 없음');
     if (u.item) tags.push(ITEMS[u.item].name);
     v.status.setText(tags.join(' · '));
     const g = v.hp;
     g.clear();
+    // 칠 수 없는 상대는 체력 막대가 없다
+    if (u.untouchable) return;
     const bw = this.r * 1.7;
     const y = this.r + 6;
     g.fillStyle(0x000000, 0.65).fillRect(-bw / 2 - 2, y - 2, bw + 4, u.maxMorale ? 14 : 9);
@@ -610,7 +621,7 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     if (s.lethal) {
-      const t = addText(this, x + 14, y, `전공 증표 ${s.tokens} — 3개부터 일격 +1, 6개부터 +2`, { size: 'tiny', color: '#f0d080', wrap: RIGHT.w - 28 });
+      const t = addText(this, x + 14, y, map.tokenText ? `전공 증표 ${s.tokens}\n${map.tokenText}` : `전공 증표 ${s.tokens} — 3개부터 일격 +1, 6개부터 +2`, { size: 'tiny', color: '#f0d080', wrap: RIGHT.w - 28 });
       p.add(t);
       y += t.height + 6;
     }
@@ -713,6 +724,14 @@ export class BattleScene extends Phaser.Scene {
       ty += t.height + 10;
     };
     if (u.side === 'enemy') {
+      if (u.untouchable) {
+        line('칠 수 없다. 원작에서 살아남는 이 — 싸워 이길 상대가 아니라, 판을 뒤집는 상대다.', COLORS.quote);
+        const gi = this.battle.s.intents.find((it) => it.by === u.id);
+        if (gi?.label) line(gi.label, COLORS.bad);
+        else line('이번 차례에는 아무것도 하지 않는다.', COLORS.silver);
+        line('붉은 칸을 비우면 피할 수 있다.', COLORS.dim, 'tiny');
+        return;
+      }
       if (u.fleeing) {
         line('버팀이 꺾여 달아나는 중. 공격하지 않는다.', '#9fd68a');
         line('판 가장자리에 닿으면 다음 턴에 빠져나간다. 쫓아가 벨 수도, 보내 줄 수도 있다.', COLORS.silver, 'tiny');
@@ -742,6 +761,8 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     if (u.acted) line('이번 턴에는 이미 행동했다.', COLORS.dim);
+    else if (u.tied) line(`뿌리에 묶여 있다(남은 뿌리 ${u.tied}). 곁에서 「뿌리 끊기」로 풀어 줘야 한다.`, COLORS.quote);
+    else if (u.moved && u.rooted) line('멈칫했다 — 이번 턴에는 움직일 수 없다. 기술은 쓸 수 있다.', COLORS.quote);
     else if (u.moved) line('이동했다. 아래에서 기술을 고르거나 「대기」.', COLORS.silver);
     else line('파란 칸을 탭해 움직이거나, 아래에서 바로 기술을 고른다.', COLORS.silver);
     if (u.carrying) line(`${josa(this.battle.unit(u.carrying).name, '을')} 업고 있다.`, COLORS.quote, 'tiny');
@@ -885,9 +906,13 @@ export class BattleScene extends Phaser.Scene {
       : item
         ? `${ITEMS[item.kind].name}: 이 칸에 서면 줍는다. ${SKILLS[ITEMS[item.kind].skill].desc}`
         : mark === 'exit'
-          ? '탈출 칸: 소엔이 여기에 들어서면 빠져나간다.'
+          ? this.battle.s.flee
+            ? '출구: 달아나는 적이 여기에 서면 다음 턴에 빠져나간다.'
+            : '탈출 칸: 소엔이 여기에 들어서면 빠져나간다.'
           : mark === 'target'
-            ? '할당 자리: 여기에 통나무를 옮긴다.'
+            ? this.battle.map.id === 'T01'
+              ? '할당 자리: 여기에 통나무를 옮긴다.'
+              : '목표 칸: 여기에 들어선다.'
             : null;
     if (what) showToast(this, what, 3200);
   }
@@ -1234,17 +1259,17 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** 다음 차례의 예고 자막(칸을 숨기는 턴에는 누구를 노리는지만) */
-  private planWords(i: Pick<Intent, 'by' | 'shape' | 'target'>): string {
+  private planWords(i: Pick<Intent, 'by' | 'shape' | 'target' | 'label'>): string {
     if (!this.intentsHidden()) return `다음 차례에 — ${this.intentWords(i)}`;
     const by = this.battle.unit(i.by).name;
     const target = i.target ? this.battle.s.units.find((u) => u.id === i.target)?.name : null;
     return `다음 차례에 — ${by} → ${target ?? '누군가'}: 어디를 칠지 보이지 않는다`;
   }
 
-  /** 적의 공격을 한 줄로: 「사자 문장 → 차일: 내려치기」 */
-  private intentWords(i: Pick<Intent, 'by' | 'shape' | 'target'>): string {
+  /** 적의 공격을 한 줄로: 「사자 문장 → 차일: 내려치기」. 기믹은 그 이름(「손수레 던지기」)으로 */
+  private intentWords(i: Pick<Intent, 'by' | 'shape' | 'target' | 'label'>): string {
     const by = this.battle.unit(i.by).name;
-    const shape = SHAPE_NAMES[i.shape].replace(/\(.*$/, '');
+    const shape = i.label ? i.label.replace(/ — .*$/, '') : SHAPE_NAMES[i.shape].replace(/\(.*$/, '');
     const target = i.target ? this.battle.s.units.find((u) => u.id === i.target)?.name : null;
     return target ? `${by} → ${target}: ${shape}` : `${by}: ${shape}`;
   }
@@ -1501,11 +1526,13 @@ export class BattleScene extends Phaser.Scene {
           this.float(this.unitPos(f.id), '묶임', '#b9dcd2');
           await delay(this, 120);
           break;
-        case 'root':
+        case 'root': {
           this.sfx('dig', 0.8);
-          this.float(this.unitPos(f.id), '뿌리', '#c9b07a');
+          const ally = this.battle.s.units.find((u) => u.id === f.id)?.side === 'ally';
+          this.float(this.unitPos(f.id), ally ? '멈칫' : '뿌리', '#c9b07a');
           await delay(this, 100);
           break;
+        }
         case 'blind':
           this.sfx('whoosh', 1.4);
           this.float(this.unitPos(f.id), '그림자 새', '#b0b4f0');

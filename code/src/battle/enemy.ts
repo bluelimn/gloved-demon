@@ -1,6 +1,7 @@
 import {
   ALL_DIRS,
   allies,
+  dirTo,
   dist,
   enemies,
   floorDistance,
@@ -65,12 +66,13 @@ function hits(s: BattleState, e: Unit, tiles: Pos[], target: Pos): boolean {
 function targetOrder(s: BattleState, e: Unit): Unit[] {
   const list: Unit[] = [];
   const add = (u: Unit | undefined) => {
-    if (!u || u.gone) return;
+    if (!u || u.gone || u.tied) return;
     const real = u.carriedBy ? getUnit(s, u.carriedBy) : u;
     if (!list.includes(real)) list.push(real);
   };
   for (const id of e.ai?.targets ?? []) add(s.units.find((u) => u.id === id));
   const rest = allies(s)
+    .filter((u) => !u.tied)
     .map((u) => (u.carriedBy ? getUnit(s, u.carriedBy) : u))
     .sort((a, b) => floorDistance(s, e.pos, a.pos) - floorDistance(s, e.pos, b.pos) || dist(e.pos, a.pos) - dist(e.pos, b.pos));
   rest.forEach(add);
@@ -165,28 +167,142 @@ function moveAlong(c: Ctx, e: Unit, path: Pos[]): void {
   c.emit({ t: 'move', id: e.id, path: path.map((p) => ({ ...p })) });
 }
 
-/** 달아나는 적: 판 가장자리에 서 있으면 빠져나가고, 아니면 가장자리 쪽으로 한 걸음 더 멀리 간다 */
+/** 출구 칸(달아나는 적이 가려는 곳). 없으면 판 가장자리 어디든 */
+function exitTiles(s: BattleState): Pos[] {
+  const out: Pos[] = [];
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (markAt(s, { x, y }) === 'exit') out.push({ x, y });
+  return out;
+}
+
+/** 달아나는 적: 출구(없으면 판 가장자리)에 서 있으면 빠져나가고, 아니면 그쪽으로 간다. 넘어져 있으면 그 자리에 있다 */
 function fleeStep(c: Ctx, e: Unit): void {
   const s = c.s;
   const edge = (p: Pos) => Math.min(p.x, p.y, s.w - 1 - p.x, s.h - 1 - p.y);
-  if (edge(e.pos) === 0) {
+  const exits = exitTiles(s);
+  const away = (p: Pos) => (exits.length ? Math.min(...exits.map((x) => floorDistance(s, p, x))) : edge(p));
+  if (away(e.pos) === 0) {
     s.stats.spared += 1;
     c.emit({ t: 'text', at: { ...e.pos }, text: '달아났다', color: '#9fd68a' });
     goAway(c, e, 'escaped');
     return;
   }
-  if (e.bound > 0 || e.rooted) return;
+  if (e.down || e.bound > 0 || e.rooted) return;
   let best: Pos[] | null = null;
   let bestScore = Infinity;
   for (const path of reach(s, e, e.move + 1).values()) {
     const at = path[path.length - 1];
-    const score = edge(at) * 100 + (path.length - 1) + idx(s, at) * 0.001;
+    const score = away(at) * 100 + (path.length - 1) + idx(s, at) * 0.001;
     if (score < bestScore) {
       bestScore = score;
       best = path;
     }
   }
-  if (best) moveAlong(c, e, best);
+  // 달아나다 덫(흩뿌린 돌)을 밟으면 걸려 넘어진다
+  if (best) walk(c, e, best);
+}
+
+/** 묶인 동료를 감은 뿌리의 처음 수(H04). 소엔은 반쯤 끊긴 뿌리를 여기까지 다시 키운다 */
+export const ROOTS_MAX = 3;
+
+/** 칠 수 없는 상대의 기믹(설계서 6.13 · 6.14): 차례마다 판을 흔든다. 예고는 적의 공격처럼 붉은 칸으로 보이고, 그 칸을 비우면 피할 수 있다 */
+function planGimmick(c: Ctx, e: Unit): Intent | null {
+  const s = c.s;
+  const active = allies(s).filter((u) => onBoard(u) && !u.tied);
+  const byDist = (list: Unit[]) => [...list].sort((a, b) => dist(a.pos, e.pos) - dist(b.pos, e.pos) || idx(s, a.pos) - idx(s, b.pos));
+  const near = (r: number) => byDist(active.filter((u) => dist(u.pos, e.pos) <= r));
+  // 「이야기」 난이도에서는 기믹이 피해를 주지 않는다(멈칫만)
+  const hurt = (n: number) => Math.max(0, n + Math.min(0, LUCK.enemyDmg[s.difficulty]));
+  const mk = (tiles: Pos[], dmg: number, label: string, target: Unit | null, g: NonNullable<Intent['gimmick']>, shape: AttackShape = 'melee'): Intent => ({
+    by: e.id,
+    shape,
+    dir: (target ? (dirTo(e.pos, target.pos) ?? 2) : 2) as Dir,
+    tiles: tiles.map((p) => ({ ...p })),
+    dmg,
+    target: target?.id ?? null,
+    label,
+    gimmick: g,
+  });
+  switch (e.gimmick) {
+    case 'chail': {
+      // 원작 4 · 5장에서 쓴 것만: 밧줄 걸기 · 바퀴 굴리기 · 손수레 던지기
+      const adj = near(1)[0];
+      if (adj) return mk([adj.pos], 0, '밧줄 걸기 — 발목을 걸어 넘어뜨린다(다음 턴에 움직이지 못한다)', adj, { effect: 'stagger' });
+      if (s.round % 2 === 0) {
+        for (const d of ALL_DIRS) {
+          const tiles: Pos[] = [];
+          for (let k = 1; k <= 5; k++) {
+            const p = step(e.pos, d, k);
+            if (!inBounds(s, p) || terrainAt(s, p) === 'wall' || propAt(s, p)) break;
+            tiles.push(p);
+            const u = unitAt(s, p);
+            if (!u || u.tied) continue;
+            if (u.side === 'ally') return mk(tiles, hurt(1), '바퀴 굴리기 — 한 줄로 굴러가 처음 닿는 사람을 넘어뜨린다(1 피해 · 다음 턴에 움직이지 못한다)', u, { effect: 'stagger', first: true }, 'line');
+            break;
+          }
+        }
+      }
+      const t = near(4)[0];
+      if (t) return mk([t.pos], hurt(1), '손수레 던지기 — 그 칸에 수레가 떨어진다(1 피해 · 다음 턴에 움직이지 못한다). 칸을 비우면 수레가 길을 막는다', t, { effect: 'block', prop: 'cart' });
+      return null;
+    }
+    case 'soen': {
+      // 반쯤 끊긴 뿌리를 두 턴마다 다시 키운다. 그 턴 안에 다 끊으면 막을 수 있다
+      if (s.round % 2 !== 0) return null;
+      const half = byDist(s.units.filter((u) => u.side === 'ally' && onBoard(u) && (u.tied ?? 0) > 0 && (u.tied ?? 0) < ROOTS_MAX))[0];
+      return half ? mk([half.pos], 0, '뿌리가 다시 자란다 — 끊던 뿌리가 한 줄 늘어난다(이번 턴에 다 끊으면 막는다)', half, { effect: 'regrow' }) : null;
+    }
+    case 'dorin': {
+      // 가장 앞선 아군(목표 쪽, 판 위쪽)의 앞 두 칸에 뿌리 자리
+      const lead = [...active].sort((a, b) => a.pos.y - b.pos.y || idx(s, a.pos) - idx(s, b.pos))[0];
+      if (!lead) return null;
+      const tiles = [1, 2].map((k) => step(lead.pos, 0, k)).filter((p) => inBounds(s, p) && terrainAt(s, p) !== 'wall');
+      return tiles.length ? mk(tiles, 0, '뿌리 자리 — 이 칸에서 턴을 마치면 발이 묶인다(다음 턴에 움직이지 못한다)', lead, { effect: 'stagger' }) : null;
+    }
+    case 'pei': {
+      const t = near(5)[0];
+      return t ? mk([t.pos], 0, '그림자 새 — 눈앞을 가린다(다음 턴에 움직이지 못한다)', t, { effect: 'stagger' }) : null;
+    }
+    case 'sarai': {
+      const t = near(3)[0];
+      return t ? mk([t.pos], hurt(1), '빛의 채찍 — 1 피해, 다음 턴에 움직이지 못한다', t, { effect: 'stagger' }) : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** 기믹을 예고대로 일으킨다: 칸의 아군은 맞고 멈칫, 빈칸이면 사물이 떨어지거나, 묶인 동료의 뿌리가 다시 자란다 */
+function executeGimmick(c: Ctx, e: Unit, intent: Intent): void {
+  const s = c.s;
+  const g = intent.gimmick!;
+  c.emit({ t: 'attack', id: e.id, intent: { ...intent, tiles: intent.tiles.map((p) => ({ ...p })) } });
+  if (g.effect === 'regrow') {
+    for (const p of intent.tiles) {
+      const u = unitAt(s, p);
+      if (u?.tied && u.tied < ROOTS_MAX) {
+        u.tied += 1;
+        c.emit({ t: 'text', at: { ...p }, text: '뿌리가 다시 자랐다', color: '#9fd68a' });
+      }
+    }
+    return;
+  }
+  for (const p of intent.tiles) {
+    const u = unitAt(s, p);
+    if (u && u.side === 'ally' && !u.tied) {
+      if (intent.dmg > 0) damage(c, u, intent.dmg);
+      if (!u.gone) {
+        u.rooted = true;
+        c.emit({ t: 'root', id: u.id });
+      }
+      if (g.first) break;
+      continue;
+    }
+    if (g.effect === 'block' && g.prop && isOpen(s, p)) {
+      const id = s.nextPropId++;
+      s.props.push({ id, kind: g.prop, pos: { ...p }, hp: PROPS[g.prop].hp, raised: false });
+      c.emit({ t: 'spawnProp', prop: id, at: { ...p } });
+    }
+  }
 }
 
 /** 턴 처음: 적이 움직이고 다음 공격을 예고한다 */
@@ -196,6 +312,11 @@ export function planEnemies(c: Ctx): void {
   const danger = new Set<string>();
   for (const e of enemies(s)) {
     if (!onBoard(e)) continue;
+    if (e.gimmick) {
+      const intent = planGimmick(c, e);
+      if (intent) s.intents.push(intent);
+      continue;
+    }
     if (e.fleeing) {
       fleeStep(c, e);
       e.rooted = false;
@@ -228,6 +349,10 @@ export function executeEnemies(c: Ctx): void {
   for (const intent of [...s.intents]) {
     const e = s.units.find((u) => u.id === intent.by);
     if (!e || e.gone) continue;
+    if (intent.gimmick) {
+      executeGimmick(c, e, intent);
+      continue;
+    }
     if (e.down) {
       c.emit({ t: 'cancel', id: e.id, why: '넘어져서 헛손질' });
       continue;

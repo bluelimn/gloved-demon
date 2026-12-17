@@ -30,6 +30,11 @@
   "cg.maou_p2": { "kind": "cg", "art": "cg.maou_p2" },
   "cg.maou_p3": { "kind": "cg", "art": "cg.maou_p3" },
   "cg.maou_p3b": { "kind": "cg", "art": "cg.maou_p3_1" },
+  "cg.h01": { "kind": "cg", "art": "cg.h01" },
+  "cg.h03": { "kind": "cg", "art": "cg.h03" },
+  "cg.h04": { "kind": "cg", "art": "cg.h04" },
+  "cg.h04b": { "kind": "cg", "art": "cg.h04b" },
+  "cg.h04c": { "kind": "cg", "art": "cg.h04c" },
 
   "bg.village_ditch": { "kind": "bg", "art": "bg.village_ditch" },
   "bg.village_square": { "kind": "bg", "art": "bg.village_square" },
@@ -41,6 +46,8 @@
   "bg.quarry": { "kind": "bg", "art": "bg.quarry" },
   "bg.dorenhatten": { "kind": "bg", "art": "bg.dorenhatten" },
   "bg.zaflan_far": { "kind": "bg", "art": "bg.zaflan_far" },
+  "bg.fort_barracks": { "kind": "bg", "art": "bg.fort_barracks" },
+  "bg.liben_ash": { "kind": "bg", "art": "bg.liben_ash" },
   "ui.stone_wall": { "kind": "bg", "art": "ui.stone_wall" },
 
   "portrait.chail.base": { "kind": "portrait", "art": "portrait.chail.base" },
@@ -77,6 +84,13 @@
   "portrait.eiris.sharp": { "kind": "portrait", "art": "portrait.eiris.sharp", "alphaFrom": "portrait.eiris.base" },
   "portrait.sam.base": { "kind": "portrait", "art": "portrait.sam.base" },
   "portrait.sam.smile": { "kind": "portrait", "art": "portrait.sam.smile", "alphaFrom": "portrait.sam.base" },
+  "portrait.luka.base": { "kind": "portrait", "art": "portrait.luka.base" },
+  "portrait.luka.resolve": { "kind": "portrait", "art": "portrait.luka.resolve", "alphaFrom": "portrait.luka.base" },
+  "portrait.luka.shaken": { "kind": "portrait", "art": "portrait.luka.shaken", "alphaFrom": "portrait.luka.base" },
+  "portrait.luka.anger": { "kind": "portrait", "art": "portrait.luka.anger", "alphaFrom": "portrait.luka.base" },
+  "portrait.hess.base": { "kind": "portrait", "art": "portrait.hess.base" },
+  "portrait.hess.cough": { "kind": "portrait", "art": "portrait.hess.cough", "alphaFrom": "portrait.hess.base" },
+  "portrait.odel.base": { "kind": "portrait", "art": "portrait.odel.base" },
 
   "portrait.set_heroes": {
     "kind": "sheet",
@@ -100,6 +114,13 @@
     "grid": [2, 2],
     "as": "portrait",
     "keys": ["portrait.hero_crow.base", "portrait.hero_club.base", "portrait.hero_dagger.base", "portrait.innkeeper.base"]
+  },
+  "portrait.set_raid": {
+    "kind": "sheet",
+    "art": "portrait.set_raid",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.scout_a.base", "portrait.scout_b.base", "portrait.sern.base", "portrait.priest.base"]
   },
   "prop.set_quarry": {
     "kind": "sheet",
@@ -174,6 +195,28 @@
   "map.d02": { "kind": "map", "art": "map.d02" },
   "map.mg03_street": { "kind": "map", "art": "map.mg03_street" },
   "ui.parchment": { "kind": "map", "art": "ui.parchment" },
+  "ui.barracks_board": { "kind": "map", "art": "ui.barracks_board" },
+  "ui.set_crests": {
+    "kind": "sheet",
+    "art": "ui.set_crests",
+    "grid": [2, 2],
+    "size": 160,
+    "keys": ["icon.crest_zaflan", "icon.crest_karso", "icon.crest_belluen", "icon.crest_sanctuary"]
+  },
+  "ui.set_skills": {
+    "kind": "sheet",
+    "art": "ui.set_skills",
+    "grid": [3, 3],
+    "size": 160,
+    "keys": ["icon.sk_blade", "icon.sk_combo", "icon.sk_taunt", "icon.sk_honed", "icon.sk_trap", "icon.sk_firstaid", "icon.sk_appraise", "icon.sk_locked", "icon.sk_unknown"]
+  },
+  "ui.set_hero": {
+    "kind": "sheet",
+    "art": "ui.set_hero",
+    "grid": [2, 2],
+    "size": 160,
+    "keys": ["icon.token", "icon.level", "icon.rep", "icon.barracks"]
+  },
   "prop.set_misc": {
     "kind": "sheet",
     "art": "prop.set_misc",

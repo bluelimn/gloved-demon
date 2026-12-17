@@ -12,6 +12,7 @@ import { parseSpeaker } from './speakers';
 import { statDelta, traceLines } from './trace';
 import { chapterPrint, globalNames, restartChapter, snapVars } from './version';
 import { isNameId } from '../game/codex';
+import { BARRACKS } from '../game/hero';
 
 /** 그림 키: sources.json 의 항목 이름 + 한 장을 나눈 그림(sheet)의 keys */
 const declared = new Set<string>();
@@ -186,6 +187,9 @@ function exploreRoute(route: RouteId): Exploration {
         if (!id || !isNameId(id)) fail(`이름 수첩에 없는 이름: ${id}`);
         out.names.add(id);
         break;
+      case 'barracks':
+        if (route !== 'hero' || !BARRACKS[id]) fail(`막사 없음: ${id}`);
+        break;
     }
   };
 
@@ -317,6 +321,7 @@ describe.each([
   ['chail', null],
   ['arthur', 'prologue'],
   ['maou', 'prologue'],
+  ['hero', null],
 ] as const)('%s 루트 대본', (route, finish) => {
   const ex = explore(route);
 
@@ -341,6 +346,7 @@ describe.each([
       ],
       arthur: ['kruk'],
       maou: ['linden', 'valen'],
+      hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern'].sort(),
     };
     expect([...ex.names].sort()).toEqual(expected[route]);
   });
@@ -367,18 +373,20 @@ describe('차일 루트 대본', () => {
     }
   });
 
-  it('여정 지도의 노드를 모두 대본이 받는다', () => {
+  it('여정 지도의 노드를 모두 대본이 받는다(지도가 속한 루트의 대본)', () => {
     for (const map of Object.values(JOURNEYS)) {
+      const seen = explore(CHAPTERS[map.chapter].route).journeyNodes;
       for (const node of Object.keys(map.nodes)) {
         if (node === map.start) continue;
-        expect(ex.journeyNodes.has(`${map.id}:${node}`), `${map.id}:${node}`).toBe(true);
+        expect(seen.has(`${map.id}:${node}`), `${map.id}:${node}`).toBe(true);
       }
     }
   });
 
-  it('사건 카드는 묶음의 모든 카드가 어느 갈래에선가 나온다(설계서 16.8)', () => {
+  it('사건 카드는 묶음의 모든 카드가 어느 루트 어느 갈래에선가 나온다(설계서 16.8)', () => {
     const all = Object.entries(DECKS).flatMap(([id, d]) => d.cards.map((_, i) => `${id}:${i}`));
-    expect([...ex.cards].sort()).toEqual(all.sort());
+    const got = new Set((Object.keys(ROUTES) as RouteId[]).flatMap((r) => [...explore(r).cards]));
+    expect([...got].sort()).toEqual(all.sort());
   });
 
   it('2막 우회 갈래는 다음 장에서 합류하고, 거기서 얻는 인연은 원작 길보다 높지 않다(2막 문서 3절)', () => {
