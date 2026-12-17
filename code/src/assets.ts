@@ -74,7 +74,8 @@ export function loadAssets(scene: Phaser.Scene, keys: Array<string | null | unde
     () =>
       new Promise<void>((resolve) => {
         const todo = missing.filter((k) => !scene.textures.exists(k));
-        if (!todo.length) return resolve();
+        // 줄을 서 있는 사이 장면이 닫혔으면 불러오지 않는다(닫힌 로더는 시작되지 않아 뒤의 불러오기까지 멈춘다)
+        if (!todo.length || scene.load.state === Phaser.Loader.LOADER_SHUTDOWN) return resolve();
         for (const k of todo) scene.load.image(k, urlFor(k)!);
         scene.load.once(Phaser.Loader.Events.COMPLETE, () => resolve());
         scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => resolve());
