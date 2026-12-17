@@ -98,10 +98,19 @@ function naiveBot(d: Defense): void {
 }
 
 /**
- * 처음 하는 사람: 가장 싼 탑을 셋 세운 뒤 강자에 센 탑과 번갈아, 값어치 큰 자리에. 다섯 개가 되면 강화.
- * 짓누르기는 가끔(mayCrush), 붕괴는 차면 쓴다. 막이 · 미끼는 쓰지 않는다
+ * 처음 하는 사람: 가장 싼 탑을 cheapFirst 개 세운 뒤 강자에 센 탑과 번갈아, 값어치 큰 자리에. upgradeAt 개가 되면 강화.
+ * 짓누르기는 가끔(mayCrush, 둘레에 crowdNeed 명 이상일 때), 붕괴는 차면 쓴다. 막이 · 미끼는 쓰지 않는다
  */
-function casualBot(d: Defense, mayCrush: () => boolean, crushed: () => void): void {
+interface CasualStyle {
+  cheapFirst: number;
+  crowdNeed: number;
+  upgradeAt: number;
+}
+/** 궁수대만 고집하다가 늦게야 탑을 섞는 사람 · 처음부터 섞는 사람 */
+const STUBBORN: CasualStyle = { cheapFirst: 3, crowdNeed: 3, upgradeAt: 5 };
+const MIXER: CasualStyle = { cheapFirst: 1, crowdNeed: 2, upgradeAt: 4 };
+
+function casualBot(d: Defense, style: CasualStyle, mayCrush: () => boolean, crushed: () => void): void {
   const [ult, hand] = [d.map.abilities.find((a) => ABILITIES[a].ult), d.map.abilities.find((a) => !ABILITIES[a].ult && ABILITIES[a].dmg > 0)];
   if (ult && d.canCast(ult)) {
     const c = crowd(d, ABILITIES[ult].r);
@@ -109,7 +118,7 @@ function casualBot(d: Defense, mayCrush: () => boolean, crushed: () => void): vo
   }
   if (hand && d.canCast(hand) && mayCrush()) {
     const c = crowd(d, ABILITIES[hand].r);
-    if (c && c.n >= 3) {
+    if (c && c.n >= style.crowdNeed) {
       d.cast(hand, c.at);
       return crushed();
     }
@@ -118,7 +127,7 @@ function casualBot(d: Defense, mayCrush: () => boolean, crushed: () => void): vo
   const cheap = [...kinds].sort((a, b) => TOWERS[a].levels[0].cost - TOWERS[b].levels[0].cost)[0];
   const strong = kinds.find((k) => TOWERS[k].levels[0].strongBonus) ?? cheap;
   const n = d.towers.length;
-  const want = n < 3 || n % 2 === 0 ? cheap : strong;
+  const want = n < style.cheapFirst || (n - style.cheapFirst) % 2 === 1 ? cheap : strong;
   let best: { score: number; id: string } | null = null;
   for (const s of d.spots) {
     if (s.road || d.towerAt(s.id) || !d.buildable(s.id).includes(want)) continue;
@@ -126,7 +135,7 @@ function casualBot(d: Defense, mayCrush: () => boolean, crushed: () => void): vo
     if (!best || score > best.score) best = { score, id: s.id };
   }
   if (best && d.build(best.id, want)) return;
-  if (n >= 5) for (const t of d.towers) if (d.upgradeCost(t.uid) !== null && d.upgrade(t.uid)) return;
+  if (n >= style.upgradeAt) for (const t of d.towers) if (d.upgradeCost(t.uid) !== null && d.upgrade(t.uid)) return;
 }
 
 type Bot = 'good' | 'naive' | 'idle';
@@ -306,44 +315,54 @@ describe('디펜스전 D02 「성벽」(마왕 프롤로그, 타워 디펜스)',
     expect(won.result).toMatchObject({ win: true, code: 2 });
   });
 
-  it('처음 하는 사람(싼 궁수대부터, 짓누르기는 가끔)도 보통에서 발렌 용사를 꺾고, 「이야기」에서는 미끼를 써도 넉넉하다', () => {
-    const run = (difficulty: Difficulty, linden: number, baitAt: number | null) => {
-      const d = new Defense(DEFENSES.D02, { difficulty, seed: 1, extra: { linden } });
-      let think = 0;
-      let lastCrush = -99;
-      for (let i = 0; i < 8000 && !d.done; i++) {
-        think -= 0.1;
-        if (think <= 0) {
-          think = 0.5;
-          if (baitAt !== null && d.t >= baitAt && d.canCast('bait')) d.cast('bait', { x: 0, y: 0 });
-          casualBot(d, () => d.t - lastCrush > 14, () => (lastCrush = d.t));
+  it('처음 하는 사람에게 알맞게: 탑을 섞으면 보통에서 대개 이기지만 성문이 깎이고, 궁수대만 고집하면 보통에서 반쯤 지고, 「이야기」에서는 이긴다', () => {
+    /** 린덴차인 배치(후방 · 곁 · 곁+미끼 20초 · 곁+미끼 40초 · 선봉) × 짓누르기 간격(10 · 14 · 20초) 15판. 이긴 판의 남은 성문 비율, 지면 -1 */
+    const games = (difficulty: Difficulty, style: CasualStyle) => {
+      const out: number[] = [];
+      for (const gap of [10, 14, 20]) {
+        for (const [linden, baitAt] of [[0, null], [1, null], [1, 20], [1, 40], [2, null]] as Array<[number, number | null]>) {
+          const d = new Defense(DEFENSES.D02, { difficulty, seed: 1, extra: { linden } });
+          let think = 0;
+          let lastCrush = -99;
+          for (let i = 0; i < 8000 && !d.done; i++) {
+            think -= 0.1;
+            if (think <= 0) {
+              think = 0.5;
+              if (baitAt !== null && d.t >= baitAt && d.canCast('bait')) d.cast('bait', { x: 0, y: 0 });
+              casualBot(d, style, () => d.t - lastCrush > gap, () => (lastCrush = d.t));
+            }
+            d.step(0.1);
+          }
+          out.push(d.result?.win ? d.goalHp / d.goalMax : -1);
         }
-        d.step(0.1);
       }
-      return d;
+      const wins = out.filter((x) => x >= 0);
+      return { wins: wins.length, left: wins.reduce((a, b) => a + b, 0) / Math.max(1, wins.length) };
     };
-    for (const linden of [0, 1, 2]) {
-      const d = run('normal', linden, null);
-      expect(d.result?.win, `보통 린덴차인 ${linden}: 남은 내구도 ${d.goalHp}`).toBe(true);
-    }
-    for (const baitAt of [null, 20, 40]) {
-      const d = run('story', 1, baitAt);
-      expect(d.result?.win, `이야기 미끼 ${baitAt}`).toBe(true);
-      expect(d.goalHp / d.goalMax, `이야기 미끼 ${baitAt}`).toBeGreaterThanOrEqual(0.5);
-    }
+    const mixer = games('normal', MIXER);
+    expect(mixer.wins, '섞는 사람: 대개 이긴다').toBeGreaterThanOrEqual(12);
+    expect(mixer.left, '섞는 사람: 그래도 성문이 깎인다(너무 쉽지 않게)').toBeLessThan(0.9);
+    const stubborn = games('normal', STUBBORN);
+    expect(stubborn.wins, '궁수대 고집: 이기기도 지기도').toBeGreaterThanOrEqual(4);
+    expect(stubborn.wins, '궁수대 고집: 이기기도 지기도').toBeLessThanOrEqual(11);
+    const story = games('story', STUBBORN);
+    expect(story.wins, '이야기: 궁수대만 고집해도 이긴다').toBe(15);
+    expect(story.left, '이야기: 그래도 조금은 깎인다').toBeLessThan(0.95);
   });
 
-  it('「이야기」에서는 탑 · 아군 피해가 갑옷을 1 덜 막고, 마왕의 어둠의 창은 마법이라 갑옷을 뚫는다', () => {
-    const hit = (difficulty: Difficulty, by: 'tower' | 'magic') => {
-      const d = new Defense(DEFENSES.D02, { difficulty, seed: 1, extra: { linden: 0 } });
-      const valen = { uid: 999, kind: 'valen' as const, lane: 'mid', d: 0, hp: 50, maxHp: 50, stun: 0, atkCd: 1, gone: false };
-      d.foes.push(valen);
-      (d as unknown as { hurt: (f: unknown, dmg: number, by: string, fx: unknown[]) => void }).hurt(valen, 3, by, []);
-      return 50 - valen.hp;
+  it('두 번 강화한 근위 궁수대의 화살과 마왕의 어둠의 창(마법)은 갑옷을 뚫는다', () => {
+    const hit = (by: 'tower' | 'magic', pierce: boolean) => {
+      const d = new Defense(DEFENSES.D02, { difficulty: 'normal', seed: 1, extra: { linden: 0 } });
+      const knight = { uid: 999, kind: 'knight' as const, lane: 'mid', d: 0, hp: 50, maxHp: 50, stun: 0, atkCd: 1, gone: false };
+      d.foes.push(knight);
+      (d as unknown as { hurt: (f: unknown, dmg: number, by: string, fx: unknown[], crit: boolean, pierce: boolean) => void }).hurt(knight, 2, by, [], false, pierce);
+      return 50 - knight.hp;
     };
-    expect(hit('normal', 'tower')).toBe(3 - (FOES.valen.armor ?? 0));
-    expect(hit('story', 'tower')).toBe(3 - (FOES.valen.armor ?? 0) + DEF.storyArmor);
-    expect(hit('normal', 'magic')).toBe(3);
+    expect(FOES.knight.armor).toBe(1);
+    expect(TOWERS.archers.levels.map((l) => !!l.pierce)).toEqual([false, false, true]);
+    expect(hit('tower', false)).toBe(1);
+    expect(hit('tower', true)).toBe(2);
+    expect(hit('magic', false)).toBe(2);
     expect(DEFENSES.D02.heroAttack?.magic).toBe(true);
   });
 });

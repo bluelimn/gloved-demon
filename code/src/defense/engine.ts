@@ -40,8 +40,6 @@ export const DEF = {
   storySpeed: 0.78,
   storyGoal: 4,
   storyGold: 1.5,
-  /** 「이야기」: 탑 · 아군의 피해에서 이만큼의 갑옷을 무시한다 */
-  storyArmor: 1,
   /** 「어려움」: 적의 체력 배수 */
   hardHp: 1.3,
 } as const;
@@ -360,11 +358,10 @@ export class Defense {
     fx.push({ t: 'allyDown', id: a.id, why });
   }
 
-  private hurt(f: Foe, dmg: number, by: 'tower' | 'ally' | 'hand' | 'magic', fx: DefFx[], crit = false): void {
+  private hurt(f: Foe, dmg: number, by: 'tower' | 'ally' | 'hand' | 'magic', fx: DefFx[], crit = false, pierce = false): void {
     if (f.gone) return;
-    // 갑옷은 탑 · 아군의 한 번 피해에서 막는다(주인공의 손 · 마법은 그대로 들어간다). 「이야기」에서는 조금 덜 막는다
-    const armor = Math.max(0, (FOES[f.kind].armor ?? 0) - (this.opts.difficulty === 'story' ? DEF.storyArmor : 0));
-    if (by === 'tower' || by === 'ally') dmg = Math.max(0, dmg - armor);
+    // 갑옷은 탑 · 아군의 한 번 피해에서 막는다(주인공의 손 · 마법 · 갑옷을 뚫는 화살은 그대로 들어간다)
+    if ((by === 'tower' || by === 'ally') && !pierce) dmg = Math.max(0, dmg - (FOES[f.kind].armor ?? 0));
     if (dmg <= 0) {
       fx.push({ t: 'hit', uid: f.uid, dmg: 0, by, blocked: true });
       return;
@@ -502,11 +499,11 @@ export class Defense {
       fx.push({ t: 'shot', from, to: at, kind: t.kind });
       const bonus = FOES[foe.kind].strong ? (lv.strongBonus ?? 0) : 0;
       if (lv.stun) foe.stun = Math.max(foe.stun, lv.stun);
-      this.hurt(foe, lv.dmg + bonus, 'tower', fx);
+      this.hurt(foe, lv.dmg + bonus, 'tower', fx, false, !!lv.pierce);
       if (lv.splash) {
         for (const g of this.foes) {
           if (g === foe || g.gone || dist(this.foeAt(g), at) > lv.splash) continue;
-          this.hurt(g, lv.dmg, 'tower', fx);
+          this.hurt(g, lv.dmg, 'tower', fx, false, !!lv.pierce);
         }
       }
     }

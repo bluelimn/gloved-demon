@@ -50,8 +50,7 @@ export const FOES: Record<FoeKind, FoeDef> = {
   torch: { name: '횃불잡이', short: '횃불', hp: 2, speed: 60, dmg: 1, rate: 1, bounty: 3, color: '#e0905a', token: 'soldier', size: 18 },
   hero: { name: '용사', short: '용사', hp: 12, speed: 27, dmg: 2, rate: 0.7, armor: 1, bounty: 14, color: '#c9a37a', token: 'hero_lion', size: 26, strong: true },
   conscript: { name: '징집병', short: '병사', hp: 2, speed: 40, dmg: 1, rate: 0.8, bounty: 3, color: '#9a8f86', token: 'old_soldier', size: 19 },
-  // D02 의 기사는 갑옷이 없다(싼 탑으로도 잡히게, 2026-12-17). 갑옷 입은 강자는 발렌 용사
-  knight: { name: '기사', short: '기사', hp: 9, speed: 26, dmg: 2, rate: 0.7, bounty: 10, color: '#c9c9d8', token: 'old_soldier', size: 24, strong: true },
+  knight: { name: '기사', short: '기사', hp: 9, speed: 26, dmg: 2, rate: 0.7, armor: 1, bounty: 10, color: '#c9c9d8', token: 'old_soldier', size: 24, strong: true },
   valen: { name: '발렌 용사', short: '발렌', hp: 30, speed: 26, dmg: 3, rate: 0.6, armor: 2, bounty: 0, color: '#efe6c4', token: 'valen_elder', size: 31, strong: true, boss: true, siege: true },
 };
 
@@ -76,6 +75,8 @@ export interface TowerLevel {
   stun?: number;
   /** 강자에게 더하는 피해 */
   strongBonus?: number;
+  /** 갑옷을 뚫는다(두 번 강화한 근위 궁수대) */
+  pierce?: boolean;
 }
 
 export interface TowerDef {
@@ -146,12 +147,12 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     name: '근위 궁수대',
     glyph: '궁',
     road: false,
-    desc: '성벽 위의 궁수. 싸고 멀리 닿는다.',
+    desc: '성벽 위의 궁수. 싸고 멀리 닿는다. 두 번 강화하면 화살이 갑옷을 뚫는다.',
     color: 0x9aa7b8,
     levels: [
       { cost: 30, range: 170, dmg: 1, rate: 1 },
       { cost: 25, range: 185, dmg: 1, rate: 1.5 },
-      { cost: 35, range: 200, dmg: 2, rate: 1.5 },
+      { cost: 35, range: 200, dmg: 2, rate: 1.5, pierce: true },
     ],
   },
   lance: {

@@ -275,13 +275,7 @@ export class DefenseScene extends Phaser.Scene {
     const named = this.d.towers.filter((t) => t.name);
     if (named.length) how.push(`• 불길 속에서 구한 ${named.map((t) => t.name).join(' · ')}${josa(named[named.length - 1].name!, '이')} 창 울타리를 지킨다(2단계).`);
     const armored = [...new Set(this.d.map.waves.flatMap((w) => w.foes))].filter((k) => FOES[k].armor).map((k) => FOES[k].name);
-    if (armored.length) {
-      how.push(
-        this.d.opts.difficulty === 'story'
-          ? `• 「이야기」 난이도: 갑옷을 입은 강자(${armored.join(' · ')})에게도 탑이 잘 든다.`
-          : `• 갑옷을 입은 강자(${armored.join(' · ')})에게는 약한 탑이 잘 들지 않는다 — 강화하거나 다른 탑을 섞자.`,
-      );
-    }
+    if (armored.length) how.push(`• 갑옷을 입은 강자(${armored.join(' · ')})에게는 약한 탑이 잘 들지 않는다 — 강화하거나 다른 탑을 섞자.`);
     const text = addText(this, W / 2 - 450, H / 2 - 174, how.join('\n'), { size: 'small', wrap: 900, lineSpacing: 6 });
     // 안내가 길면(판 · 이야기에 따라 줄이 늘어난다) 「시작」 단추에 닿지 않게 글자를 줄인다
     for (let px = 19; text.height > 350 && px >= 15; px--) text.setFontSize(px).setLineSpacing(px >= 17 ? 5 : 3);
@@ -742,7 +736,7 @@ export class DefenseScene extends Phaser.Scene {
     const lv = def.levels[level];
     if (def.road) return `버팀 ${lv.hp}${def.strongOnly ? ' · 강자만 막음' : ''}`;
     if (lv.slow) return `사거리 ${lv.range} · 둘레의 적이 ${Math.round(lv.slow * 100)}% 빠르기로`;
-    const extra = [lv.splash ? `둘레 ${lv.splash}도 탐` : '', lv.stun ? `${lv.stun}초 붙잡음` : '', lv.strongBonus ? `강자에게 +${lv.strongBonus}` : ''].filter(Boolean).join(' · ');
+    const extra = [lv.splash ? `둘레 ${lv.splash}도 탐` : '', lv.stun ? `${lv.stun}초 붙잡음` : '', lv.strongBonus ? `강자에게 +${lv.strongBonus}` : '', lv.pierce ? '갑옷을 뚫음' : ''].filter(Boolean).join(' · ');
     return `피해 ${lv.dmg} · 초당 ${lv.rate} · 사거리 ${lv.range}${extra ? ` · ${extra}` : ''}`;
   }
 
