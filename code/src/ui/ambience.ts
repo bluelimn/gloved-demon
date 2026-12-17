@@ -27,14 +27,20 @@ const AIR: Record<string, Air> = {
   'cg.arthur_p2': 'embers',
   'cg.arthur_p3': 'embers',
   'cg.maou_p1': 'night',
+  'cg.maou_p1b': 'night',
   'cg.maou_p2': 'glimmer',
   'cg.maou_p3': 'ash',
+  'cg.maou_p3b': 'ash',
   'bg.village_ditch': 'dust',
   'bg.village_square': 'dust',
   'bg.forest_camp': 'embers',
   'bg.zaflan_camp': 'dust',
+  'bg.zaflan_camp_b': 'dust',
   'bg.orc_forest': 'ash',
   'bg.morhan_wall': 'night',
+  'bg.quarry': 'dust',
+  'bg.dorenhatten': 'dust',
+  'bg.zaflan_far': 'dust',
 };
 
 export function airOf(key: string | null | undefined): Air | null {

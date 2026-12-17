@@ -37,14 +37,20 @@ const ART_LABELS: Record<string, string> = {
   'bg.village_square': '배경 · 마을 광장',
   'bg.forest_camp': '배경 · 숲길의 야영지',
   'bg.zaflan_camp': '배경 · 자플랜 용사 진영',
+  'bg.zaflan_camp_b': '배경 · 자플랜 용사 진영(단상)',
   'bg.orc_forest': '배경 · 연기 낀 오크 숲',
   'bg.morhan_wall': '배경 · 모르한 성벽',
+  'bg.quarry': '배경 · 버려진 채석장',
+  'bg.dorenhatten': '배경 · 도렌하튼 여관 마당',
+  'bg.zaflan_far': '배경 · 멀리 보이는 자플랜 도성',
   'cg.arthur_p1': '외전. 첫 증표 · 진영',
   'cg.arthur_p2': '외전. 첫 증표 · 새벽 숲',
   'cg.arthur_p3': '외전. 첫 증표 · 젊은 오크',
   'cg.maou_p1': '프롤로그 1. 성벽 위의 밤',
+  'cg.maou_p1b': '프롤로그 1. 무릎 꿇은 둘',
   'cg.maou_p2': '프롤로그 1. 결계 앞의 검',
   'cg.maou_p3': '프롤로그 2. 강보의 아기',
+  'cg.maou_p3b': '프롤로그 2. 아기를 안고 온 근위병',
 };
 
 function artLabel(key: string): string {

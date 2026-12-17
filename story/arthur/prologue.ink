@@ -126,7 +126,7 @@
 -> award
 
 = award
-며칠 뒤, 진영의 단상. 늙은 사제가 이름을 하나씩 불렀다. # bg: bg.zaflan_camp # cg: none # bgm: village
+며칠 뒤, 진영의 단상. 늙은 사제가 이름을 하나씩 불렀다. # bg: bg.zaflan_camp_b # cg: none # bgm: village
 사제: 발렌 가문의 장남. 증표 열하나.
 앞줄에서 형이 증표 꾸러미를 받아 들었다. 함성이 일었다. # sfx: crowd
 { cut == 1:

@@ -1,9 +1,19 @@
 {
   "art": {
-    "received": 50,
+    "received": 56,
     "total": 56
   },
   "images": {
+    "bg.forest_camp": {
+      "file": "bg/bg.forest_camp.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.morhan_wall": {
+      "file": "bg/bg.morhan_wall.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.orc_forest": {
       "file": "bg/bg.orc_forest.webp",
       "w": 1536,
@@ -16,6 +26,16 @@
     },
     "bg.village_square": {
       "file": "bg/bg.village_square.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.zaflan_camp": {
+      "file": "bg/bg.zaflan_camp.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.zaflan_camp_b": {
+      "file": "bg/bg.zaflan_camp_b.webp",
       "w": 1536,
       "h": 922
     },
@@ -126,6 +146,11 @@
     },
     "cg.maou_p3": {
       "file": "cg/cg.maou_p3.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.maou_p3b": {
+      "file": "cg/cg.maou_p3b.webp",
       "w": 1536,
       "h": 922
     },
@@ -279,6 +304,16 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.dwik.base": {
+      "file": "portrait/portrait.dwik.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.eiris.base": {
+      "file": "portrait/portrait.eiris.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.elder_war.base": {
       "file": "portrait/portrait.elder_war.base.webp",
       "w": 800,
@@ -414,6 +449,16 @@
       "w": 256,
       "h": 256
     },
+    "prop.bush": {
+      "file": "prop/prop.bush.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.campfire": {
+      "file": "prop/prop.campfire.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.cart": {
       "file": "prop/prop.cart.webp",
       "w": 256,
@@ -426,6 +471,16 @@
     },
     "prop.ditch_mark": {
       "file": "prop/prop.ditch_mark.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.door": {
+      "file": "prop/prop.door.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.fence": {
+      "file": "prop/prop.fence.webp",
       "w": 256,
       "h": 256
     },
@@ -454,6 +509,11 @@
       "w": 256,
       "h": 256
     },
+    "prop.rock": {
+      "file": "prop/prop.rock.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.rope": {
       "file": "prop/prop.rope.webp",
       "w": 256,
@@ -461,6 +521,11 @@
     },
     "prop.slot_ring": {
       "file": "prop/prop.slot_ring.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.tent": {
+      "file": "prop/prop.tent.webp",
       "w": 256,
       "h": 256
     },
@@ -521,8 +586,8 @@
     },
     "title.bg": {
       "file": "cg/title.bg.webp",
-      "w": 1280,
-      "h": 768
+      "w": 1248,
+      "h": 749
     },
     "token.arthur": {
       "file": "token/token.arthur.webp",
@@ -541,6 +606,16 @@
     },
     "token.dorin": {
       "file": "token/token.dorin.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.dwik": {
+      "file": "token/token.dwik.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.eiris": {
+      "file": "token/token.eiris.webp",
       "w": 256,
       "h": 256
     },
@@ -693,6 +768,11 @@
       "file": "ui/ui.frame_panel.webp",
       "w": 437,
       "h": 727
+    },
+    "ui.glove_crest": {
+      "file": "ui/ui.glove_crest.webp",
+      "w": 512,
+      "h": 512
     },
     "ui.parchment": {
       "file": "map/ui.parchment.webp",

@@ -1,4 +1,14 @@
 {
+  "bg.forest_camp": {
+    "file": "bg.forest_camp.png",
+    "sha": "6b31ed9c89b031c4",
+    "since": "2026-12-17"
+  },
+  "bg.morhan_wall": {
+    "file": "bg.morhan_wall.png",
+    "sha": "a251208b1be5622a",
+    "since": "2026-12-17"
+  },
   "bg.orc_forest": {
     "file": "bg.orc_forest.png",
     "sha": "d12eeec85d0ed00d",
@@ -12,6 +22,16 @@
   "bg.village_square": {
     "file": "bg.village_square.png",
     "sha": "de5fac22048dd90c",
+    "since": "2026-12-17"
+  },
+  "bg.zaflan_camp": {
+    "file": "bg.zaflan_camp.png",
+    "sha": "40d9a61d154c5cdd",
+    "since": "2026-12-17"
+  },
+  "bg.zaflan_camp_1": {
+    "file": "bg.zaflan_camp_1.png",
+    "sha": "6ae1b7e924291bfe",
     "since": "2026-12-17"
   },
   "cg.arthur_p1": {
@@ -84,6 +104,16 @@
     "sha": "d45a39ff2337d9a0",
     "since": "2026-12-17"
   },
+  "cg.maou_p3_1": {
+    "file": "cg.maou_p3_1.png",
+    "sha": "dd5ea2b4a1fb18b7",
+    "since": "2026-12-17"
+  },
+  "cg.title": {
+    "file": "cg.title.png",
+    "sha": "d540377fbb6506c4",
+    "since": "2026-12-17"
+  },
   "map.d01": {
     "file": "map.d01.png",
     "sha": "7ff7284030679f7f",
@@ -148,6 +178,16 @@
     "file": "portrait.dorin.grey.png",
     "sha": "da0c8edecb7ad90e",
     "since": "2026-12-12"
+  },
+  "portrait.dwik.base": {
+    "file": "portrait.dwik.base.png",
+    "sha": "3088d6e4d5c10b3f",
+    "since": "2026-12-17"
+  },
+  "portrait.eiris.base": {
+    "file": "portrait.eiris.base.png",
+    "sha": "d0bfe4e601f2c2a9",
+    "since": "2026-12-17"
   },
   "portrait.elder_war.base": {
     "file": "portrait.elder_war.base.png",
@@ -244,6 +284,11 @@
     "sha": "b87a6a9e947eb934",
     "since": "2026-12-17"
   },
+  "prop.set_field": {
+    "file": "prop.set_field.png",
+    "sha": "3489df11cd836909",
+    "since": "2026-12-17"
+  },
   "prop.set_misc": {
     "file": "prop.set_misc.png",
     "sha": "2c317382064982b7",
@@ -264,9 +309,24 @@
     "sha": "e89dc9c0663add9c",
     "since": "2026-12-11"
   },
+  "ref.dwik": {
+    "file": "ref.dwik.png",
+    "sha": "41212ac1b6bf5310",
+    "since": "2026-12-17"
+  },
+  "ref.eiris": {
+    "file": "ref.eiris.png",
+    "sha": "b802c39120e5c613",
+    "since": "2026-12-17"
+  },
   "ref.maou": {
     "file": "ref.maou.png",
     "sha": "7464e6453f73dd9f",
+    "since": "2026-12-17"
+  },
+  "ref.sam": {
+    "file": "ref.sam.png",
+    "sha": "b8712fbea400cac0",
     "since": "2026-12-17"
   },
   "ref.soen": {
@@ -283,6 +343,11 @@
     "file": "tower.set_defense.png",
     "sha": "fe9011793e70c140",
     "since": "2026-12-12"
+  },
+  "ui.glove_crest": {
+    "file": "ui.glove_crest.png",
+    "sha": "a122968f51e2d3ff",
+    "since": "2026-12-17"
   },
   "ui.parchment": {
     "file": "ui.parchment.png",
