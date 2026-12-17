@@ -27,9 +27,10 @@ export const DEF = {
   block: 14,
   /** 필살기에 드는 기세(쓰러뜨린 수) */
   momentumMax: 10,
+  /** 「린덴차인을 미끼로」: 강자(기사 · 용사)만 늦추고 끌고 간다 — 다가오던 강자 물결 늦춤(초) · 멈춤(초) · 길의 이만큼 뒤로 */
   baitDelay: 14,
-  baitStun: 3,
-  baitPush: 0.2,
+  baitStun: 5,
+  baitPush: 0.5,
   /** 정찰(린덴차인 곁)이 있으면 얻는 자원 배수 */
   scoutBounty: 1.3,
   /** 팔면 돌려받는 비율 */
@@ -39,6 +40,8 @@ export const DEF = {
   storySpeed: 0.78,
   storyGoal: 4,
   storyGold: 1.5,
+  /** 「이야기」: 탑 · 아군의 피해에서 이만큼의 갑옷을 무시한다 */
+  storyArmor: 1,
   /** 「어려움」: 적의 체력 배수 */
   hardHp: 1.3,
 } as const;
@@ -110,7 +113,7 @@ export class Defense {
     this.allies = map.allies(opts.extra ?? {}).map((a) => ({ ...a, at: { ...a.at }, cd: 0, down: false }));
     if (map.heroAttack) {
       const h = map.heroAttack;
-      this.allies.unshift({ id: 'hero', name: h.name, token: map.hero.token, color: map.hero.color, at: { ...h.at }, range: h.range, dmg: h.dmg, rate: h.rate, cd: 0, down: false });
+      this.allies.unshift({ id: 'hero', name: h.name, token: map.hero.token, color: map.hero.color, at: { ...h.at }, range: h.range, dmg: h.dmg, rate: h.rate, magic: h.magic, cd: 0, down: false });
     }
     for (const a of this.allies) {
       if (!a.block) continue;
@@ -329,13 +332,18 @@ export class Defense {
     return true;
   }
 
-  /** 린덴차인을 미끼로: 정찰 부부를 적진 앞으로 내보낸다. 물결이 크게 늦어지고 적이 뒤로 끌려가지만, 그들은 돌아오지 못한다 */
+  /** 린덴차인을 미끼로: 인간의 얼굴을 한 정찰 부부를 적진 앞으로 내보낸다. 기사 · 용사 같은 강자만 그들을 쫓아 뒤로 끌려가고,
+   * 다가오던 강자도 늦어진다. 징집병은 그대로 와서 마력이 된다. 대신 그들은 돌아오지 못한다 */
   private bait(fx: DefFx[]): boolean {
     this.baitUsed = true;
     for (const a of this.liveAllies().filter((x) => x.bait)) this.fall(a, 'bait', fx);
-    for (const s of this.spawns) s.at += DEF.baitDelay;
+    const lured = (kind: Foe['kind']) => !!FOES[kind].strong && !FOES[kind].boss;
+    // 곧 올 강자만 늦춘다(뒤 물결까지 늦추면 마지막 물결에 한꺼번에 몰린다)
+    const soon = this.t + DEF.baitDelay;
+    for (const s of this.spawns) if (lured(s.kind) && s.at <= soon) s.at += DEF.baitDelay;
+    this.spawns.sort((a, b) => a.at - b.at);
     for (const f of this.liveFoes()) {
-      if (FOES[f.kind].boss) continue;
+      if (!lured(f.kind)) continue;
       f.stun = Math.max(f.stun, DEF.baitStun);
       f.d = Math.max(0, f.d - this.laneLen(f.lane) * DEF.baitPush);
     }
@@ -354,8 +362,9 @@ export class Defense {
 
   private hurt(f: Foe, dmg: number, by: 'tower' | 'ally' | 'hand' | 'magic', fx: DefFx[], crit = false): void {
     if (f.gone) return;
-    // 갑옷은 탑 · 아군의 한 번 피해에서 막는다(주인공의 손 · 마법은 그대로 들어간다)
-    if (by === 'tower' || by === 'ally') dmg = Math.max(0, dmg - (FOES[f.kind].armor ?? 0));
+    // 갑옷은 탑 · 아군의 한 번 피해에서 막는다(주인공의 손 · 마법은 그대로 들어간다). 「이야기」에서는 조금 덜 막는다
+    const armor = Math.max(0, (FOES[f.kind].armor ?? 0) - (this.opts.difficulty === 'story' ? DEF.storyArmor : 0));
+    if (by === 'tower' || by === 'ally') dmg = Math.max(0, dmg - armor);
     if (dmg <= 0) {
       fx.push({ t: 'hit', uid: f.uid, dmg: 0, by, blocked: true });
       return;
@@ -511,7 +520,7 @@ export class Defense {
       if (!foe) continue;
       a.cd = 1 / a.rate;
       fx.push({ t: 'shot', from: a.at, to: this.foeAt(foe), kind: a.id === 'hero' ? 'hero' : 'ally' });
-      this.hurt(foe, a.dmg, 'ally', fx);
+      this.hurt(foe, a.dmg, a.magic ? 'magic' : 'ally', fx);
     }
     this.foes = this.foes.filter((f) => !f.gone);
 

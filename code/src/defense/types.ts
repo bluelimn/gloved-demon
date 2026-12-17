@@ -50,7 +50,8 @@ export const FOES: Record<FoeKind, FoeDef> = {
   torch: { name: '횃불잡이', short: '횃불', hp: 2, speed: 60, dmg: 1, rate: 1, bounty: 3, color: '#e0905a', token: 'soldier', size: 18 },
   hero: { name: '용사', short: '용사', hp: 12, speed: 27, dmg: 2, rate: 0.7, armor: 1, bounty: 14, color: '#c9a37a', token: 'hero_lion', size: 26, strong: true },
   conscript: { name: '징집병', short: '병사', hp: 2, speed: 40, dmg: 1, rate: 0.8, bounty: 3, color: '#9a8f86', token: 'old_soldier', size: 19 },
-  knight: { name: '기사', short: '기사', hp: 9, speed: 26, dmg: 2, rate: 0.7, armor: 1, bounty: 10, color: '#c9c9d8', token: 'old_soldier', size: 24, strong: true },
+  // D02 의 기사는 갑옷이 없다(싼 탑으로도 잡히게, 2026-12-17). 갑옷 입은 강자는 발렌 용사
+  knight: { name: '기사', short: '기사', hp: 9, speed: 26, dmg: 2, rate: 0.7, bounty: 10, color: '#c9c9d8', token: 'old_soldier', size: 24, strong: true },
   valen: { name: '발렌 용사', short: '발렌', hp: 30, speed: 26, dmg: 3, rate: 0.6, armor: 2, bounty: 0, color: '#efe6c4', token: 'valen_elder', size: 31, strong: true, boss: true, siege: true },
 };
 
@@ -240,7 +241,14 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   ult: { name: '헤라클레스의 일손', r: 150, dmg: 4, stun: 3, cd: 0, ult: true, desc: '기세가 차면, 탭한 곳 둘레를 통째로 쓸어 낸다.' },
   crush: { name: '중력 짓누르기', r: 95, dmg: 1, stun: 2.5, cd: 9, desc: '탭한 곳 둘레의 적을 짓눌러 잠시 멈춘다.' },
   collapse: { name: '중력 붕괴', r: 150, dmg: 4, stun: 4, cd: 0, ult: true, desc: '기세가 차면, 탭한 곳 둘레를 통째로 짓누른다.' },
-  bait: { name: '린덴차인을 미끼로', r: 0, dmg: 0, stun: 0, cd: 0, desc: '물결이 크게 늦어진다. 대신 그들은 돌아오지 못한다.' },
+  bait: {
+    name: '린덴차인을 미끼로',
+    r: 0,
+    dmg: 0,
+    stun: 0,
+    cd: 0,
+    desc: '기사 · 용사 같은 강자가 린덴차인을 쫓아 길 뒤로 끌려가고, 곧 올 강자도 14초 늦어진다. 징집병은 그대로 온다. 대신 그들은 돌아오지 못한다.',
+  },
 };
 
 /** 도랑처럼 그 자리에 남아 적을 느리게 하는 땅 */
@@ -280,6 +288,8 @@ export interface AllySpec {
   bait?: boolean;
   /** 정찰: 다음 물결을 더 멀리까지 알려 주고, 약점을 알려 자원을 더 얻는다 */
   scout?: boolean;
+  /** 마법으로 친다: 갑옷을 뚫는다(마왕의 어둠의 창) */
+  magic?: boolean;
 }
 
 export interface DefenseMapDef {
@@ -293,8 +303,8 @@ export interface DefenseMapDef {
   how: string[];
   /** 손을 쓰는 주인공(D01 차일 · D02 마왕) */
   hero: { token: string; name: string; color: string };
-  /** 주인공이 스스로 치는 공격(마왕의 어둠의 창). 그 자리에 선다 */
-  heroAttack?: { range: number; dmg: number; rate: number; at: Pt; name: string };
+  /** 주인공이 스스로 치는 공격(마왕의 어둠의 창). 그 자리에 선다. magic = 갑옷을 뚫는다 */
+  heroAttack?: { range: number; dmg: number; rate: number; at: Pt; name: string; magic?: boolean };
   lanes: LaneDef[];
   goal: { name: string; hp: number; at: Pt; label: string };
   /** time = duration 을 버티면 이긴다(대피) · boss = 우두머리를 꺾으면 이긴다 */

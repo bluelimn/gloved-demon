@@ -269,13 +269,23 @@ export class DefenseScene extends Phaser.Scene {
     root.add(addPanel(this, W / 2, H / 2, 960, 520));
     root.add(addText(this, W / 2, H / 2 - 230, `디펜스전 「${map.name}」`, { size: 'heading', bold: true, color: COLORS.accent, originX: 0.5 }));
     const how = [map.objective, '', ...map.how];
-    if (this.d.canCast('bait')) how.push('• 「린덴차인을 미끼로」: 물결이 크게 늦어진다. 대신 그들은 돌아오지 못한다.');
+    if (this.d.canCast('bait')) how.push(`• 「린덴차인을 미끼로」: ${ABILITIES.bait.desc}`);
     if (this.d.allies.some((a) => a.scout)) how.push('• 린덴차인 부부가 곁에서 정찰한다: 물결을 더 멀리 알고, 마력을 더 얻는다.');
     if (this.d.allies.some((a) => a.block)) how.push('• 린덴차인 부부가 맨 앞 길을 막고 섰다(금빛 테두리).');
     const named = this.d.towers.filter((t) => t.name);
     if (named.length) how.push(`• 불길 속에서 구한 ${named.map((t) => t.name).join(' · ')}${josa(named[named.length - 1].name!, '이')} 창 울타리를 지킨다(2단계).`);
-    how.push(`• 갑옷을 입은 강자(용사 · 기사)에게는 약한 탑이 잘 들지 않는다 — 강화하거나 다른 탑을 섞자.`);
-    root.add(addText(this, W / 2 - 450, H / 2 - 174, how.join('\n'), { size: 'small', wrap: 900, lineSpacing: 6 }));
+    const armored = [...new Set(this.d.map.waves.flatMap((w) => w.foes))].filter((k) => FOES[k].armor).map((k) => FOES[k].name);
+    if (armored.length) {
+      how.push(
+        this.d.opts.difficulty === 'story'
+          ? `• 「이야기」 난이도: 갑옷을 입은 강자(${armored.join(' · ')})에게도 탑이 잘 든다.`
+          : `• 갑옷을 입은 강자(${armored.join(' · ')})에게는 약한 탑이 잘 들지 않는다 — 강화하거나 다른 탑을 섞자.`,
+      );
+    }
+    const text = addText(this, W / 2 - 450, H / 2 - 174, how.join('\n'), { size: 'small', wrap: 900, lineSpacing: 6 });
+    // 안내가 길면(판 · 이야기에 따라 줄이 늘어난다) 「시작」 단추에 닿지 않게 글자를 줄인다
+    for (let px = 19; text.height > 350 && px >= 15; px--) text.setFontSize(px).setLineSpacing(px >= 17 ? 5 : 3);
+    root.add(text);
     root.add(
       addButton(this, W / 2, H / 2 + 212, '시작', () => {
         root.destroy();
@@ -318,11 +328,6 @@ export class DefenseScene extends Phaser.Scene {
           const lane = this.d.map.lanes.find((l) => l.id === f.lane)!;
           this.banner(f.boss ? `${lane.name}에서 — 발렌 용사가 나타났다` : `물결 — ${lane.name}에서 ${f.count}명`, f.boss ? COLORS.quote : '#ffb080');
           playSfx(f.boss ? 'bell.alarm' : 'warn');
-          if (getOptions().difficulty === 'story') {
-            this.paused = true;
-            this.drawBar();
-            showToast(this, '「이야기」 난이도: 물결마다 잠깐 멈춘다. 준비가 되면 「계속」.');
-          }
           break;
         }
         case 'shot':
@@ -403,7 +408,7 @@ export class DefenseScene extends Phaser.Scene {
           break;
         case 'bait':
           playSfx('choice.major');
-          this.banner(`린덴차인이 적진 앞으로 나섰다 — 물결 ${f.delay}초 늦춤`, '#d7b0ff');
+          this.banner(`린덴차인이 적진 앞으로 나섰다 — 강자들이 뒤쫓아 간다(${f.delay}초)`, '#d7b0ff');
           break;
         case 'allyDown': {
           const v = this.allyViews.get(f.id);

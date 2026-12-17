@@ -202,13 +202,13 @@ const D02: DefenseMapDef = {
     '• 적을 쓰러뜨리면 「마력」이 모인다. 성 안에서도 조금씩 모여든다.',
     '• 길가의 ＋ 자리: 근위 궁수대(싸고 멀리) · 어둠의 창 망루(강자에게 아픔) · 중력 오벨리스크(둘레를 느리게).',
     '• 길 위의 고리에는 결계: 기사 · 용사 같은 강자만 막고, 약한 징집병은 그대로 지나간다. 세운 탑을 다시 탭하면 강화 · 팔기.',
-    '• 마왕의 손은 단추 → 판을 탭: 「중력 짓누르기」, 기세가 차면 「중력 붕괴」. 마왕은 가까이 온 적을 어둠의 창으로 스스로 친다.',
+    '• 마왕의 손은 단추 → 판을 탭: 「중력 짓누르기」, 기세가 차면 「중력 붕괴」. 마왕은 가까이 온 적을 어둠의 창으로 스스로 친다(마법이라 갑옷을 뚫는다).',
     '• 마지막 물결의 발렌 용사를 꺾으면 이긴다. 일시정지 중에도 세우고 쓸 수 있다.',
   ],
   hero: { token: 'maou', name: '마왕', color: '#b17ad1' },
   // 판 그림(화면 그림 U06). 길은 그림 속 세 갈래 길을 따라 서문 앞마당으로 모인다(2026-12-13)
   art: 'map.d02',
-  heroAttack: { range: 200, dmg: 1, rate: 0.8, at: { x: 84, y: 336 }, name: '마왕(어둠의 창)' },
+  heroAttack: { range: 200, dmg: 3, rate: 0.8, at: { x: 84, y: 336 }, name: '마왕(어둠의 창)', magic: true },
   lanes: [
     { id: 'north', name: '북쪽 비탈', points: D02_LANES.north, slots: [0.38, 0.62, 0.84] },
     { id: 'mid', name: '서문 큰길', points: D02_LANES.mid, slots: [0.38, 0.62, 0.84] },
@@ -229,7 +229,8 @@ const D02: DefenseMapDef = {
     { at: 68, lane: 'mid', foes: ['conscript', 'conscript', 'conscript', 'conscript', 'conscript', 'conscript', 'knight', 'knight'], gap: 1.1, tough: 1.9 },
     { at: 72, lane: 'south', foes: ['knight', 'knight', 'knight', 'conscript', 'conscript', 'conscript'], gap: 1.5, tough: 2 },
     { at: 84, lane: 'north', foes: ['knight', 'knight', 'conscript', 'conscript', 'conscript', 'conscript', 'conscript'], gap: 1.3, tough: 2.2 },
-    { at: 96, lane: 'mid', foes: ['valen', 'knight', 'knight', 'conscript', 'conscript', 'conscript'], gap: 2, tough: 2 },
+    // 발렌 용사(체력 30 · 갑옷 2)는 1.2배로 — 처음 하는 사람도 꺾을 수 있게(2026-12-17, 2 → 1.2)
+    { at: 96, lane: 'mid', foes: ['valen', 'knight', 'knight', 'conscript', 'conscript', 'conscript'], gap: 2, tough: 1.2 },
   ],
   currency: { name: '마력', start: 60, trickle: { every: 3, amount: 1 } },
   towers: ['archers', 'lance', 'obelisk', 'barrier'],
