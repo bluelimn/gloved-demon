@@ -1485,6 +1485,7 @@ export class BattleScene extends Phaser.Scene {
         case 'down': {
           const v = this.unitViews.get(f.id);
           this.sfx('thud', 0.8);
+          this.shake(100, 0.004);
           if (v) await this.tween(v.token, { angle: 80 }, 150, 'Back.easeOut');
           this.float(this.unitPos(f.id), '넘어짐', '#ffd27a');
           if (enemy) result(`${this.battle.unit(f.id).name} 넘어짐`);
@@ -1550,6 +1551,7 @@ export class BattleScene extends Phaser.Scene {
         }
         case 'crest': {
           this.sfx('crest');
+          this.shake(100, 0.003);
           const v = this.unitViews.get(f.id);
           if (v) {
             const ring = this.add.circle(v.root.x, v.root.y, this.r, 0xf0c56c, 0).setStrokeStyle(5, 0xf0c56c).setDepth(13);

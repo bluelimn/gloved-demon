@@ -85,9 +85,22 @@ export function loadAssets(scene: Phaser.Scene, keys: Array<string | null | unde
   return next;
 }
 
-/** 오래 안 쓴 큰 그림을 내린다. keep 에 든 것은 남긴다. */
+/** 열려 있는 장면들이 지금 화면에 놓아 둔 그림의 키(컨테이너 안까지). 이것을 내리면 그리다가 멈춘다. */
+function drawnKeys(scene: Phaser.Scene): string[] {
+  const out: string[] = [];
+  const walk = (list: Phaser.GameObjects.GameObject[]): void => {
+    for (const o of list) {
+      if (o instanceof Phaser.GameObjects.Container) walk(o.list);
+      else if ('texture' in o) out.push((o as Phaser.GameObjects.Image).texture.key);
+    }
+  };
+  for (const s of scene.game.scene.getScenes(false)) walk(s.children.list);
+  return out;
+}
+
+/** 오래 안 쓴 큰 그림을 내린다. keep 에 든 것과 지금 화면에 놓인 것(사라지는 중인 옛 배경 등)은 남긴다. */
 export function trimTextures(scene: Phaser.Scene, keep: Array<string | null | undefined>): void {
-  const hold = new Set(keep.filter(Boolean) as string[]);
+  const hold = new Set([...keep, ...drawnKeys(scene)].filter(Boolean) as string[]);
   while (used.length > KEEP) {
     const i = used.findIndex((k) => !hold.has(k));
     if (i < 0) break;

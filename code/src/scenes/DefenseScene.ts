@@ -349,6 +349,8 @@ export class DefenseScene extends Phaser.Scene {
           const v = this.foeViews.get(f.uid);
           if (v) {
             if (f.t === 'bossDown') this.bossAt = { x: v.x, y: v.y };
+            // 우두머리는 뒤이은 승리 연출이 크게 흔든다(먼저 흔들면 그것이 묻힌다)
+            if (f.t === 'kill' && v.getData('strong') && fxOn()) this.cameras.main.shake(90, 0.003);
             this.foeViews.delete(f.uid);
             burst(this, v.x, v.y + 10, { tint: [0xc8b896, 0xa89878], count: 10, speed: 80, life: 480, add: false, gravity: 140, scale: 1.6, depth: 12 });
             this.tweens.add({ targets: v, alpha: 0, scale: 0.5, duration: 280, onComplete: () => v.destroy() });
@@ -391,6 +393,7 @@ export class DefenseScene extends Phaser.Scene {
           break;
         case 'barricadeBreak': {
           playSfx('thud', { pitch: 1.2 });
+          if (fxOn()) this.cameras.main.shake(100, 0.004);
           const p = this.P(this.d.pointAt(f.lane, f.d));
           this.floatAt(p.x, p.y - 30, '막이가 부서졌다', '#ffc070');
           burst(this, p.x, p.y, { tint: [0x9a7a52, 0xc8a070, 0x6e5636], count: 14, speed: 130, life: 520, add: false, gravity: 200, scale: 1.7, depth: 12 });
@@ -415,6 +418,7 @@ export class DefenseScene extends Phaser.Scene {
               this.tweens.add({ targets: v, x: to.x, y: to.y, duration: 900, ease: 'Sine.easeIn', onComplete: () => this.tweens.add({ targets: v, alpha: 0, duration: 600 }) });
             } else {
               this.tweens.add({ targets: v, alpha: 0.25, angle: 70, duration: 500 });
+              if (fxOn()) this.cameras.main.shake(140, 0.005);
             }
           }
           playSfx('lose', { volume: 0.5 });
@@ -467,6 +471,7 @@ export class DefenseScene extends Phaser.Scene {
     const c = this.add.container(0, 0, parts).setDepth(5);
     c.setData('hp', hp);
     c.setData('body', body);
+    c.setData('strong', !!def.strong);
     return c;
   }
 
