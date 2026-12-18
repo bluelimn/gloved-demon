@@ -54,6 +54,10 @@ export const PROP_ART: Partial<Record<PropKind, { key: string; scale: number }>>
   orecart: { key: 'prop.orecart', scale: 1.1 },
   crowd: { key: 'prop.crowd', scale: 1 },
   dais: { key: 'prop.dais', scale: 1 },
+  // 3막 후반(소품 묶음 PR05)
+  sluice: { key: 'prop.sluice', scale: 1 },
+  minecart: { key: 'prop.minecart', scale: 1 },
+  stack: { key: 'prop.stack', scale: 1.1 },
 };
 
 export const ITEM_ART: Partial<Record<ItemKind, string>> = { pickaxe: 'prop.pickaxe', rope: 'prop.rope' };

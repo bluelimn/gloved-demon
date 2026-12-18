@@ -18,7 +18,25 @@ export type Difficulty = 'story' | 'normal' | 'hard';
 export type BattleKind = 'tutorial' | 'puzzle' | 'breakthrough';
 export type Side = 'ally' | 'enemy';
 
-export type PropKind = 'cart' | 'log' | 'plank' | 'wheel' | 'firewood' | 'barrel' | 'rock' | 'debris' | 'bush' | 'tent' | 'pulley' | 'orecart' | 'crowd' | 'dais';
+export type PropKind =
+  | 'cart'
+  | 'log'
+  | 'plank'
+  | 'wheel'
+  | 'firewood'
+  | 'barrel'
+  | 'rock'
+  | 'debris'
+  | 'bush'
+  | 'tent'
+  | 'pulley'
+  | 'orecart'
+  | 'crowd'
+  | 'dais'
+  | 'sluice'
+  | 'minecart'
+  | 'keystone'
+  | 'stack';
 
 export interface PropDef {
   name: string;
@@ -49,6 +67,11 @@ export const PROPS: Record<PropKind, PropDef> = {
   orecart: { name: '광석 짐마차', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
   crowd: { name: '군중', hp: 99, lift: false, rolls: false, pushable: true, bridge: false },
   dais: { name: '단상', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  // 3막 후반: 녹슨 수문 손잡이(B10, 장갑으로 돌린다) · 궤도 위 광차(B12, 굴리면 막힐 때까지) · 맞물린 돌담의 핵심 돌(B12) · 쌓인 짐 더미(B13, 밀면 무너진다)
+  sluice: { name: '녹슨 수문', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  minecart: { name: '광차', hp: 99, lift: false, rolls: true, pushable: true, bridge: false },
+  keystone: { name: '맞물린 돌', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  stack: { name: '짐 더미', hp: 99, lift: false, rolls: false, pushable: true, bridge: false },
 };
 
 export interface Prop {
@@ -109,6 +132,11 @@ export type SkillId =
   | 'snare'
   | 'cut'
   | 'pin'
+  | 'sword'
+  | 'sluice'
+  | 'ring'
+  | 'catch'
+  | 'pry'
   | 'item.pickaxe'
   | 'item.rope'
   | 'item.shovel'
@@ -139,8 +167,9 @@ export type GoneReason = 'ko' | 'retreat' | 'fell' | 'escaped';
  * 판을 뒤집는 상대(설계서 6.13 · 6.14, 용사 루트): 원작에서 살아남는 이들이라 칠 수 없고, 차례마다 판을 흔든다.
  * chail 수레 · 바퀴 · 밧줄, soen 뿌리를 다시 키움, dorin 발을 묶는 뿌리 자리, pei 그림자 새, sarai 빛의 채찍
  * blade 잿빛 칼(S01): 예고 없이 지나가기만 한다. 무엇을 하는지는 전투판(check)이 정한다
+ * gr 그르(H08): 곁의 하나를 짓누른다 · eiris 어둠 속의 마비 화살(H09) · ring 반지를 낀 보이지 않는 칼(G01): 노리는 사람 곁에 나타난다
  */
-export type GimmickKind = 'chail' | 'soen' | 'dorin' | 'pei' | 'sarai' | 'blade';
+export type GimmickKind = 'chail' | 'soen' | 'dorin' | 'pei' | 'sarai' | 'blade' | 'gr' | 'eiris' | 'ring';
 
 export interface Unit {
   id: string;
@@ -182,6 +211,8 @@ export interface Unit {
   tied?: number;
   /** 검 · 연속 베기의 피해 보정(용사의 「벼린 날」) */
   bonus?: number;
+  /** 사멸정 합금 칼(B11): 장갑에 붙잡힌 채 도끼 자루에 맞으면 부러진다 */
+  brittle?: boolean;
   item: ItemKind | null;
   carrying: string | null;
   carriedBy: string | null;

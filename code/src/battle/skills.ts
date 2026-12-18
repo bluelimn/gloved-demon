@@ -5,6 +5,7 @@ import {
   Ctx,
   critFor,
   damage,
+  goAway,
   knockDown,
   LUCK,
   loseMorale,
@@ -102,6 +103,12 @@ export const SKILLS: Record<SkillId, SkillMeta> = {
   snare: { name: '발 묶는 주문', desc: '3칸 안의 적은 다음 턴에 움직이지 못한다(버팀 -1). 1턴 쉰다.', cooldown: 1 },
   cut: { name: '뿌리 끊기', desc: '곁의 묶인 동료를 감은 뿌리를 한 줄 끊는다. 다 끊으면 풀려나 다음 턴부터 움직인다.' },
   pin: { name: '짓누르기', desc: '곁의 적에게 몸을 던진다. 넘어진 적이면 깔아 묶고(1 피해, 다음 턴을 통째로 쉰다), 서 있으면 1칸 밀어낸다(부딪히면 넘어진다).' },
+  // 3막 후반(막별/3막후반.md 5절)
+  sword: { name: '검', desc: '곁의 적을 벤다. 2 피해.' },
+  sluice: { name: '수문 돌리기', desc: '곁의 녹슨 수문 손잡이를 장갑으로 돌린다. 금빛 점선의 물길이 쏟아져, 그 줄의 적은 물살에 실려 판 밖으로 나간다(죽지 않는다).', glove: true },
+  ring: { name: '반지', desc: '판마다 한 번. 반지를 끼고 3칸 안 빈칸으로 보이지 않게 건너간다(사이에 적이 있어도 지난다).' },
+  catch: { name: '칼날 붙잡기', desc: '곁의 적의 칼날을 장갑으로 움켜쥔다 — 그 적은 이번 턴에 치지 못한다. 잿빛 칼이면 한기가 스며 차일이 1 피해를 입고, 붙잡힌 그 칼은 도끼 자루에 맞으면 부러진다.', glove: true, cooldown: 1 },
+  pry: { name: '돌 빼기', desc: '곁의 핵심 돌(드위크가 짚어 준 돌) 이음새에 쇠못을 꽂아 비틀어 뺀다. 붉은 테 칸이 무너져, 그 자리의 적은 돌더미에 묶인다.', glove: true },
   'item.pickaxe': { name: '곡괭이', desc: '(주운 것, 한 번) 곁의 적을 걸어 넘어뜨리고 1 피해.' },
   'item.rope': { name: '밧줄', desc: '(주운 것, 한 번) 3칸 안 한 줄의 적을 1칸 끌어당기고 넘어뜨린다.' },
   'item.shovel': { name: '삽', desc: '(주운 것, 한 번) 곁의 적에게 흙을 끼얹어 이번 공격을 막는다.' },
@@ -226,6 +233,8 @@ export function checkSkill(s: BattleState, u: Unit, skill: SkillId): SkillCheck 
   if (meta.ult && s.momentum < LUCK.momentumMax) return { ok: false, why: '기세가 아직 덜 찼다' };
   const itemKind = ITEM_SKILLS[skill];
   if (itemKind && u.item !== itemKind) return { ok: false, why: '가진 물건이 아니다' };
+  if (skill === 'ring' && s.flags?.ring) return { ok: false, why: '반지는 판마다 한 번만' };
+  if (skill === 'pry' && !s.flags?.seen) return { ok: false, why: '어느 돌인지 모른다 — 드위크가 돌담 곁에 서야 한다' };
   if (!targetsFor(s, u, skill).length) return { ok: false, why: '닿는 대상이 없다' };
   return { ok: true };
 }
@@ -299,6 +308,7 @@ export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
     case 'cleave':
     case 'shove':
     case 'pin':
+    case 'sword':
       return T(adjacent(s, here).filter((q) => !!enemyAt(s, q)));
     case 'flame':
       return T(lineEnemies(s, here, 3));
@@ -361,6 +371,22 @@ export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
     }
     case 'roll':
       return T(adjacent(s, here).filter((q) => !!propAt(s, q) && PROPS[propAt(s, q)!.kind].rolls));
+    case 'sluice': {
+      if (s.flags?.flooded) return [];
+      const gate = adjacent(s, here).find((q) => propAt(s, q)?.kind === 'sluice');
+      return gate && hookTiles(s).length ? T([gate]) : [];
+    }
+    case 'ring':
+      if (s.flags?.ring) return [];
+      return T(within(s, here, 3).filter((q) => isOpen(s, q)));
+    case 'catch':
+      return T(adjacent(s, here).filter((q) => !!enemyAt(s, q) && !enemyAt(s, q)!.down));
+    case 'pry': {
+      if (!s.flags?.seen) return [];
+      const key = adjacent(s, here).find((q) => propAt(s, q)?.kind === 'keystone');
+      const caught = s.units.some((e) => e.side === 'enemy' && onBoard(e) && !e.untouchable && s.marks[e.pos.y * s.w + e.pos.x] === 'roof');
+      return key && caught ? T([key]) : [];
+    }
     case 'item.shovel':
       return T(adjacent(s, here).filter((q) => {
         const e = enemyAt(s, q);
@@ -433,7 +459,8 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
       if (foe) pushUnit(c, foe, d, boost ? 3 : 2, 1, boost);
       else {
         const o = propAt(s, at);
-        if (o) pushProp(c, o, d, boost ? 2 : 1);
+        if (o?.kind === 'stack') toppleStack(c, o, d);
+        else if (o) pushProp(c, o, d, boost ? 2 : 1);
       }
       break;
     }
@@ -513,6 +540,12 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
     case 'chop':
     case 'item.pickaxe': {
       if (!foe) break;
+      // 원작 42장: 장갑에 붙잡힌 잿빛 칼의 허리를 「대장간의 분노」가 내리쳐 부러뜨린다
+      if (skill === 'chop' && foe.brittle && s.flags?.caught === s.round && s.units[s.flags.caughtIdx ?? -1] === foe) {
+        foe.brittle = false;
+        s.flags = { ...s.flags, broken: 1 };
+        c.emit({ t: 'text', at: { ...foe.pos }, text: '잿빛 칼날이 부러졌다!', color: '#e0e0ea' });
+      }
       damage(c, foe, 1, { crit: critFor(c) });
       knockDown(c, foe);
       break;
@@ -651,8 +684,71 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
       if (o && d !== null) pushProp(c, o, d, 1);
       break;
     }
+    case 'sluice': {
+      // 원작 38장: 차일이 녹슨 수문을 돌리고, 소엔이 물살을 갈라 사냥꾼 쪽으로만 보낸다
+      const tiles = hookTiles(s);
+      s.flags = { ...s.flags, flooded: 1 };
+      c.emit({ t: 'sweep', id: u.id, tiles });
+      c.emit({ t: 'text', at: { ...at }, text: '물이 온다!', color: '#9fd0ff' });
+      for (const q of tiles) {
+        const e = enemyAt(s, q);
+        if (!e) continue;
+        c.emit({ t: 'text', at: { ...q }, text: '물살에 쓸려 간다', color: '#9fd0ff' });
+        goAway(c, e, 'fell');
+      }
+      break;
+    }
+    case 'ring': {
+      // 원작 37 · 48장: 호빗의 은신 반지. 끼고 싶은 마음이 자꾸 커진다 — 판마다 한 번
+      const from = { ...u.pos };
+      u.pos = { ...at };
+      s.flags = { ...s.flags, ring: 1 };
+      c.emit({ t: 'move', id: u.id, path: [from, { ...at }] });
+      c.emit({ t: 'text', at: { ...at }, text: '보이지 않게 건너갔다', color: '#d8c8a0' });
+      break;
+    }
+    case 'catch': {
+      if (!foe) break;
+      s.intents = s.intents.filter((i) => i.by !== foe.id);
+      s.flags = { ...s.flags, caught: s.round, caughtIdx: s.units.indexOf(foe) };
+      c.emit({ t: 'cancel', id: foe.id, why: '칼날이 장갑에 붙잡혔다' });
+      if (foe.brittle) {
+        c.emit({ t: 'text', at: { ...u.pos }, text: '한기가 스민다', color: '#b8b8c4' });
+        damage(c, u, 1);
+      }
+      break;
+    }
+    case 'pry': {
+      // 원작 45장: 「왼쪽 아래서 셋째!」 — 맞물린 돌 하나가 어긋나자 담이 무너진다
+      const o = propAt(s, at);
+      if (o) removeProp(c, o, 'break');
+      const tiles: Pos[] = [];
+      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.marks[y * s.w + x] === 'roof') tiles.push({ x, y });
+      s.flags = { ...s.flags, pried: 1 };
+      c.emit({ t: 'sweep', id: u.id, tiles });
+      for (const q of tiles) {
+        s.marks[q.y * s.w + q.x] = null;
+        const e = enemyAt(s, q);
+        if (e) {
+          knockDown(c, e);
+          e.bound = 99;
+          s.intents = s.intents.filter((i) => i.by !== e.id);
+          c.emit({ t: 'bind', id: e.id });
+          c.emit({ t: 'text', at: { ...q }, text: '돌더미에 묶였다', color: '#d8c8a0' });
+        } else if (isOpen(s, q)) {
+          const id = s.nextPropId++;
+          s.props.push({ id, kind: 'debris', pos: { ...q }, hp: PROPS.debris.hp, raised: false });
+          c.emit({ t: 'spawnProp', prop: id, at: { ...q } });
+        }
+      }
+      break;
+    }
     case 'blade': {
       if (foe) damage(c, foe, 2 + (u.bonus ?? 0), { crit: critFor(c) });
+      break;
+    }
+    case 'sword': {
+      if (foe) damage(c, foe, 2, { crit: critFor(c) });
       break;
     }
     case 'combo': {
@@ -758,6 +854,33 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
   }
   if (meta.cooldown) u.cd[skill] = meta.cooldown + 1;
   if (ITEM_SKILLS[skill]) u.item = null;
+}
+
+/**
+ * 짐 더미 무너뜨리기(원작 48장): 맨 아래 통을 밀어 빼면 더미가 미는 쪽으로 무너져, 그 자리와 앞 두 칸이 나뒹구는 통으로 막힌다.
+ * 그 칸의 적은 1 피해 + 넘어짐. 아군이 선 칸에는 통이 떨어지지 않는다.
+ */
+function toppleStack(c: Ctx, o: Prop, d: Dir): void {
+  const s = c.s;
+  const base = { ...o.pos };
+  removeProp(c, o, 'break');
+  c.emit({ t: 'text', at: base, text: '짐 더미가 무너졌다!', color: '#e0c080' });
+  for (let k = 0; k < 3; k++) {
+    const q = step(base, d, k);
+    if (!inBounds(s, q) || terrainAt(s, q) === 'wall' || !isFloor(terrainAt(s, q))) break;
+    const e = unitAt(s, q);
+    if (e) {
+      if (e.side === 'enemy') {
+        damage(c, e, 1, { crit: critFor(c) });
+        knockDown(c, e);
+      }
+      continue;
+    }
+    if (propAt(s, q)) continue;
+    const id = s.nextPropId++;
+    s.props.push({ id, kind: 'barrel', pos: { ...q }, hp: PROPS.barrel.hp, raised: false });
+    c.emit({ t: 'spawnProp', prop: id, at: { ...q } });
+  }
 }
 
 /**

@@ -112,22 +112,100 @@ export function evaluate(s: BattleState): number {
     if (s.mapId === 'B06' && soen && !soen.gone && nearGrey(s, soen.pos)) v -= 60;
     if (s.mapId === 'B06') v += s.units.filter((u) => u.side === 'enemy' && !u.gone && (u.bound > 0 || u.down)).length * 10;
   }
-  if (s.mapId === 'B07' || s.mapId === 'K01') {
-    // 빠져나가기: 빠져나간 사람은 크게, 남은 사람은 가장 가까운 출구까지의 거리만큼 뺀다(B07 은 다섯 모두 · K01 은 피난민만)
+  if (s.mapId === 'B07' || s.mapId === 'K01' || s.mapId === 'B09' || s.mapId === 'B13' || s.mapId === 'B13w' || s.mapId === 'G01') {
+    // 빠져나가기: 빠져나간 사람은 크게, 남은 사람은 가장 가까운 출구까지의 거리만큼 뺀다(B07 · B09 · B13 은 모두 · K01 · G01 은 피난민 · 가족만)
     const exits: Pos[] = [];
     for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (markAt(s, { x, y }) === 'exit') exits.push({ x, y });
-    const runners = s.mapId === 'K01' ? ['old', 'child', 'mother'] : null;
+    const runners = s.mapId === 'K01' ? ['old', 'child', 'mother'] : s.mapId === 'G01' ? ['fam_old', 'fam_child', 'fam_mother', 'fam_kid'] : null;
     for (const u of s.units) {
       if (u.side !== 'ally' || (runners && !runners.includes(u.id))) continue;
-      if (u.gone === 'escaped') v += 300;
-      else if (!u.gone && !u.carriedBy) v -= Math.min(...exits.map((p) => dist(u.pos, p))) * 25;
+      // B13: 수레가 먼저, 사람은 나중(먼저 빠져나가면 수레를 지킬 손이 준다)
+      const late = (s.mapId === 'B13' || s.mapId === 'B13w') && !u.id.startsWith('cart') && !u.id.startsWith('walk');
+      if (u.gone === 'escaped') v += late ? 120 : 300;
+      else if (!u.gone && !u.carriedBy) v -= Math.min(...exits.map((p) => dist(u.pos, p))) * (late ? 6 : 25);
     }
     if (runners) {
       // 지키는 쪽은 피난민과 병사 사이에 선다
       for (const u of s.units) {
         if (u.side !== 'ally' || u.gone || runners.includes(u.id) || !foes.length) continue;
-        v -= Math.min(...foes.map((e) => dist(u.pos, e.pos))) * 2;
+        const live = foes.filter((e) => !e.untouchable);
+        if (live.length) v -= Math.min(...live.map((e) => dist(u.pos, e.pos))) * 2;
       }
+    }
+  }
+  if (s.mapId === 'B10') {
+    // 수문 아래 칸(7, 2)으로 차일을 보낸다
+    const chail = getUnit(s, 'chail');
+    if (!chail.gone) v -= dist(chail.pos, { x: 7, y: 2 }) * 25;
+    for (const u of s.units) {
+      if (u.side !== 'ally' || u.gone || u.id === 'chail' || u.id === 'soen' || !foes.length) continue;
+      v -= Math.min(...foes.map((e) => dist(u.pos, e.pos))) * 1.5;
+    }
+  }
+  if (s.mapId === 'B11') {
+    // 차일 · 드위크는 잿빛 칼에게로, 소엔은 그 곁을 피한다. 붙잡은 턴에는 드위크가 친다
+    const blade = s.units.find((u) => u.id === 'greyblade' && !u.gone);
+    if (blade) {
+      for (const id of ['chail', 'dwik']) {
+        const u = getUnit(s, id);
+        if (!u.gone) v -= dist(u.pos, blade.pos) * 10;
+      }
+      if (s.flags?.caught === s.round) v += 120;
+      const soen = getUnit(s, 'soen');
+      if (!soen.gone && Math.abs(soen.pos.x - blade.pos.x) <= 1 && Math.abs(soen.pos.y - blade.pos.y) <= 1) v -= 80;
+    }
+  }
+  if (s.mapId === 'B12') {
+    // 드위크는 돌담(Q) 곁으로, 차일은 핵심 돌 곁으로, 용사는 붉은 테 칸으로
+    const key = s.props.find((o) => o.kind === 'keystone');
+    const hero = getUnit(s, 'spearhero');
+    if (key) {
+      const dw = getUnit(s, 'dwik');
+      if (!s.flags?.seen && !dw.gone) v -= dist(dw.pos, key.pos) * 15;
+      const ch = getUnit(s, 'chail');
+      if (!ch.gone) v -= dist(ch.pos, key.pos) * 6;
+      if (!hero.gone && markAt(s, hero.pos) === 'roof') v += 150 + (hero.down || hero.rooted ? 80 : 0);
+      if (!hero.gone) v -= dist(hero.pos, { x: 2, y: 3 }) * 6;
+    }
+  }
+  if (s.mapId === 'H05') {
+    // 달아나는 넷: 빠져나가면 진다. 쫓는 사람은 가까운 도망자에게
+    for (const u of s.units) {
+      if (u.side !== 'enemy') continue;
+      if (u.gone === 'escaped') v -= 2000;
+      else if (!u.gone) {
+        v -= u.pos.x * 12;
+        const near = s.units.filter((a) => a.side === 'ally' && !a.gone).map((a) => dist(a.pos, u.pos));
+        if (near.length) v -= Math.min(...near) * 6;
+      }
+    }
+    v += (s.flags?.caught ?? 0) * 200;
+  }
+  if (s.mapId === 'H06' || s.mapId === 'H08') {
+    // 금빛 칸까지: 가장 가까운 두 사람의 거리
+    const goal: Pos[] = [];
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (markAt(s, { x, y }) === 'target') goal.push({ x, y });
+    const d = s.units
+      .filter((u) => u.side === 'ally' && !u.gone)
+      .map((u) => Math.min(...goal.map((g) => dist(u.pos, g))))
+      .sort((a, b) => a - b);
+    v -= ((d[0] ?? 9) + (d[1] ?? 9)) * 16;
+  }
+  if (s.mapId === 'H07') {
+    const cart = getUnit(s, 'sealed');
+    if (cart.gone === 'escaped') v += 500;
+    else if (!cart.gone) v -= (s.w - 1 - cart.pos.x) * 30;
+    for (const u of s.units) {
+      if (u.side !== 'ally' || u.gone || u.id === 'sealed') continue;
+      v -= dist(u.pos, cart.pos) * 3;
+    }
+  }
+  if (s.mapId === 'H09') {
+    // 수레 곁에 닿는다
+    const carts = s.units.filter((u) => u.id.startsWith('runcart') && !u.gone);
+    for (const u of s.units) {
+      if (u.side !== 'ally' || u.gone || !carts.length) continue;
+      v -= Math.min(...carts.map((k) => dist(u.pos, k.pos))) * 20;
     }
   }
   return v;

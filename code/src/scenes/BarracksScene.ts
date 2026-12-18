@@ -17,6 +17,7 @@ import {
   NATIONS,
   nextLevelAt,
   settle,
+  TIER2_REP,
   type BarracksDef,
   type HeroSkillDef,
   type HeroState,
@@ -117,7 +118,7 @@ export class BarracksScene extends Phaser.Scene {
         '막사',
         '전투에서 모은 증표를 정산해 레벨을 올리고, 스킬 트리에서 기술을 익힌다.\n' +
           '· 증표: 전투에서 쓰러뜨린 적 하나 = 1. 살려 둔 적은 증표가 없다.\n' +
-          `· 레벨이 오르면 체력 +1, 스킬 점수 +1. 1막은 Lv${this.def.cap}까지.\n` +
+          `· 레벨이 오르면 체력 +1, 스킬 점수 +1. 이 막은 Lv${this.def.cap}까지.\n` +
           '· 스킬은 스킬 점수 1과 그 나라 평판 1이 있어야 익힌다. 익힌 스킬은 되돌리지 않는다.\n' +
           '· 3국 평판은 이야기 속 선택이 움직인다.',
         () => undefined,
@@ -144,7 +145,12 @@ export class BarracksScene extends Phaser.Scene {
     const lvIcon = this.textures.exists('icon.level');
     if (lvIcon) c.add(this.add.image(x0 + 138, CARD.y + 96, 'icon.level').setDisplaySize(30, 30));
     c.add(addText(this, x0 + (lvIcon ? 158 : 124), CARD.y + 80, `Lv ${h.level}`, { size: 'body', bold: true, color: COLORS.accent }));
-    c.add(addText(this, x0 + 240, CARD.y + 84, `체력 ${heroBattle(h.level, h.skills).hp}`, { size: 'small', color: COLORS.text }));
+    c.add(addText(this, x0 + 240, CARD.y + 84, `체력 ${heroBattle(h.level, h.skills, h.badge).hp}`, { size: 'small', color: COLORS.text }));
+    if (h.badge) {
+      const badgeIcon = this.textures.exists('icon.badge');
+      if (badgeIcon) c.add(this.add.image(x0 + 214, CARD.y + 40, 'icon.badge').setDisplaySize(30, 30));
+      c.add(addText(this, x0 + (badgeIcon ? 234 : 214), CARD.y + 30, '황금 표식', { size: 'tiny', bold: true, color: COLORS.quote }));
+    }
 
     // 증표와 다음 레벨
     let y = CARD.y + 148;
@@ -243,12 +249,22 @@ export class BarracksScene extends Phaser.Scene {
       const g = this.add.graphics();
       b.add(g);
       g.lineStyle(3, COLORS.border, 0.7);
-      g.lineBetween(cx - 66, tierY[0] + NODE / 2, cx, tierY[1] - NODE / 2 + 18);
-      g.lineBetween(cx + 66, tierY[0] + NODE / 2, cx, tierY[1] - NODE / 2 + 18);
-      g.lineBetween(cx, tierY[1] + NODE / 2 + 20, cx, tierY[2] - NODE / 2 + 12);
+      const tier2 = this.def.tier >= 2;
+      if (tier2) {
+        g.lineBetween(cx - 66, tierY[0] + NODE / 2, cx - 66, tierY[1] - NODE / 2);
+        g.lineBetween(cx + 66, tierY[0] + NODE / 2, cx + 66, tierY[1] - NODE / 2);
+        g.lineBetween(cx - 66, tierY[1] + NODE / 2 + 34, cx, tierY[2] - NODE / 2 + 12);
+        g.lineBetween(cx + 66, tierY[1] + NODE / 2 + 34, cx, tierY[2] - NODE / 2 + 12);
+      } else {
+        g.lineBetween(cx - 66, tierY[0] + NODE / 2, cx, tierY[1] - NODE / 2 + 18);
+        g.lineBetween(cx + 66, tierY[0] + NODE / 2, cx, tierY[1] - NODE / 2 + 18);
+        g.lineBetween(cx, tierY[1] + NODE / 2 + 20, cx, tierY[2] - NODE / 2 + 12);
+      }
 
-      HERO_SKILLS.filter((s) => s.nation === n).forEach((s, k) => this.skillNode(b, s, cx + (k ? 66 : -66), tierY[0]));
-      this.lockedNode(b, cx, tierY[1], 'icon.sk_locked', '🔒', '2단 · 다음 막에');
+      HERO_SKILLS.filter((s) => s.nation === n && s.tier === 1).forEach((s, k) => this.skillNode(b, s, cx + (k ? 66 : -66), tierY[0]));
+      // 2단: 2막부터(막별/용사2-3막.md 6.2)
+      if (tier2) HERO_SKILLS.filter((s) => s.nation === n && s.tier === 2).forEach((s, k) => this.skillNode(b, s, cx + (k ? 66 : -66), tierY[1]));
+      else this.lockedNode(b, cx, tierY[1], 'icon.sk_locked', '🔒', '2단 · 다음 막에');
       // 카르소 3단 자리: 아직 이름이 없는 것(4막)
       if (n === 'karso') this.lockedNode(b, cx, tierY[2], 'icon.sk_unknown', '???', '3단 · ???');
       else this.lockedNode(b, cx, tierY[2], 'icon.sk_locked', '🔒', '3단 · 다음 막에');
@@ -257,8 +273,8 @@ export class BarracksScene extends Phaser.Scene {
 
   private skillNode(b: Phaser.GameObjects.Container, s: HeroSkillDef, x: number, y: number): void {
     const learned = hasSkill(this.h.skills, s.id);
-    const ok = canLearn(this.h, s.id).ok;
-    const nationOpen = this.h.rep[s.nation] >= 1;
+    const ok = canLearn(this.h, s.id, this.def.tier).ok;
+    const nationOpen = this.h.rep[s.nation] >= (s.tier === 2 ? TIER2_REP : 1);
     const col = Phaser.Display.Color.HexStringToColor(NATIONS[s.nation].color).color;
     const sel = this.selected?.id === s.id;
     const box = this.add
@@ -307,12 +323,12 @@ export class BarracksScene extends Phaser.Scene {
     const s = this.selected;
     if (!s) {
       d.add(addText(this, x0, DETAIL.y + 22, '스킬을 눌러 보면 여기에 설명이 나온다.', { size: 'small', color: COLORS.silver }));
-      d.add(addText(this, x0, DETAIL.y + 60, '1막은 가지마다 1단 둘. 2 · 3단은 다음 막에 열린다.', { size: 'tiny', color: COLORS.dim }));
+      d.add(addText(this, x0, DETAIL.y + 60, this.def.tier >= 2 ? '2단은 그 나라 평판 3과, 같은 가지 1단 하나가 있어야 연다. 3단은 다음 막에.' : '1막은 가지마다 1단 둘. 2 · 3단은 다음 막에 열린다.', { size: 'tiny', color: COLORS.dim }));
       return;
     }
     const nation = NATIONS[s.nation];
     d.add(addText(this, x0, DETAIL.y + 14, `${s.name}`, { size: 'body', bold: true, color: COLORS.accent }));
-    d.add(addText(this, x0 + 190, DETAIL.y + 20, `${nation.name} 「${nation.branch}」 · ${s.kind}`, { size: 'tiny', color: nation.color }));
+    d.add(addText(this, x0 + 190, DETAIL.y + 20, `${nation.name} 「${nation.branch}」 ${s.tier}단 · ${s.kind}`, { size: 'tiny', color: nation.color }));
     d.add(addText(this, x0, DETAIL.y + 54, s.desc, { size: 'small', wrap: DETAIL.w - 300 }));
     const bx = DETAIL.x + DETAIL.w - 130;
     const by = DETAIL.y + DETAIL.h / 2;
@@ -320,7 +336,7 @@ export class BarracksScene extends Phaser.Scene {
       d.add(addText(this, bx, by, '익혔다', { size: 'body', bold: true, color: COLORS.good, originX: 0.5, originY: 0.5 }));
       return;
     }
-    const chk = canLearn(this.h, s.id);
+    const chk = canLearn(this.h, s.id, this.def.tier);
     d.add(
       addButton(this, bx, by, '익힌다', () => this.doLearn(s), {
         width: 220,
@@ -357,8 +373,8 @@ export class BarracksScene extends Phaser.Scene {
   }
 
   private doLearn(s: HeroSkillDef): void {
-    if (!canLearn(this.h, s.id).ok) return;
-    this.h = learn(this.h, s.id);
+    if (!canLearn(this.h, s.id, this.def.tier).ok) return;
+    this.h = learn(this.h, s.id, this.def.tier);
     playSfx('crest');
     this.refresh();
     showToast(this, `${josa(`「${s.name}」`, '을')} 익혔다`, 1600);

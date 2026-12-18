@@ -266,6 +266,33 @@ function planGimmick(c: Ctx, e: Unit): Intent | null {
       const t = near(3)[0];
       return t ? mk([t.pos], hurt(1), '빛의 채찍 — 1 피해, 다음 턴에 움직이지 못한다', t, { effect: 'stagger' }) : null;
     }
+    case 'gr': {
+      // 용사 h10: 갱도 어귀를 막아선 그르 — 곁에 온 하나를 깔아 누른다
+      const adj = near(1)[0];
+      return adj ? mk([adj.pos], hurt(1), '짓누르기 — 깔아 누른다(1 피해 · 다음 턴에 움직이지 못한다)', adj, { effect: 'stagger' }) : null;
+    }
+    case 'eiris': {
+      // 용사 h12: 어둠 속의 마비 화살. 두 턴에 한 번, 출구(목책 문)에 가장 가까운 쫓는 사람을 노린다
+      if (s.round % 2 === 0) return null;
+      const exits = exitTiles(s);
+      const lead = [...active].sort((a, b) => {
+        const da = exits.length ? Math.min(...exits.map((x) => floorDistance(s, a.pos, x))) : 0;
+        const db = exits.length ? Math.min(...exits.map((x) => floorDistance(s, b.pos, x))) : 0;
+        return da - db || idx(s, a.pos) - idx(s, b.pos);
+      })[0];
+      return lead ? mk([lead.pos], 0, '마비 화살 — 어둠 속에서 날아온다(다음 턴에 움직이지 못한다)', lead, { effect: 'stagger' }) : null;
+    }
+    case 'ring': {
+      // 그르 외전 G01: 반지를 낀 보이지 않는 칼. 두 턴에 한 번, 고개에서 가장 먼 가족 곁에 나타난다
+      if (s.round % 2 !== 0) return null;
+      const exits = exitTiles(s);
+      const far = (u: Unit) => (exits.length ? Math.min(...exits.map((x) => floorDistance(s, u.pos, x))) : 0);
+      const prey = active.filter((u) => (e.ai?.targets ?? []).includes(u.id)).sort((a, b) => far(b) - far(a) || idx(s, a.pos) - idx(s, b.pos))[0];
+      if (!prey) return null;
+      const spot = ALL_DIRS.map((d) => step(prey.pos, d)).find((p) => isOpen(s, p));
+      if (spot) moveAlong(c, e, [e.pos, spot]);
+      return mk([prey.pos], hurt(1), '보이지 않는 칼 — 허공에서 칼날이 번뜩인다(1 피해 · 다음 턴에 움직이지 못한다)', prey, { effect: 'stagger' });
+    }
     default:
       return null;
   }

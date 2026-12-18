@@ -4,6 +4,7 @@ import { Battle, type MapDef, type UnitSpec } from './battle';
 import { botPlay, botRound, evaluate } from './bot';
 import { renderAscii } from './debug';
 import { BATTLES } from './maps';
+import { canLearn, heroBattle, HERO_START } from '../game/hero';
 import type { BattleState, Fx, Pos } from './types';
 
 const P = (x: number, y: number): Pos => ({ x, y });
@@ -385,6 +386,102 @@ describe('격자 전투 규칙', () => {
       b.endTurn();
       expect(b.ready().map((u) => u.id).sort()).toEqual(['a', 't']);
     });
+  });
+});
+
+describe('차일 3막 후반 · 외전 그르 · 용사 2 · 3막 전투판(M5)', () => {
+  it('수문 돌리기: 금빛 점선 물길의 적이 쓸려 간다 · 반지는 판마다 한 번 3칸을 건너간다', () => {
+    const map = mini(['#S#.', '.hh.', '....'], [ally('c', P(1, 1), ['sluice']), ally('sam', P(0, 2), ['ring']), foe('a', P(2, 1)), foe('b', P(1, 2))]);
+    const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+    b.act('c', 'sluice', P(1, 0));
+    expect(b.unit('a').gone).toBe('fell');
+    expect(b.unit('b').gone).toBeNull();
+    expect(b.s.flags?.flooded).toBe(1);
+    b.act('sam', 'ring', P(3, 2));
+    expect(b.unit('sam').pos).toEqual(P(3, 2));
+    b.endTurn();
+    expect(b.skills('sam').find((v) => v.id === 'ring')?.check.ok).toBe(false);
+  });
+
+  it('칼날 붙잡기: 그 턴의 공격을 거두고, 잿빛 칼이면 한기에 1 피해 — 같은 턴 도끼 자루에 칼이 부러진다', () => {
+    const map = mini(['....', '....'], [ally('chail', P(0, 0), ['catch']), ally('dwik', P(1, 1), ['chop']), foe('g', P(1, 0), { brittle: true })]);
+    const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+    expect(b.s.intents.some((i) => i.by === 'g')).toBe(true);
+    b.act('chail', 'catch', P(1, 0));
+    expect(b.s.intents.some((i) => i.by === 'g')).toBe(false);
+    expect(b.unit('chail').hp).toBe(4);
+    b.act('dwik', 'chop', P(1, 0));
+    expect(b.s.flags?.broken).toBe(1);
+    // 붙잡지 않은 채 치면 부러지지 않는다
+    const c = new Battle(map, { difficulty: 'normal', seed: 1 });
+    c.act('dwik', 'chop', P(1, 0));
+    expect(c.s.flags?.broken).toBeUndefined();
+  });
+
+  it('돌 빼기: 핵심 돌을 짚어야 쓰고, 붉은 테 칸의 적은 돌더미에 묶인다 · 짐 더미를 밀면 세 칸이 무너진다', () => {
+    const map = mini(['Qr..', '.r..', '.Z..'], [ally('chail', P(0, 1), ['pry', 'push']), foe('h', P(1, 1)), foe('k', P(2, 2))]);
+    const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+    expect(b.skills('chail').find((v) => v.id === 'pry')?.check.ok).toBe(false);
+    b.s.flags = { seen: 1 };
+    b.act('chail', 'pry', P(0, 0));
+    expect(b.unit('h').bound).toBeGreaterThan(50);
+    expect(b.s.props.some((o) => o.kind === 'keystone')).toBe(false);
+    const c = new Battle(map, { difficulty: 'normal', seed: 1 });
+    c.unit('chail').pos = P(0, 2);
+    c.act('chail', 'push', P(1, 2));
+    expect(c.s.props.filter((o) => o.kind === 'barrel').map((o) => o.pos)).toEqual([P(1, 2), P(3, 2)]);
+    expect(c.unit('k').down).toBe(true);
+  });
+
+  it('B09 · B10 · B11 · B12: 업고 빠져나가고 · 수문을 열고 · 칼을 부러뜨리고 · 창을 돌에 묶는다', { timeout: 120000 }, () => {
+    for (const [id, extra] of [
+      ['B09', {}],
+      ['B10', { alarm: 1 }],
+      ['B11', {}],
+      ['B12', {}],
+    ] as const) {
+      const b = botPlay(new Battle(BATTLES[id], { difficulty: 'normal', seed: 1, extra }), 9);
+      expect(b.s.result, `${id}\n${renderAscii(b.s)}`).toMatchObject({ win: true, code: 1 });
+    }
+    expect(new Battle(BATTLES.B10, { difficulty: 'normal', seed: 1, extra: { alarm: 1, sluice: 1, bar: 1 } }).unit('soen').move).toBe(3);
+    expect(new Battle(BATTLES.B10, { difficulty: 'normal', seed: 1, extra: { bar: 1 } }).unit('chail').item).toBe('crowbar');
+  });
+
+  it('B13 · B13w: 수레 둘이 목책 문을 빠져나가고, 걷는 포로를 데려가면 그 수가 결과가 된다 · G01: 가족 셋 이상이 고개를 넘는다', { timeout: 180000 }, () => {
+    const b = botPlay(new Battle(BATTLES.B13, { difficulty: 'normal', seed: 1, extra: { porter: 0 } }), 9);
+    expect(b.s.result, renderAscii(b.s)).toMatchObject({ win: true, code: 1 });
+    expect(new Battle(BATTLES.B13, { difficulty: 'normal', seed: 1, extra: { porter: 0 } }).s.hideIntentsUntil).toBe(2);
+    const w = botPlay(new Battle(BATTLES.B13w, { difficulty: 'normal', seed: 1, extra: { porter: 2 } }), 9);
+    expect(w.s.result?.win, renderAscii(w.s)).toBe(true);
+    expect([1, 2, 3]).toContain(w.s.result?.code);
+    const g = botPlay(new Battle(BATTLES.G01, { difficulty: 'normal', seed: 1 }), 9);
+    expect(g.s.result, renderAscii(g.s)).toMatchObject({ win: true });
+  });
+
+  it('용사 2 · 3막(H05 ~ H09): 레벨 1로 이기고, 손님 용사가 떠나면 판에 없다', { timeout: 180000 }, () => {
+    const lv1 = { lv: 1, sk: 0 };
+    for (const id of ['H05', 'H06', 'H07', 'H08']) {
+      const b = botPlay(new Battle(BATTLES[id], { difficulty: 'normal', seed: 1, extra: lv1 }), 8);
+      expect(b.s.result?.win, `${id}\n${renderAscii(b.s)}`).toBe(true);
+    }
+    const h9 = botPlay(new Battle(BATTLES.H09, { difficulty: 'normal', seed: 1, extra: { ...lv1, guest: 0 } }), 8);
+    expect(h9.s.result).toMatchObject({ win: true, code: 2 });
+    expect(h9.s.units.some((u) => u.id === 'isolde')).toBe(false);
+    expect(new Battle(BATTLES.H09, { difficulty: 'normal', seed: 1, extra: lv1 }).s.hideIntentsUntil).toBeGreaterThan(6);
+    // 가만히 있으면 수레는 빠져나가지만, 지는 판은 아니다(결과 1)
+    const idle = new Battle(BATTLES.H09, { difficulty: 'normal', seed: 1, extra: lv1 });
+    for (let r = 0; r < 7 && !idle.done; r++) idle.endTurn();
+    expect(idle.s.result).toMatchObject({ win: true, code: 1 });
+  });
+
+  it('용사 2단 스킬: 막사의 단 · 평판 3 · 같은 가지 1단이 있어야 열고, 담금질 · 값비싼 갑옷 · 황금 표식이 전투에 붙는다', () => {
+    const h = { ...HERO_START, sp: 2, skills: 1, rep: { zaflan: 3, karso: 3, belluen: 0 } };
+    expect(canLearn(h, 'cleave', 1).ok).toBe(false);
+    expect(canLearn(h, 'cleave', 2).ok).toBe(true);
+    expect(canLearn(h, 'temper', 2).why).toContain('1단');
+    expect(canLearn({ ...h, rep: { ...h.rep, zaflan: 2 } }, 'cleave', 2).ok).toBe(false);
+    expect(heroBattle(1, 4 | 512 | 2048, true)).toMatchObject({ hp: 9, bonus: 2 });
+    expect(heroBattle(2, 256 | 1024).skills).toEqual(['blade', 'pull', 'snare']);
   });
 });
 

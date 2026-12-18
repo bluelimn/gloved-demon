@@ -91,6 +91,12 @@ const SKILL_ICONS: Partial<Record<SkillId, string>> = {
   firstaid: 'icon.sk_firstaid',
   shove: 'icon.push',
   pin: 'icon.push',
+  // 3막 후반(화면 그림 U17 · U18)
+  sword: 'icon.sk_blade',
+  sluice: 'icon.sk_sluice',
+  ring: 'icon.sk_ring',
+  catch: 'icon.sk_catch',
+  pry: 'icon.sk_pry',
 };
 
 type Mode = 'busy' | 'idle' | 'unit' | 'target' | 'target2' | 'confirm' | 'done';
@@ -100,6 +106,10 @@ const PROP_NOTE: Partial<Record<PropKind, string>> = {
   orecart: '광석 짐마차: 짙은 회색 광석이 실려 있다. 둘레 1칸(대각선 포함)에서 차례를 마친 소엔은 체력이 1 준다.',
   crowd: '군중: 지나갈 수 없다. 차일이 밀면 한 칸 물러선다.',
   dais: '단상: 지나갈 수 없다.',
+  sluice: '녹슨 수문: 장갑으로만 돌린다(차일의 「수문 돌리기」). 금빛 점선 물길에 선 적이 물살에 쓸려 간다.',
+  minecart: '광차: 궤도 위에 서 있다. 굴리면 막힐 때까지 내려가 처음 닿는 사람을 넘어뜨린다.',
+  keystone: '맞물린 돌담: 드위크가 곁에 서면 핵심 돌을 짚어 준다. 그 돌을 빼면 붉은 테 칸이 무너진다.',
+  stack: '짐 더미: 통과 궤짝을 높이 쌓았다. 차일이 밀면 미는 쪽으로 세 칸이 무너져 길을 막는다.',
 };
 
 interface UnitView {

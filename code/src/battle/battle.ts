@@ -65,7 +65,7 @@ export interface MapDef {
 }
 
 export type UnitSpec = Pick<Unit, 'id' | 'name' | 'side' | 'token' | 'color' | 'pos' | 'hp' | 'move' | 'skills'> &
-  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy' | 'moved' | 'acted' | 'fleeing' | 'untouchable' | 'gimmick' | 'tied' | 'bonus'>> & {
+  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy' | 'moved' | 'acted' | 'fleeing' | 'untouchable' | 'gimmick' | 'tied' | 'bonus' | 'brittle'>> & {
     /** 처음 체력이 최대보다 낮다(다친 채로 시작) */
     maxHp?: number;
   };
@@ -110,6 +110,11 @@ export const LEGEND: Record<string, Cell> = {
   K: { terrain: 'ground', prop: 'orecart' },
   M: { terrain: 'stone', prop: 'crowd' },
   A: { terrain: 'stone', prop: 'dais' },
+  // 3막 후반: S 녹슨 수문 · V 광차 · Q 맞물린 돌(핵심 돌) · Z 짐 더미
+  S: { terrain: 'stone', prop: 'sluice' },
+  V: { terrain: 'stone', prop: 'minecart' },
+  Q: { terrain: 'stone', prop: 'keystone' },
+  Z: { terrain: 'ground', prop: 'stack' },
 };
 
 /** 이 판의 칸 글자들(대본 값에 따라 달라질 수 있다) */
