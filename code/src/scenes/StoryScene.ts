@@ -12,6 +12,7 @@ import { JOURNEYS } from '../journey/maps';
 import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
 import { actOf, chapterTitle, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, SHELF_VARS, type ActDef } from '../story/routes';
 import { DECKS, drawCard, type DeckDef } from '../story/cards';
+import { defaultMask, INTERLUDES } from '../story/interlude';
 import { StoryRunner, type Beat, type ChoiceBeat, type ChoiceOption, type CommandBeat, type LineBeat, type Tags } from '../story/runner';
 import { statDelta, type Stats } from '../story/trace';
 import { chapterPrint, hasKnot, restartChapter, snapVars } from '../story/version';
@@ -26,6 +27,7 @@ import { delay, showToast } from '../ui/toast';
 import { fitCamera } from '../viewport';
 import type { BarracksResult } from './BarracksScene';
 import type { BattleOutcome } from './BattleScene';
+import type { InterludeResult } from './InterludeScene';
 import { SUB_DONE } from './sub';
 import { addBackdrop } from './TitleScene';
 
@@ -485,6 +487,20 @@ export class StoryScene extends Phaser.Scene {
         for (const [k, v] of Object.entries(out?.set ?? {})) this.runner.setVar(k, v);
         const h = readHero(get);
         this.pushLog('', `— 막사 「${BARRACKS[id].name}」: Lv ${h.level} · 증표 ${h.tokens} —`);
+        this.autosave();
+        return false;
+      }
+      case 'interlude': {
+        // 막간 「하루 쓰기」(설계서 16.10): 고른 할 일의 비트 합을 변수에. 무엇이 쌓이는지는 대본이 정한다
+        const [id, varName] = cmd.args;
+        const def = INTERLUDES[id];
+        if (!def || !varName) return false;
+        const out = await this.runSub<InterludeResult>('Interlude', { id, from: 'story' }, cmd);
+        if (!this.alive) return true;
+        const mask = out?.mask ?? defaultMask(def);
+        this.runner.setVar(varName, mask);
+        const names = def.activities.filter((a) => mask & a.bit).map((a) => a.name);
+        this.pushLog('', `— 막간 「${def.name}」: ${names.join(' · ')} —`);
         this.autosave();
         return false;
       }

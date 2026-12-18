@@ -6,6 +6,7 @@ import { BATTLES } from '../battle/maps';
 import { DEFENSES } from '../defense/maps';
 import { JOURNEYS, neighbors } from '../journey/maps';
 import { DECKS, deckOrder, drawCard } from './cards';
+import { allMasks, INTERLUDES } from './interlude';
 import { actOf, ACTS, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, routeChapters, SHELF_VARS, type RouteId } from './routes';
 import { parseTags, StoryRunner, type Beat } from './runner';
 import { parseSpeaker } from './speakers';
@@ -190,6 +191,10 @@ function exploreRoute(route: RouteId): Exploration {
       case 'barracks':
         if (route !== 'hero' || !BARRACKS[id]) fail(`막사 없음: ${id}`);
         break;
+      case 'interlude':
+        if (!INTERLUDES[id]) fail(`막간 없음: ${id}`);
+        if (!varName || r.getVar(varName) === undefined) fail(`막간을 받을 변수 없음: ${varName}`);
+        break;
     }
   };
 
@@ -226,6 +231,7 @@ function exploreRoute(route: RouteId): Exploration {
       for (const i of all) out.cards.add(`${id}:${i}`);
       return setTo(all);
     }
+    if (b.name === 'interlude' && varName && INTERLUDES[id]) return setTo(allMasks(INTERLUDES[id]));
     return null;
   };
 
@@ -515,6 +521,17 @@ describe('사건 카드 뽑기(설계서 16.8)', () => {
     expect(drawn).toEqual(['a', 'b', 'c', 'd', 'e']);
     const orders = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => deckOrder(seed, 'town').join()));
     expect(orders.size).toBeGreaterThan(3);
+  });
+});
+
+describe('막간 「하루 쓰기」(설계서 16.10)', () => {
+  it('칸을 다 채우는 고르기만 갈래가 되고, 낮 일은 낮 칸에 저녁 일은 저녁 칸에만, 같은 일은 한 번', () => {
+    const def = INTERLUDES.I01;
+    const masks = allMasks(def);
+    // 낮 넷 중 둘(6) × 저녁 셋 중 둘(3)
+    expect(masks).toHaveLength(18);
+    const bits = (when: string, m: number) => def.activities.filter((a) => a.when === when && m & a.bit).length;
+    for (const m of masks) expect([bits('day', m), bits('night', m)]).toEqual([2, 2]);
   });
 });
 

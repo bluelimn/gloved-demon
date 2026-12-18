@@ -19,7 +19,7 @@ import { openSettings } from '../ui/settings';
 import { addText } from '../ui/text';
 import { delay, showToast } from '../ui/toast';
 import { boardTexture, ITEM_ART, itemPlaceholder, PROP_ART, propPlaceholder, tokenPlaceholder } from '../ui/token';
-import { fitCamera } from '../viewport';
+import { currentZoom, fitCamera } from '../viewport';
 import { returnToStory, type SubFrom } from './sub';
 
 /** 전투 화면을 여는 값. story = 이야기에서 불림(끝나면 이야기로 돌아감), practice = 시험용 「전투 연습」 */
@@ -47,6 +47,15 @@ const BAR_Y = 694;
 const BAR_W = 1240;
 const THICK = 16;
 const LONG_PRESS_MS = 450;
+/**
+ * 큰 판(설계서 6.11): 판을 다 넣으려면 칸이 BIG_MIN 보다 작아지는 판은 칸을 BIG_TILE 로 키우고,
+ * 판 층만 비추는 카메라로 끌어서 옮기고 두 손가락(휠)으로 확대 · 축소한다. 작은 판은 지금 그대로.
+ */
+const BIG_MIN = 60;
+const BIG_TILE = 72;
+const BIG_ZOOM_MAX = 1.35;
+/** 이만큼(설계 좌표) 움직이면 탭이 아니라 판 끌기 */
+const DRAG_START = 12;
 
 const SHAPE_NAMES: Record<AttackShape, string> = {
   melee: '내려치기(앞 1칸)',
@@ -145,6 +154,16 @@ export class BattleScene extends Phaser.Scene {
   /** 적 차례 연출 중: 새 예고(붉은 칸)는 계획을 보여 줄 때까지 그리지 않는다 */
   private holdDanger = false;
   private alive = false;
+  /** 큰 판: 판 층(깊이 1.5 이상, 정보판 · 창 제외)만 비추는 카메라. 작은 판에서는 없다 */
+  private boardCam: Phaser.Cameras.Scene2D.Camera | null = null;
+  /** 판 카메라의 확대(1 = BIG_TILE 칸) · 보고 있는 가운데(세계 좌표) · 판 크기 */
+  private boardScale = 1;
+  private boardFocus = { x: 0, y: 0 };
+  private boardSize = { w: 0, h: 0 };
+  /** 판 위에 있지만 화면에 붙어 있어야 하는 것(자막 · 띠) */
+  private uiObjs = new WeakSet<Phaser.GameObjects.GameObject>();
+  /** 이번 누름이 판 끌기 · 확대였나(탭 · 길게 누르기로 치지 않는다) */
+  private dragged = false;
 
   constructor() {
     super('Battle');
@@ -171,6 +190,10 @@ export class BattleScene extends Phaser.Scene {
     this.lastEnemyLog = [];
     this.held = new Map();
     this.holdDanger = false;
+    this.boardCam = null;
+    this.boardScale = 1;
+    this.uiObjs = new WeakSet();
+    this.dragged = false;
     const map = BATTLES[data.id];
     if (!map) {
       showToast(this, `모르는 전투: ${data.id}`);
@@ -208,13 +231,15 @@ export class BattleScene extends Phaser.Scene {
     bg.setScale(Math.max(W / bg.width, H / bg.height));
     this.add.rectangle(0, 0, W, H, 0x0b0907, 0.72).setOrigin(0).setDepth(1);
 
-    this.tw = Math.floor(Math.min(AREA.w / s.w, AREA.h / s.h / 0.8));
+    const fit = Math.floor(Math.min(AREA.w / s.w, AREA.h / s.h / 0.8));
+    const big = fit < BIG_MIN;
+    this.tw = big ? BIG_TILE : fit;
     this.th = Math.round(this.tw * 0.8);
     this.r = Math.round(Math.min(this.tw, this.th) * 0.42);
     const bw = s.w * this.tw;
     const bh = s.h * this.th;
-    this.ox = Math.round(AREA.x + (AREA.w - bw) / 2);
-    this.oy = Math.round(AREA.y + (AREA.h - bh - THICK) / 2);
+    this.ox = big ? AREA.x : Math.round(AREA.x + (AREA.w - bw) / 2);
+    this.oy = big ? AREA.y : Math.round(AREA.y + (AREA.h - bh - THICK) / 2);
     this.add.rectangle(this.ox + 10, this.oy + 14, bw, bh + THICK, 0x000000, 0.45).setOrigin(0).setDepth(1.5);
     this.drawBoard();
 
@@ -237,7 +262,7 @@ export class BattleScene extends Phaser.Scene {
     zone.on('pointerup', (p: Phaser.Input.Pointer) => {
       this.pressTimer?.remove();
       this.pressTimer = null;
-      if (this.longPressed) return;
+      if (this.longPressed || this.dragged) return;
       const tile = this.tileAt(p);
       if (tile) this.onTap(tile);
     });
@@ -249,6 +274,161 @@ export class BattleScene extends Phaser.Scene {
     this.rightPanel = this.add.container(0, 0).setDepth(10);
     this.bar = this.add.container(0, 0).setDepth(10);
     playBgm(isBgmKey(map.bgm) ? map.bgm : 'battle');
+    if (big) this.setupBoardCam(bw, bh + THICK);
+  }
+
+  // ───────── 큰 판: 판 카메라 · 끌기 · 확대(설계서 6.11) ─────────
+
+  private setupBoardCam(bw: number, bh: number): void {
+    this.boardCam = this.cameras.add(0, 0, 1, 1, false, 'board');
+    this.boardSize = { w: bw, h: bh };
+    this.boardScale = 1;
+    // 처음에는 아군 쪽을 본다
+    const allies = this.battle.s.units.filter((u) => u.side === 'ally' && !u.gone).map((u) => this.center(u.pos));
+    const pts = allies.length ? allies : [{ x: this.ox + bw / 2, y: this.oy + bh / 2 }];
+    this.boardFocus = { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length };
+    this.layoutBoardCam();
+    const assign = () => this.assignLayers();
+    const relayout = () => this.time.delayedCall(0, () => this.layoutBoardCam());
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, assign);
+    this.scale.on(Phaser.Scale.Events.RESIZE, relayout);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.PRE_RENDER, assign);
+      this.scale.off(Phaser.Scale.Events.RESIZE, relayout);
+    });
+    this.installBoardGestures();
+  }
+
+  /** 판 전체가 보이는 확대 ~ 가장 가까이 */
+  private boardScaleRange(): [number, number] {
+    return [Math.min(1, AREA.w / this.boardSize.w, AREA.h / this.boardSize.h), BIG_ZOOM_MAX];
+  }
+
+  /** 판 카메라를 판 자리(AREA)에 맞추고, 보는 곳이 판 밖으로 나가지 않게 한다 */
+  private layoutBoardCam(): void {
+    const cam = this.boardCam;
+    if (!cam || !this.alive) return;
+    const z = currentZoom();
+    const sw = this.scale.width;
+    const sh = this.scale.height;
+    cam.setViewport(Math.round((AREA.x - W / 2) * z + sw / 2), Math.round((AREA.y - H / 2) * z + sh / 2), Math.round(AREA.w * z), Math.round(AREA.h * z));
+    const [lo, hi] = this.boardScaleRange();
+    this.boardScale = Phaser.Math.Clamp(this.boardScale, lo, hi);
+    cam.setZoom(z * this.boardScale);
+    const vw = AREA.w / this.boardScale;
+    const vh = AREA.h / this.boardScale;
+    const fit = (v: number, start: number, size: number, view: number) => (size <= view ? start + size / 2 : Phaser.Math.Clamp(v, start + view / 2, start + size - view / 2));
+    this.boardFocus.x = fit(this.boardFocus.x, this.ox, this.boardSize.w, vw);
+    this.boardFocus.y = fit(this.boardFocus.y, this.oy, this.boardSize.h, vh);
+    cam.centerOn(this.boardFocus.x, this.boardFocus.y);
+  }
+
+  /** 판 층(말 · 칸 · 판 위 효과)은 판 카메라만, 바탕 · 정보판 · 단추 줄 · 창 · 자막은 화면 카메라만 비춘다 */
+  private assignLayers(): void {
+    const board = this.boardCam;
+    if (!board) return;
+    const main = this.cameras.main;
+    for (const o of this.children.list) {
+      const d = (o as unknown as { depth: number }).depth;
+      const ui = d < 1.5 || d === 9 || d === 10 || d >= 30 || this.uiObjs.has(o);
+      o.cameraFilter = ui ? board.id : main.id;
+    }
+  }
+
+  /** 판 위에 놓지만 판과 함께 움직이지 않는 것(자막 · 띠)으로 표시한다 */
+  private ui<T extends Phaser.GameObjects.GameObject>(o: T): T {
+    this.uiObjs.add(o);
+    return o;
+  }
+
+  private installBoardGestures(): void {
+    let start: { x: number; y: number; fx: number; fy: number } | null = null;
+    let pinch: { d: number; s: number } | null = null;
+    const p1 = this.input.pointer1;
+    const p2 = this.input.pointer2;
+    const inArea = (p: Phaser.Input.Pointer) => {
+      const w = this.cameras.main.getWorldPoint(p.x, p.y);
+      return w.x >= AREA.x && w.x <= AREA.x + AREA.w && w.y >= AREA.y && w.y <= AREA.y + AREA.h;
+    };
+    const twoDown = () => !!p1 && !!p2 && p1.isDown && p2.isDown;
+    const dist = () => Math.max(1, Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y));
+    const blocked = () => !this.boardCam?.inputEnabled;
+    const down = (p: Phaser.Input.Pointer) => {
+      if (blocked() || !inArea(p)) return;
+      if (twoDown()) {
+        pinch = { d: dist(), s: this.boardScale };
+        start = null;
+        this.beginDrag();
+        return;
+      }
+      this.dragged = false;
+      start = { x: p.x, y: p.y, fx: this.boardFocus.x, fy: this.boardFocus.y };
+    };
+    const move = (p: Phaser.Input.Pointer) => {
+      if (blocked()) return;
+      if (pinch && twoDown()) {
+        this.zoomBoard((pinch.s * dist()) / pinch.d);
+        return;
+      }
+      if (!start || !p.isDown) return;
+      const dx = p.x - start.x;
+      const dy = p.y - start.y;
+      const z = currentZoom();
+      if (!this.dragged && Math.hypot(dx, dy) < DRAG_START * z) return;
+      this.beginDrag();
+      this.tweens.killTweensOf(this.boardFocus);
+      this.boardFocus.x = start.fx - dx / (z * this.boardScale);
+      this.boardFocus.y = start.fy - dy / (z * this.boardScale);
+      this.layoutBoardCam();
+    };
+    const up = () => {
+      pinch = null;
+      start = null;
+    };
+    const wheel = (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+      if (!blocked() && inArea(p)) this.zoomBoard(this.boardScale * (dy > 0 ? 0.9 : 1.1));
+    };
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, down);
+    this.input.on(Phaser.Input.Events.POINTER_MOVE, move);
+    this.input.on(Phaser.Input.Events.POINTER_UP, up);
+    this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, up);
+    this.input.on(Phaser.Input.Events.POINTER_WHEEL, wheel);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.off(Phaser.Input.Events.POINTER_DOWN, down);
+      this.input.off(Phaser.Input.Events.POINTER_MOVE, move);
+      this.input.off(Phaser.Input.Events.POINTER_UP, up);
+      this.input.off(Phaser.Input.Events.POINTER_UP_OUTSIDE, up);
+      this.input.off(Phaser.Input.Events.POINTER_WHEEL, wheel);
+    });
+  }
+
+  private beginDrag(): void {
+    if (this.dragged) return;
+    this.dragged = true;
+    this.pressTimer?.remove();
+    this.pressTimer = null;
+  }
+
+  private zoomBoard(scale: number): void {
+    if (!this.boardCam) return;
+    this.boardScale = scale;
+    this.layoutBoardCam();
+  }
+
+  /** 큰 판: 이 자리(세계 좌표)가 판 카메라에 안 보이면 그쪽으로 판을 옮긴다 */
+  private follow(x: number, y: number): void {
+    if (!this.boardCam) return;
+    const vw = AREA.w / this.boardScale;
+    const vh = AREA.h / this.boardScale;
+    const m = this.tw * 0.7;
+    if (Math.abs(x - this.boardFocus.x) <= vw / 2 - m && Math.abs(y - this.boardFocus.y) <= vh / 2 - m) return;
+    this.tweens.killTweensOf(this.boardFocus);
+    this.tweens.add({ targets: this.boardFocus, x, y, duration: 280, ease: 'Sine.easeInOut', onUpdate: () => this.layoutBoardCam() });
+  }
+
+  /** 창(메뉴 · 도움말 · 결과)이 떠 있는 동안 판 카메라는 탭을 받지 않는다(창의 단추가 판 아래에 깔리지 않게) */
+  private setBoardInput(on: boolean): void {
+    if (this.boardCam) this.boardCam.inputEnabled = on;
   }
 
   private drawBoard(): void {
@@ -263,6 +443,7 @@ export class BattleScene extends Phaser.Scene {
 
   private async open(): Promise<void> {
     this.cameras.main.fadeIn(400, 0, 0, 0);
+    this.boardCam?.fadeIn(400, 0, 0, 0);
     this.holdEnemy(this.battle.opening);
     this.sync();
     await this.playEnemy(this.battle.opening, false);
@@ -672,6 +853,19 @@ export class BattleScene extends Phaser.Scene {
       this.endPulse = this.tweens.add({ targets: this.endBtn, scale: 1.04, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
     p.add(addButton(this, x + RIGHT.w / 2, by + 140, '메뉴', () => this.openMenu(), { width: RIGHT.w - 28, height: 48, size: 'small', icon: 'icon.menu' }));
+    if (this.boardCam) {
+      // 큰 판: 끌기 · 두 손가락 확대 말고도 단추 하나로 전체 ↔ 가까이
+      const [lo] = this.boardScaleRange();
+      const whole = this.boardScale <= lo + 0.01;
+      p.add(
+        addButton(this, x + RIGHT.w / 2, by + 198, whole ? '가까이 보기' : '판 전체 보기', () => {
+          const [min] = this.boardScaleRange();
+          this.tweens.killTweensOf(this.boardFocus);
+          this.zoomBoard(this.boardScale <= min + 0.01 ? 1 : min);
+          this.refreshRight();
+        }, { width: RIGHT.w - 28, height: 42, size: 'tiny' }),
+      );
+    }
   }
 
   private refreshLeft(): void {
@@ -887,6 +1081,7 @@ export class BattleScene extends Phaser.Scene {
     playSfx('ui.tap');
     const v = this.unitViews.get(id);
     if (v && fxOn()) this.tweens.add({ targets: v.token, scale: v.token.scale * 1.12, duration: 90, yoyo: true });
+    if (v) this.follow(v.root.x, v.root.y);
     this.sync();
   }
 
@@ -1241,6 +1436,10 @@ export class BattleScene extends Phaser.Scene {
       v.root.add(ring);
       this.focusObjs.push(ring);
       if (fxOn()) this.tweens.add({ targets: ring, scale: 1.18, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.follow(v.root.x, v.root.y);
+    } else if (tiles[0]) {
+      const c = this.center(tiles[0]);
+      this.follow(c.x, c.y);
     }
     if (tiles.length) {
       const g = this.add.graphics().setDepth(6);
@@ -1253,8 +1452,8 @@ export class BattleScene extends Phaser.Scene {
       }
       this.focusObjs.push(g);
     }
-    const t = addText(this, AREA.x + AREA.w / 2, Math.max(84, this.oy - 20), caption, { size: 'small', bold: true, color: '#fff2e0', originX: 0.5, originY: 0.5 }).setDepth(16);
-    const bg = this.add.rectangle(t.x, t.y, Math.min(AREA.w + 40, t.width + 40), t.height + 14, 0x000000, 0.72).setStrokeStyle(2, color).setDepth(15);
+    const t = this.ui(addText(this, AREA.x + AREA.w / 2, Math.max(84, this.oy - 20), caption, { size: 'small', bold: true, color: '#fff2e0', originX: 0.5, originY: 0.5 }).setDepth(16));
+    const bg = this.ui(this.add.rectangle(t.x, t.y, Math.min(AREA.w + 40, t.width + 40), t.height + 14, 0x000000, 0.72).setStrokeStyle(2, color).setDepth(15));
     this.focusObjs.push(bg, t);
   }
 
@@ -1285,8 +1484,10 @@ export class BattleScene extends Phaser.Scene {
     this.floatXY(c.x, c.y - this.th * 0.4, text, color, size);
   }
 
-  private floatXY(x: number, y: number, text: string, color: string, size: 'small' | 'body' | 'heading' = 'small'): void {
+  /** 떠올랐다 사라지는 글자. ui = 판이 아니라 화면에 붙은 자리(오른쪽 판의 증표 등) */
+  private floatXY(x: number, y: number, text: string, color: string, size: 'small' | 'body' | 'heading' = 'small', ui = false): void {
     const t = addText(this, x, y, text, { size, bold: true, color, originX: 0.5, originY: 0.5 }).setDepth(12);
+    if (ui) this.ui(t);
     this.tweens.add({ targets: t, y: t.y - 42, alpha: 0, delay: 380, duration: 700, onComplete: () => t.destroy() });
   }
 
@@ -1295,7 +1496,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private shake(ms: number, power: number): void {
-    if (fxOn()) this.cameras.main.shake(ms, power);
+    if (!fxOn()) return;
+    this.cameras.main.shake(ms, power);
+    this.boardCam?.shake(ms, power);
   }
 
   /** 흙먼지(부딪힘 · 떨어짐 · 쓰러짐) */
@@ -1485,6 +1688,7 @@ export class BattleScene extends Phaser.Scene {
             const ring = this.add.circle(at.x, at.y, this.r * 0.8, 0xffffff, 0).setStrokeStyle(4, 0xfff4d8).setDepth(14);
             this.tweens.add({ targets: ring, scale: 2.2, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
             this.cameras.main.flash(70, 255, 236, 200);
+            this.boardCam?.flash(70, 255, 236, 200);
             await delay(this, 70);
           }
           if (enemy) result(`${u.name} -${f.dmg}${f.crit ? '(강타)' : ''}`);
@@ -1568,7 +1772,7 @@ export class BattleScene extends Phaser.Scene {
         }
         case 'chain': {
           this.sfx('chain', 1 + (f.n - 2) * 0.25);
-          const t = addText(this, AREA.x + AREA.w / 2, AREA.y + 40, `연쇄 ×${f.n}`, { size: 'title', bold: true, color: COLORS.quote, originX: 0.5, originY: 0.5 }).setDepth(14);
+          const t = this.ui(addText(this, AREA.x + AREA.w / 2, AREA.y + 40, `연쇄 ×${f.n}`, { size: 'title', bold: true, color: COLORS.quote, originX: 0.5, originY: 0.5 }).setDepth(14));
           t.setScale(0.6);
           this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
           this.tweens.add({ targets: t, alpha: 0, delay: 600, duration: 400, onComplete: () => t.destroy() });
@@ -1616,7 +1820,7 @@ export class BattleScene extends Phaser.Scene {
           break;
         case 'token':
           this.sfx('pickup', 0.9);
-          this.floatXY(RIGHT.x + RIGHT.w / 2, RIGHT.y + 150, `전공 증표 ${f.total}`, '#f0d080', 'body');
+          this.floatXY(RIGHT.x + RIGHT.w / 2, RIGHT.y + 150, `전공 증표 ${f.total}`, '#f0d080', 'body', true);
           break;
         case 'reinforce':
           this.sfx('warn');
@@ -1778,8 +1982,8 @@ export class BattleScene extends Phaser.Scene {
 
   private banner(text: string, color: string): Promise<void> {
     return new Promise((resolve) => {
-      const t = addText(this, AREA.x + AREA.w / 2, AREA.y + AREA.h / 2, text, { size: 'title', bold: true, color, originX: 0.5, originY: 0.5 }).setDepth(15);
-      const bg = this.add.rectangle(t.x, t.y, AREA.w + 40, 110, 0x000000, 0.55).setDepth(14);
+      const t = this.ui(addText(this, AREA.x + AREA.w / 2, AREA.y + AREA.h / 2, text, { size: 'title', bold: true, color, originX: 0.5, originY: 0.5 }).setDepth(15));
+      const bg = this.ui(this.add.rectangle(t.x, t.y, AREA.w + 40, 110, 0x000000, 0.55).setDepth(14));
       t.setAlpha(0);
       bg.setAlpha(0);
       this.tweens.add({ targets: [t, bg], alpha: 1, duration: 180 });
@@ -1829,6 +2033,7 @@ export class BattleScene extends Phaser.Scene {
       playSfx('lose');
     }
     const root = this.add.container(0, 0).setDepth(40).setAlpha(0);
+    this.setBoardInput(false);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.72).setOrigin(0).setInteractive());
     root.add(addPanel(this, W / 2, H / 2, 760, 470, { alpha: 0.97, stroke: r.win ? COLORS.majorHex : 0xa04a3a, strokeWidth: 3, tint: r.win ? 0xffe2a8 : 0xf0a090 }));
     root.add(addText(this, W / 2, H / 2 - 190, r.win ? '승리' : '패배', { size: 'small', color: r.win ? COLORS.accent : COLORS.bad, bold: true, originX: 0.5 }));
@@ -1878,6 +2083,7 @@ export class BattleScene extends Phaser.Scene {
   private leave(outcome: BattleOutcome | null): void {
     if (!this.alive) return;
     this.alive = false;
+    this.boardCam?.fadeOut(300, 0, 0, 0);
     returnToStory(this, this.launch.from, outcome);
   }
 
@@ -1885,6 +2091,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.mode === 'busy' || this.mode === 'done') return;
     const prev = this.mode;
     this.mode = 'busy';
+    this.setBoardInput(false);
     const root = this.add.container(0, 0).setDepth(30);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.75).setOrigin(0).setInteractive());
     root.add(addPanel(this, W / 2, H / 2, 520, 520, { alpha: 0.97 }));
@@ -1892,6 +2099,7 @@ export class BattleScene extends Phaser.Scene {
     const close = () => {
       root.destroy();
       this.mode = prev;
+      this.setBoardInput(true);
       this.sync();
     };
     const items: Array<[string, () => void]> = [
@@ -1924,6 +2132,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private openHelp(prev: Mode): void {
+    this.setBoardInput(false);
     const root = this.add.container(0, 0).setDepth(30);
     root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.85).setOrigin(0).setInteractive());
     root.add(addText(this, 60, 40, '도움말 — 격자 전투', { size: 'heading', bold: true, color: COLORS.accent }));
@@ -1944,6 +2153,7 @@ export class BattleScene extends Phaser.Scene {
       addButton(this, W - 150, H - 60, '닫기', () => {
         root.destroy();
         this.mode = prev;
+        this.setBoardInput(true);
         this.sync();
       }, { width: 200, height: 60, highlight: true, sfx: 'ui.back' }),
     );
