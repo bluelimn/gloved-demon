@@ -232,6 +232,19 @@ export class TitleScene extends Phaser.Scene {
       [`B13 「${BATTLES.B13.name}」`, `48장 · 큰 판 빼내기(짐수레)  ${record('B13')}`, [['시작', 'Battle', { id: 'B13', from: 'practice', extra: { skill: 1 } }]]],
       [`B13w 「${BATTLES.B13w.name}」`, `만약 · 걸어서 넘는 스물  ${record('B13w')}`, [['시작', 'Battle', { id: 'B13w', from: 'practice', extra: { skill: 1 } }]]],
       [`G01 「${BATTLES.G01.name}」`, `그르 외전 · 빼내기(가족들)  ${record('G01')}`, [['시작', 'Battle', { id: 'G01', from: 'practice' }]]],
+      // 4막 · 외전 셋(막별/4막.md 6 · 7절)
+      [`B14 「${BATTLES.B14.name}」`, `56장 · 눈 없는 것에게서 빠져나가기  ${record('B14')}`, [['시작', 'Battle', { id: 'B14', from: 'practice' }]]],
+      [`B15 「${BATTLES.B15.name}」`, `58장 · 큰 판(결계 · 진창 · 자갈 비탈)  ${record('B15')}`, [['시작', 'Battle', { id: 'B15', from: 'practice' }]]],
+      [`B16 「${BATTLES.B16.name}」`, `60장 · 둑 위의 창벽(굄돌 셋)  ${record('B16')}`, [['시작', 'Battle', { id: 'B16', from: 'practice' }]]],
+      [
+        `B17 「${BATTLES.B17.name}」`,
+        `62장 · 보스전(심어 둔 일)  ${record('B17')}`,
+        ([1, 2, 3] as const).map((n): Go => [`덫 ${n}`, 'Battle', { id: 'B17', from: 'practice', extra: { traps: n } }]),
+      ],
+      [`B18 「${BATTLES.B18.name}」`, `만약 · 여울목 지키기(행렬 넷)  ${record('B18')}`, [['시작', 'Battle', { id: 'B18', from: 'practice' }]]],
+      [`SM1 「${BATTLES.SM1.name}」`, `샘 외전 · 업고 돌아가기  ${record('SM1')}`, [['시작', 'Battle', { id: 'SM1', from: 'practice' }]]],
+      [`DW1 「${BATTLES.DW1.name}」`, `드위크 외전 · 광맥 읽기  ${record('DW1')}`, [['시작', 'Battle', { id: 'DW1', from: 'practice' }]]],
+      [`EI1 「${BATTLES.EI1.name}」`, `에이리스 외전 · 늪 빠져나가기  ${record('EI1')}`, [['시작', 'Battle', { id: 'EI1', from: 'practice' }]]],
     ];
     const PER = 9;
     const page = this.add.container(0, 0);

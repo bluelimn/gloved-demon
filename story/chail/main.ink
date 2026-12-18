@@ -50,6 +50,19 @@ INCLUDE act3/ch46.ink
 INCLUDE act3/ch48.ink
 INCLUDE act3/ch48b.ink
 INCLUDE act3/tally.ink
+INCLUDE act4/ch50.ink
+INCLUDE act4/ch52.ink
+INCLUDE act4/ch54.ink
+INCLUDE act4/ch56.ink
+INCLUDE act4/ch58.ink
+INCLUDE act4/ch60.ink
+INCLUDE act4/ch62.ink
+INCLUDE act4/ch62b.ink
+INCLUDE act4/ch64.ink
+INCLUDE act4/ch66.ink
+INCLUDE act4/ch66b.ink
+INCLUDE act4/tally.ink
+INCLUDE act4/endings.ink
 
 VAR hand = 0
 VAR king = 0
@@ -235,6 +248,63 @@ VAR b13 = 0
 // 3막 결산(act3/tally.ink): act3_water · act3_break · act3_ledger · act3_burden
 VAR act3 = ""
 
+// ───────── 4막 「더 큰 손」(설계서 막별/4막.md) ─────────
+// 4막 결산(act4/tally.ink)은 4막에서 움직인 손 · 왕만 본다. 손 · 왕은 hand4 · king4 로 고친다 — h4 · k4 에도 함께 적힌다(k4 는 2에서 멈춘다).
+// 4막 대본은 앞 막의 수치 · 옛 큰 선택 변수를 읽지 않는다(arthur_away 하나만). 인연 · 아서 신뢰는 더하기 · 빼기만 한다.
+VAR h4 = 0
+VAR k4 = 0
+// 다른 눈을 본 뒤에만 보이는 줄: 외전 샘(sam_s2) · 드위크(dwik_d2) · 에이리스(eiris_e2) · 용사 14장(h14) · 용사 16장(h16)
+VAR seen_sam = false
+VAR seen_dwik = false
+VAR seen_eiris = false
+VAR seen_h14 = false
+VAR seen_h16 = false
+// 동료 이탈(4막.md 4절): 4막에서 그 사람을 밀어낸 수(2에서 멈춘다). 샘 · 드위크는 58장, 에이리스는 64장 끝에 part 로 접는다(1 = 드위크 · 2 = 에이리스 · 3 = 샘)
+VAR push_sam = 0
+VAR push_dwik = 0
+VAR push_eiris = 0
+VAR part = 0
+// 떠난 사람(5막에 넘긴다): 0 = 없음 · 1 = 드위크 · 2 = 에이리스 · 3 = 샘
+VAR left = 0
+// 큰 선택 C5a(62장: 1 = 문만 닫고 나간다 · 2 = 쏟아붓는다 → ch62b) · 두 번째 물음(1 = 묻어 준다 · 2 = 북으로 → 이른 엔딩)
+VAR c5a = 0
+VAR c5a2 = 0
+// 큰 선택 C5b(66장: 1 = 마왕께 · 2 = 흩어진 이들부터 → ch66b) · 두 번째 물음(1 = 이름을 빌리러 북으로 · 2 = 이름 없이 → 이른 엔딩)
+VAR c5b = 0
+VAR c5b2 = 0
+// 여정 지도 J52 · 사건 카드(묶음 ash)
+VAR j52 = "mine"
+VAR v52_ash = false
+VAR v52_bridge = false
+VAR v52_ruin = false
+VAR v52_ridge = false
+VAR v52_supply = false
+VAR card52_ash = -1
+// 52장 탈영병: 1 = 숨겨 준다 · 2 = 이름을 묻는다 · 3 = 캐묻는다
+VAR deserter = 0
+// 전투 결과
+VAR b14 = 0
+VAR b15 = 0
+VAR b16 = 0
+VAR b17 = 0
+VAR b18 = 0
+// 62장 잠입(제한 시간 선택 넷): 들킨 정도(0 ~ 3) · 물러났다 다시 들어가는 중인가 · B17 에 넘기는 심어 둔 일(traps)
+VAR spot = 0
+VAR spot_retry = false
+VAR traps = 1
+// 여정 지도 J66 · 조각을 받은 무리(이름을 물은 수)
+VAR j66 = "mound"
+VAR v66_elder = false
+VAR v66_orcs = false
+VAR v66_elf = false
+VAR v66_dwarf = false
+VAR v66_pool = false
+VAR asked66 = 0
+// 66장 장갑의 이름: 1 = 헤라클레스의 일손 · 2 = 그냥 일손 · 3 = 아직(결산에서 한 줄)
+VAR glove4 = 0
+// 4막 결산(act4/tally.ink): act4_gather · act4_pour · act4_count · act4_work
+VAR act4 = ""
+
 -> ch01
 
 === function hand_up(n)
@@ -260,6 +330,28 @@ VAR act3 = ""
 === function king3b(n)
 ~ king += n
 ~ k3b += n
+
+=== function hand4(n)
+~ hand += n
+~ h4 += n
+
+// 왕은 결산이 2 이상인지만 보므로 2에서 멈춘다(탐색이 덜 갈라진다)
+=== function king4(n)
+~ king += n
+~ k4 = MIN(k4 + n, 2)
+
+// 동료를 밀어낸다(4막.md 4절): 그 사람의 인연이 1 깎이고, 두 번이면 4막 끝에 떠난다
+=== function push_sam_away()
+~ push_sam = MIN(push_sam + 1, 2)
+~ bond_sam -= 1
+
+=== function push_dwik_away()
+~ push_dwik = MIN(push_dwik + 1, 2)
+~ bond_dwik -= 1
+
+=== function push_eiris_away()
+~ push_eiris = MIN(push_eiris + 1, 2)
+~ bond_eiris -= 1
 
 // 비트 합 m 에 b 가 들어 있나(막간의 고른 할 일)
 === function has_bit(m, b)

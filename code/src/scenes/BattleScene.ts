@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { hasAsset, loadAssets } from '../assets';
 import { isBgmKey, playBgm, playSfx, type SfxKey } from '../audio';
 import { Battle } from '../battle/battle';
-import { onBoard, posKey, propAt, same, unitAt } from '../battle/board';
+import { markAt, onBoard, posKey, propAt, same, unitAt } from '../battle/board';
 import { BATTLES } from '../battle/maps';
 import { LUCK } from '../battle/rules';
 import { SKILLS, type Target } from '../battle/skills';
@@ -638,12 +638,13 @@ export class BattleScene extends Phaser.Scene {
     const tags: string[] = [];
     v.flee.setVisible(!!u.fleeing);
     if (u.hidden) tags.push('두건');
-    if (u.undead) tags.push(u.down ? '다시 일어난다' : '눈 없는 것');
+    // 눈 없는 것은 회색 테로 알아본다 — 무리 지어 서면 표지가 겹치므로 쓰러졌을 때만 적는다
+    if (u.undead && u.down) tags.push('다시 일어난다');
     if (u.down && !u.undead) tags.push('넘어짐');
     if (u.bound) tags.push(u.bound >= 50 ? '옭아맴' : '묶임');
     if (u.lured) tags.push('소리를 좇는다');
     if (u.tied) tags.push(`뿌리 ${u.tied}`);
-    if (u.rooted) tags.push(u.side === 'ally' ? '멈칫' : '뿌리');
+    if (u.rooted) tags.push(u.side === 'ally' ? '멈칫' : markAt(this.battle.s, u.pos) === 'mud' ? '진창' : '뿌리');
     if (u.blind) tags.push('눈가림');
     if (u.untouchable) tags.push('칠 수 없음');
     if (u.item) tags.push(ITEMS[u.item].name);
@@ -991,6 +992,7 @@ export class BattleScene extends Phaser.Scene {
         if (u.down || u.bound) line('넘어졌거나 묶여서 이번 공격은 취소된다.', COLORS.good, 'tiny');
       } else line(u.bound ? '묶여서 이번 턴은 아무것도 못 한다.' : '이번 턴에는 공격하지 않는다(다가오기만).', COLORS.silver);
       if (u.ai) line(`공격: ${SHAPE_NAMES[u.ai.shape]}`, COLORS.dim, 'tiny');
+      if (u.undead) line('눈 없는 것 — 쓰러뜨려도 다음 턴에 다시 일어난다. 잠재우기 · 파묻기 · 수레 곁에 옭아매기 · 판 밖으로만 영영 멈춘다.', COLORS.quote, 'tiny');
       if (u.maxMorale) line(this.battle.s.flee ? '버팀이 0이 되면 달아난다. 맞거나 넘어지면 준다.' : '버팀이 0이 되면 물러난다. 맞거나 넘어지거나 묶이면 준다.', COLORS.dim, 'tiny');
       return;
     }

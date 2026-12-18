@@ -1,14 +1,17 @@
 import arthurJson from '../../../story/arthur/main.ink';
 import chailJson from '../../../story/chail/main.ink';
+import dwikJson from '../../../story/dwik/main.ink';
+import eirisJson from '../../../story/eiris/main.ink';
 import grJson from '../../../story/gr/main.ink';
 import heroJson from '../../../story/hero/main.ink';
 import kardanJson from '../../../story/kardan/main.ink';
 import maouJson from '../../../story/maou/main.ink';
+import samJson from '../../../story/sam/main.ink';
 import soenJson from '../../../story/soen/main.ink';
 import { HEEDED_VALUES } from '../minigame/camp';
 
 /** 루트(주인공)와 장 목록. 대본은 story/<루트>/main.ink 하나에 장 파일들이 INCLUDE 로 이어진다. */
-export type RouteId = 'chail' | 'arthur' | 'maou' | 'hero' | 'soen' | 'kardan' | 'gr';
+export type RouteId = 'chail' | 'arthur' | 'maou' | 'hero' | 'soen' | 'kardan' | 'gr' | 'sam' | 'dwik' | 'eiris';
 
 export interface RouteDef {
   id: RouteId;
@@ -25,17 +28,21 @@ export interface RouteDef {
 }
 
 export const ROUTES: Record<RouteId, RouteDef> = {
-  chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」 · 2막 「다섯의 그림자」 · 3막 「강해지는 길」' },
+  chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」 · 2막 「다섯의 그림자」 · 3막 「강해지는 길」 · 4막 「더 큰 손」' },
   // 아서는 외전(결정 2026-12-12): 차일 일행과 만나기 전의 이야기. 인간 본편 주인공은 새 용사(설계서 3.2)
   arthur: { id: 'arthur', name: '아서', protagonist: 'arthur', json: arthurJson, first: 'arthur_p', span: '아서 외전 「첫 증표」', side: true },
   maou: { id: 'maou', name: '마왕', protagonist: 'maou', json: maouJson, first: 'maou_p1', span: '프롤로그 「왕이 홀로 선 밤」' },
   // 인간 본편(설계서 3.2 ②, 막별/용사1막.md): 1막 습격 파티의 막내. 이야기 위에 얹는 전술 RPG(6.14)
-  hero: { id: 'hero', name: '루카', protagonist: 'luka', json: heroJson, first: 'h01', span: '용사 1막 「막내」 · 2막 「증표의 값」 · 3막 「세 나라의 저울」' },
+  hero: { id: 'hero', name: '루카', protagonist: 'luka', json: heroJson, first: 'h01', span: '용사 1막 「막내」 · 2막 「증표의 값」 · 3막 「세 나라의 저울」 · 4막 「톱니바퀴」' },
   // 외전 둘(막별/3막전반.md 6 · 7절): 소엔은 차일 1막을 끝내면, 카르단은 본편 20장을 끝내면 이름의 벽 아래 줄에 새겨진다
   soen: { id: 'soen', name: '소엔', protagonist: 'soen', json: soenJson, first: 'soen_s1', span: '소엔 외전 「흐름을 거스르는 것」', side: true },
   kardan: { id: 'kardan', name: '카르단', protagonist: 'kardan', json: kardanJson, first: 'kardan_k1', span: '카르단 외전 「사슬」', side: true },
   // 그르 외전(막별/3막후반.md 6절): 본편 24장 「오크의 숲」을 끝내면 이름의 벽 아래 줄에 새겨진다
   gr: { id: 'gr', name: '그르', protagonist: 'gr', json: grJson, first: 'gr_g1', span: '그르 외전 「돌산의 북」', side: true },
+  // 외전 셋(막별/4막.md 7절): 본편 17장(2막 결산)을 끝내면 이름의 벽 아래 줄에 새겨진다
+  sam: { id: 'sam', name: '샘', protagonist: 'sam', json: samJson, first: 'sam_s1', span: '샘 외전 「반지와 정원」', side: true },
+  dwik: { id: 'dwik', name: '드위크', protagonist: 'dwik', json: dwikJson, first: 'dwik_d1', span: '드위크 외전 「다섯의 이름」', side: true },
+  eiris: { id: 'eiris', name: '에이리스', protagonist: 'eiris', json: eirisJson, first: 'eiris_e1', span: '에이리스 외전 「숲을 나서지 않은 날」', side: true },
 };
 
 export function isRouteId(v: unknown): v is RouteId {
@@ -56,6 +63,12 @@ export const SHELF_VARS: Record<RouteId, Array<{ name: string; cleared: string }
     { name: 'seen_gr', cleared: 'gr_g2' },
     { name: 'seen_h08', cleared: 'h08' },
     { name: 'seen_h11', cleared: 'h11' },
+    // M6: 외전 샘 · 드위크 · 에이리스 · 용사 14장 · 용사 16장(막별/4막.md 8절)
+    { name: 'seen_sam', cleared: 'sam_s2' },
+    { name: 'seen_dwik', cleared: 'dwik_d2' },
+    { name: 'seen_eiris', cleared: 'eiris_e2' },
+    { name: 'seen_h14', cleared: 'h14' },
+    { name: 'seen_h16', cleared: 'h16' },
   ],
   arthur: [],
   maou: [],
@@ -68,6 +81,14 @@ export const SHELF_VARS: Record<RouteId, Array<{ name: string; cleared: string }
   kardan: [],
   // 아서 외전을 본 사람만: 목책 앞에서 망설이던 젊은 인간
   gr: [{ name: 'seen_arthur', cleared: 'arthur_p' }],
+  // 그르 외전을 본 사람만: 다리를 다친 오크가 북을 치던 그 오크라는 것을 안다 · 아서 외전을 본 사람만: 목책 앞의 젊은 인간
+  sam: [
+    { name: 'seen_gr', cleared: 'gr_g2' },
+    { name: 'seen_arthur', cleared: 'arthur_p' },
+  ],
+  dwik: [],
+  // 샘 외전을 본 사람만: 늪의 호빗이 왜 혼자인지 안다
+  eiris: [{ name: 'seen_sam', cleared: 'sam_s2' }],
 };
 
 export interface ChapterDef {
@@ -103,7 +124,7 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   ch15: { route: 'chail', act: '2막 · 다섯의 그림자', title: '15장. 처음 듣는 이름', original: true },
   ch16: { route: 'chail', act: '2막 · 다섯의 그림자', title: '16장. 길 위의 둘', original: true },
   ch16b: { route: 'chail', act: '2막 · 다섯의 그림자 · 만약', title: '만약. 습지의 밤', detour: { from: 'ch16', to: 'ch17' } },
-  ch17: { route: 'chail', act: '2막 · 다섯의 그림자', title: '17장. 다섯이 걷는 길', original: true },
+  ch17: { route: 'chail', act: '2막 · 다섯의 그림자', title: '17장. 다섯이 걷는 길', original: true, unlocks: ['sam', 'dwik', 'eiris'] },
   // 3막 전반(막별/3막전반.md): 원작 두 장을 게임 한 장으로, 번호는 앞 원작 장의 번호
   ch18: { route: 'chail', act: '3막 · 강해지는 길', title: '18장. 쇠와 향의 도시', original: true },
   ch20: { route: 'chail', act: '3막 · 강해지는 길', title: '20장. 증표', original: true, unlocks: ['kardan'] },
@@ -127,6 +148,18 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   ch48: { route: 'chail', act: '3막 · 강해지는 길', title: '48장. 짐칸에 실은 것', original: true },
   // 48장의 우회 갈래는 다음 장이 아니라 3막 결산에서 합류한다(흐름도에서는 줄기 끝으로 돌아온다)
   ch48b: { route: 'chail', act: '3막 · 강해지는 길 · 만약', title: '만약. 걸어서 넘는 스물', detour: { from: 'ch48', to: 'act3_tally' } },
+  // 4막 「더 큰 손」(막별/4막.md 2절)
+  ch50: { route: 'chail', act: '4막 · 더 큰 손', title: '50장. 오래 묵은 빚', original: true },
+  ch52: { route: 'chail', act: '4막 · 더 큰 손', title: '52장. 재를 밟는 길', original: true },
+  ch54: { route: 'chail', act: '4막 · 더 큰 손', title: '54장. 굶기지 않는 나라', original: true },
+  ch56: { route: 'chail', act: '4막 · 더 큰 손', title: '56장. 눈 없이 걷는 것', original: true },
+  ch58: { route: 'chail', act: '4막 · 더 큰 손', title: '58장. 낫지 않던 상처의 이름', original: true },
+  ch60: { route: 'chail', act: '4막 · 더 큰 손', title: '60장. 물러설 수 없는 자리', original: true },
+  ch62: { route: 'chail', act: '4막 · 더 큰 손', title: '62장. 가장 약한 손이 여는 문', original: true },
+  ch62b: { route: 'chail', act: '4막 · 더 큰 손 · 만약', title: '만약. 쏟아부은 성벽', detour: { from: 'ch62', to: 'ch64' } },
+  ch64: { route: 'chail', act: '4막 · 더 큰 손', title: '64장. 여섯으로는 닿지 않는', original: true },
+  ch66: { route: 'chail', act: '4막 · 더 큰 손', title: '66장. 더 큰 손을 향해', original: true },
+  ch66b: { route: 'chail', act: '4막 · 더 큰 손 · 만약', title: '만약. 왕 없는 강', detour: { from: 'ch66', to: 'act4_tally' } },
   arthur_p: { route: 'arthur', act: '아서 외전 · 몇 년 전, 자플랜', title: '외전. 첫 증표' },
   maou_p1: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 1. 성벽 위의 밤' },
   maou_p2: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 2. 왕이 홀로 선 밤' },
@@ -145,12 +178,24 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   h10: { route: 'hero', act: '용사 3막 · 세 나라의 저울', title: '용사 10장. 돌산의 잔당' },
   h11: { route: 'hero', act: '용사 3막 · 세 나라의 저울', title: '용사 11장. 부러진 칼', original: true },
   h12: { route: 'hero', act: '용사 3막 · 세 나라의 저울', title: '용사 12장. 짐칸', original: true },
+  // 용사 4막 「톱니바퀴」(막별/용사4막.md 2절)
+  h13: { route: 'hero', act: '용사 4막 · 톱니바퀴', title: '용사 13장. 세 깃발 아래' },
+  h14: { route: 'hero', act: '용사 4막 · 톱니바퀴', title: '용사 14장. 서리 낀 수레', original: true },
+  h15: { route: 'hero', act: '용사 4막 · 톱니바퀴', title: '용사 15장. 잿빛 칼의 이름' },
+  h16: { route: 'hero', act: '용사 4막 · 톱니바퀴', title: '용사 16장. 둑과 문', original: true },
   soen_s1: { route: 'soen', act: '소엔 외전 · 정령 마을', title: '외전. 내려온 빛' },
   soen_s2: { route: 'soen', act: '소엔 외전 · 숲길', title: '외전. 흐름을 거스르는 것' },
   kardan_k1: { route: 'kardan', act: '카르단 외전 · 개선식', title: '외전. 개선식 다음 날' },
   kardan_k2: { route: 'kardan', act: '카르단 외전 · 숲 너머 마을', title: '외전. 사슬' },
   gr_g1: { route: 'gr', act: '그르 외전 · 여덟 해 전, 돌산', title: '외전. 불의 밤' },
   gr_g2: { route: 'gr', act: '그르 외전 · 숲 어귀', title: '외전. 돌산의 북' },
+  // 외전 셋(막별/4막.md 7절): 본편 17장(2막 결산)을 끝내면 이름의 벽 아래 줄에 새겨진다
+  sam_s1: { route: 'sam', act: '샘 외전 · 호빗 마을', title: '외전. 정원의 아침' },
+  sam_s2: { route: 'sam', act: '샘 외전 · 숲 어귀', title: '외전. 서른 걸음' },
+  dwik_d1: { route: 'dwik', act: '드위크 외전 · 드워프 도시의 변두리', title: '외전. 여섯이 떠나던 날' },
+  dwik_d2: { route: 'dwik', act: '드위크 외전 · 인간이 파 들어간 갱도', title: '외전. 광맥을 읽는 자' },
+  eiris_e1: { route: 'eiris', act: '에이리스 외전 · 엘프 숲의 가장자리', title: '외전. 검은 연기' },
+  eiris_e2: { route: 'eiris', act: '에이리스 외전 · 숲속의 늪', title: '외전. 늪의 호빗' },
 };
 
 export function chapterTitle(id: string): string {
@@ -198,6 +243,7 @@ export const ACTS: Record<string, ActDef> = {
     chapters: ['ch12', 'ch13', 'ch14', 'ch14b', 'ch15', 'ch16', 'ch16b', 'ch17'],
     result: 'act2',
     next: 'ch18',
+    note: '이름의 벽 아래 줄에 외전 「샘」 · 「드위크」 · 「에이리스」가 새겨졌다.',
   },
   // 3막은 둘로 나눠 붙인다(M4 전반 · M5 후반). 전반 끝에도 결산이 하나 있다(막별/3막전반.md 4절)
   chail3a: {
@@ -216,7 +262,16 @@ export const ACTS: Record<string, ActDef> = {
     kind: '3막 결산',
     chapters: ['ch32', 'ch34', 'ch34b', 'ch36', 'ch38', 'ch40', 'ch42', 'ch44', 'ch46', 'ch48', 'ch48b'],
     result: 'act3',
-    note: '4막은 다음 업데이트에서 이어진다.',
+    next: 'ch50',
+  },
+  // 4막(막별/4막.md, M6): 동료 이탈은 결산 매듭 앞에 있다(act4/tally.ink). 62 · 66장의 우회 갈래는 64장 · 결산에서 합류한다
+  chail4: {
+    route: 'chail',
+    name: '4막 「더 큰 손」',
+    kind: '4막 결산',
+    chapters: ['ch50', 'ch52', 'ch54', 'ch56', 'ch58', 'ch60', 'ch62', 'ch62b', 'ch64', 'ch66', 'ch66b'],
+    result: 'act4',
+    note: '5막은 다음 업데이트에서 이어진다. 이름의 벽 아래 줄에 외전 「샘」 · 「드위크」 · 「에이리스」가 새겨져 있다.',
   },
   hero1: {
     route: 'hero',
@@ -240,7 +295,15 @@ export const ACTS: Record<string, ActDef> = {
     kind: '3막 결산',
     chapters: ['h09', 'h10', 'h11', 'h12'],
     result: 'hact3',
-    note: '용사 4막은 다음 업데이트에서 이어진다.',
+    next: 'h13',
+  },
+  hero4: {
+    route: 'hero',
+    name: '용사 4막 「톱니바퀴」',
+    kind: '4막 결산',
+    chapters: ['h13', 'h14', 'h15', 'h16'],
+    result: 'hact4',
+    note: '용사 5막은 다음 업데이트에서 이어진다.',
   },
 };
 
@@ -444,6 +507,57 @@ export const ENDINGS: Record<string, EndingDef> = {
     hint: '3막 후반에서, 어느 쪽으로도 크게 기울지 않는다면.',
     about: '안 내려놓으니까요. 샘은 다들 차일에게 짐을 맡기는 까닭을 그렇게 말했다.',
   },
+  // 4막 결산(act4/tally.ink, 막별/4막.md 5절)
+  act4_gather: {
+    name: '모으는 손',
+    kind: '4막 결산',
+    route: 'chail',
+    chapter: 'ch66',
+    hint: '4막에서, 흩어진 것을 보면 그냥 지나치지 않는다면.',
+    about: '바퀴도, 축도, 사람도. 차일 손은 흩어진 걸 보면 가만히 못 있다고, 소엔이 말했다.',
+  },
+  act4_pour: {
+    name: '쏟아붓는 손',
+    kind: '4막 결산',
+    route: 'chail',
+    chapter: 'ch66',
+    hint: '4막에서, 부수고 쏟아붓는 쪽으로 손이 먼저 나간다면.',
+    about: '쏟아붓는 건 한 번이다. 그 아래 깔린 게 누군지는, 두고두고 남는다.',
+  },
+  act4_count: {
+    name: '톱니를 세는 손',
+    kind: '4막 결산',
+    route: 'chail',
+    chapter: 'ch66',
+    hint: '4막에서, 저 나라의 톱니를 하나하나 세어 본다면.',
+    about: '세 깃발, 회수반, 발데릭. 아서는 그 톱니의 맨 위를 말하려다, 끝내 말하지 못했다.',
+  },
+  act4_work: {
+    name: '일손',
+    kind: '4막 결산',
+    route: 'chail',
+    chapter: 'ch66',
+    hint: '4막에서, 어느 쪽으로도 크게 기울지 않는다면.',
+    about: '헤라클레스는 빼고. 일손, 그게 제일 차일 같다고 했다.',
+  },
+  risen_heap: {
+    name: '되일어선 병사들',
+    kind: '이른 엔딩',
+    route: 'chail',
+    chapter: 'ch62b',
+    cg: 'cg.end_risen',
+    hint: '62장에서 성벽을 쏟아붓고, 회수반이 거두러 온 밤에도 돌아선다면.',
+    about: '그 갑옷에는 콩 가마니의 낟알이 박혀 있었다. 쏟아부은 손은, 그 밤 저들의 톱니가 되었다.',
+  },
+  scattered_river: {
+    name: '흩어진 강',
+    kind: '이른 엔딩',
+    route: 'chail',
+    chapter: 'ch66b',
+    cg: 'cg.end_river',
+    hint: '66장에서 흩어진 이들부터 모으고, 부를 이름 없이 그대로 간다면.',
+    about: '왕 없는 행렬은 사흘을 버텼다. 부를 이름이 없는 손들은, 쫓겨날 때에만 한 줄로 걸었다.',
+  },
   ledger_line: {
     name: '장부의 한 줄',
     kind: '이른 엔딩',
@@ -578,5 +692,38 @@ export const ENDINGS: Record<string, EndingDef> = {
     chapter: 'h12',
     hint: '3막에서, 어느 쪽으로도 크게 기울지 않는다면.',
     about: '전선이다. 막내는 이제 없다. 그날이 생각보다 조용했다.',
+  },
+  // 용사 4막 결산(hero/act4/tally.ink, 막별/용사4막.md 4절)
+  hact4_ash: {
+    name: '잿빛 계단',
+    kind: '4막 결산',
+    route: 'hero',
+    chapter: 'h16',
+    hint: '4막에서, 명령과 잿빛 칼 쪽으로 손이 기운다면.',
+    about: '계단은 명령으로 오른다. 너는 잘 올랐다. 발데릭이 그렇게 말했다.',
+  },
+  hact4_buried: {
+    name: '묻은 계단',
+    kind: '4막 결산',
+    route: 'hero',
+    chapter: 'h16',
+    hint: '4막에서, 무너질 자리에서 사람을 끌어낸다면.',
+    about: '…셋이다. 장부엔 없지만. 오토가 둑에서 끌어낸 이들의 이름을 셌다.',
+  },
+  hact4_gears: {
+    name: '톱니를 본 계단',
+    kind: '4막 결산',
+    route: 'hero',
+    chapter: 'h16',
+    hint: '4막에서, 저 바퀴가 어떻게 도는지 묻는다면.',
+    about: '톱니 하나가 자기가 톱니라는 걸 알면, 그 바퀴는 어떻게 될까.',
+  },
+  hact4_front: {
+    name: '전선의 계단',
+    kind: '4막 결산',
+    route: 'hero',
+    chapter: 'h16',
+    hint: '4막에서, 어느 쪽으로도 크게 기울지 않는다면.',
+    about: '전선엔 막내도 장부도 없다. 살아 있는 놈과 아닌 놈뿐이다.',
   },
 };

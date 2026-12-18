@@ -45,6 +45,6 @@
     차일은 웃으려다 말았다. 오늘 밤 내려놓고 온 여덟이, 아직 어깨에 있었다.
 }
 동쪽 하늘 끝은 아직 트기엔 먼 채로 캄캄했다. # bgm: none
-// 4막(M6)은 다음 업데이트에서 이어진다(routes.ts ACTS.chail3b)
+// 4막 「더 큰 손」의 첫 장(ch50)은 게임이 이어 준다(routes.ts ACTS.chail3b.next)
 @act_end {act3}
 -> END

@@ -18,6 +18,11 @@ INCLUDE act3/h10.ink
 INCLUDE act3/h11.ink
 INCLUDE act3/h12.ink
 INCLUDE act3/tally.ink
+INCLUDE act4/h13.ink
+INCLUDE act4/h14.ink
+INCLUDE act4/h15.ink
+INCLUDE act4/h16.ink
+INCLUDE act4/tally.ink
 
 VAR hand = 0
 VAR king = 0
@@ -110,6 +115,19 @@ VAR hact2 = ""
 // 3막 결산(act3/tally.ink): hact3_gold · hact3_turned · hact3_scale · hact3_last
 VAR hact3 = ""
 
+// ── 4막 「톱니바퀴」(막별/용사4막.md) ──
+// 4막 결산은 4막에서 움직인 손 · 왕만 본다(hand_a4 · king_a4). 4막 대본은 isolde_in · h_badge 말고 앞 막의 변수를 읽지 않는다
+VAR ha4 = 0
+VAR ka4 = 0
+// 큰 선택 HC5 「사멸정을 쥘까」(15장): 1 = 칼을 쥔다 · 2 = 부러뜨려 묻는다 · 3 = 장부로 넘긴다. 쥐었으면 h_ash(카르소 3단 「사멸정 바르기」, game/hero.ts)
+VAR hc5 = 0
+VAR h_ash = false
+// 전투 결과(battle/maps.ts H10 · H11). H11 은 1 + 끌어낸 동료 수
+VAR hb10 = 0
+VAR hb11 = 0
+// 4막 결산(act4/tally.ink): hact4_ash · hact4_buried · hact4_gears · hact4_front
+VAR hact4 = ""
+
 -> h01
 
 === function hand_a2(n) ===
@@ -128,6 +146,14 @@ VAR hact3 = ""
 === function king_a3(n) ===
 ~ king += n
 ~ ka3 = MIN(ka3 + n, 2)
+
+=== function hand_a4(n) ===
+~ hand += n
+~ ha4 += n
+
+=== function king_a4(n) ===
+~ king += n
+~ ka4 = MIN(ka4 + n, 2)
 
 // 2막부터 증표를 더하거나 뺀다(h_tokens 는 막사가 레벨로 정산한다)
 === function token(n) ===

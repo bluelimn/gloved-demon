@@ -412,6 +412,9 @@ describe.each([
   ['soen', 'prologue'],
   ['kardan', 'prologue'],
   ['gr', 'prologue'],
+  ['sam', 'prologue'],
+  ['dwik', 'prologue'],
+  ['eiris', 'prologue'],
 ] as const)('%s 루트 대본', (route, finish) => {
   const ex = explore(route);
 
@@ -431,15 +434,18 @@ describe.each([
   it('대본이 이름 수첩에 새기는 이름(설계서 16.2)', () => {
     const expected: Record<RouteId, string[]> = {
       chail: [
-        'arthur', 'bask', 'beno', 'berk', 'dorin', 'dwik', 'eiris', 'gr', 'grab', 'hag', 'hashan', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai',
-        'skal', 'soen', 'tobi', 'tun', 'twins', 'yan',
+        'arthur', 'baldric', 'bask', 'beno', 'berk', 'brandt', 'deserter', 'dorin', 'dwik', 'eiris', 'gr', 'grab', 'hag', 'hashan', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai',
+        'scattered', 'skal', 'soen', 'tobi', 'tun', 'twins', 'yan',
       ],
       arthur: ['kruk'],
       maou: ['linden', 'valen'],
-      hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern', 'isolde', 'maren', 'beno', 'karak'].sort(),
+      hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern', 'isolde', 'maren', 'beno', 'karak', 'baldric'].sort(),
       soen: [],
       kardan: ['bernhard'],
       gr: ['karak', 'urga'],
+      sam: ['young_master'],
+      dwik: ['hag', 'kvel', 'marde', 'mira', 'skal', 'tun'],
+      eiris: ['sam'],
     };
     expect([...ex.names].sort()).toEqual(expected[route]);
   });
@@ -580,6 +586,30 @@ describe('차일 루트 대본', () => {
     expect(songLine(true)).toBe(true);
     // 아서 외전을 본 사람의 줄도 어딘가의 갈래에 있다
     expect([...ex.texts].some((t) => t.includes('증표를 받아 본 사람'))).toBe(true);
+  });
+
+  it('4막 동료 이탈: 두 번 밀어낸 사람이 떠나되 샘 → 에이리스 → 드위크 차례로 한 사람만, 그 외전을 봤으면 다시 부를 수 있다(막별/4막.md 4절)', () => {
+    /** 58장부터 4막 끝까지(선택은 첫째, 놀이 · 전투 결과는 1, 여정은 노인 → 물웅덩이 → 갈림 어귀) */
+    const leftAfter = (vars: Record<string, number | boolean>) => {
+      const r = new StoryRunner(ROUTES.chail.json);
+      for (const [k, v] of Object.entries(vars)) r.setVar(k, v);
+      r.story.ChoosePathString('ch58');
+      const road = ['elder', 'pool', 'fork'];
+      for (let i = 0; i < 5000; i++) {
+        const b = r.next();
+        if (b.type === 'choices') r.choose(b.choices[0].index);
+        else if (b.type === 'command' && b.name === 'journey') r.setVar(b.args[1], road.shift()!);
+        else if (b.type === 'command' && (b.name === 'minigame' || b.name === 'battle') && b.args[1]) r.setVar(b.args[1], 1);
+        else if (b.type === 'command' && b.name === 'act_end') return r.getVar('left');
+        else if (b.type === 'end') break;
+      }
+      return null;
+    };
+    expect(leftAfter({})).toBe(0);
+    expect(leftAfter({ push_dwik: 2 })).toBe(1);
+    expect(leftAfter({ push_dwik: 2, push_eiris: 2 })).toBe(2);
+    expect(leftAfter({ push_dwik: 2, push_eiris: 2, push_sam: 2 })).toBe(3);
+    expect(leftAfter({ push_sam: 2, seen_sam: true })).toBe(0);
   });
 });
 

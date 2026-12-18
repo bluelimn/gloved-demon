@@ -417,7 +417,75 @@ const JH06: JourneyMap = {
   ],
 };
 
-export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17, JH02, J24, J32, J40, JH06 };
+/** 차일 52장 「재를 밟는 길」(막별/4막.md 6.4): 그르의 갱도 어귀에서 버려진 초소까지. 사건 카드 묶음 ash */
+const SIX: NonNullable<JourneyMap['party']> = [
+  { token: 'dwik', name: '드위크', color: '#b8643f' },
+  { token: 'eiris', name: '에이리스', color: '#c9d8a8' },
+  { token: 'sam', name: '샘', color: '#d8b27a' },
+  { token: 'arthur', name: '아서', color: '#a9b7c9' },
+  { token: 'soen', name: '소엔', color: '#8ec8ea' },
+  { token: 'chail', name: '차일', color: '#e0b26a' },
+];
+const J52: JourneyMap = {
+  id: 'J52',
+  name: '재를 밟는 길',
+  chapter: 'ch52',
+  bgm: 'journey',
+  start: 'mine',
+  party: SIX,
+  nodes: link({
+    mine: { name: '갱도 어귀', x: 80, y: 300, type: 'start', desc: '그르의 무리가 숨은 옛 광산. 남쪽은 죽은 땅이다.', links: ['ash'] },
+    ash: { name: '재의 들판', x: 250, y: 220, type: 'path', desc: '발목까지 잠기는 재. 걸음마다 잿빛 가루가 피어오른다. 길가에 무언가가 있다.', links: ['bridge'] },
+    bridge: { name: '끊긴 다리', x: 430, y: 300, type: 'story', desc: '불탄 다리가 끊긴 마른 개천. 그을린 기둥 하나가 비스듬히 서 있다.', links: ['ruin', 'ridge'] },
+    ruin: { name: '재에 묻힌 마을', x: 560, y: 450, type: 'explore', desc: '지붕 모양이 집마다 다른 마을. 들러도 되고 안 들러도 된다.', links: ['ridge'], requires: ['bridge'], lockText: '개천을 먼저 건너야 한다.' },
+    ridge: { name: '능선', x: 650, y: 170, type: 'camp', desc: '남쪽 하늘 아래 수백의 불빛이 띠처럼 이어진다. 여기서 하룻밤.', links: ['supply'], requires: ['bridge'], lockText: '개천을 먼저 건너야 한다.' },
+    supply: { name: '보급선', x: 850, y: 280, type: 'path', desc: '재 위로 다져진 넓은 길. 바퀴 자국이 겹겹이 패어 있다.', links: ['post'], requires: ['ridge'], lockText: '능선에서 하룻밤을 나야 한다.' },
+    post: { name: '버려진 초소', x: 1060, y: 220, type: 'end', desc: '솥에 죽이 굳어 있고, 무기는 그대로 걸려 있다. 도랑에서 신음이 난다.', links: [], requires: ['supply'], lockText: '보급선을 따라가야 한다.' },
+  }),
+  forest: [
+    [180, 470, 60],
+    [920, 470, 70],
+  ],
+  streams: [
+    [
+      [400, 40],
+      [440, 300],
+      [400, 520],
+    ],
+  ],
+};
+
+/** 차일 66장 「흩어진 이들」(막별/4막.md 6.4): 피란 행렬 곁의 둔덕에서 갈림 어귀까지. 무리마다 조각을 받고 이름을 묻는다(사건 카드 없음) */
+const J66: JourneyMap = {
+  id: 'J66',
+  name: '흩어진 이들',
+  chapter: 'ch66',
+  bgm: 'journey',
+  start: 'mound',
+  party: SIX,
+  nodes: link({
+    mound: { name: '행렬 곁의 둔덕', x: 90, y: 280, type: 'start', desc: '불을 피우고 국을 나눈다. 성한 수레가 하나도 없는 행렬.', links: ['elder', 'orcs', 'elf', 'dwarf'] },
+    elder: { name: '뿔 부러진 노인', x: 300, y: 120, type: 'talk', desc: '편자를 갈던 손. 성한 바퀴 하나가 있다.', links: ['pool'] },
+    orcs: { name: '오크 가족', x: 300, y: 440, type: 'talk', desc: '아이를 등 뒤로 감추는 어미. 부러진 수레에서 성한 축을 뺄 수 있다.', links: ['pool'] },
+    elf: { name: '숲을 잃은 엘프', x: 520, y: 200, type: 'talk', desc: '숨을 곳이 없어서야 세상으로 나왔다. 짐칸 하나가 남아 있다.', links: ['pool'] },
+    dwarf: { name: '광맥을 잃은 드워프', x: 520, y: 400, type: 'talk', desc: '늙은 드워프 몇. 짐이 무겁다. 쇠 이음쇠를 가졌다.', links: ['pool'] },
+    pool: { name: '물웅덩이', x: 780, y: 300, type: 'story', desc: '조각을 모아 수레를 잇는 곳. 물길은 여전히 갈래다.', links: ['fork'], requires: ['elder'], lockText: '바퀴가 있어야 수레를 이을 수 있다.' },
+    fork: { name: '갈림 어귀', x: 1050, y: 240, type: 'end', desc: '행렬이 다시 흩어지는 곳. 서쪽과 북쪽.', links: [], requires: ['pool'], lockText: '수레를 먼저 이어야 한다.' },
+  }),
+  forest: [
+    [700, 90, 70],
+    [960, 450, 80],
+  ],
+  streams: [
+    [
+      [620, 520],
+      [700, 300],
+      [640, 40],
+    ],
+  ],
+};
+
+export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17, JH02, J24, J32, J40, JH06, J52, J66 };
 
 /** 지금 노드에서 갈 수 있는 곳(들른 곳에 따라 잠긴 곳은 locked) */
 export function neighbors(map: JourneyMap, at: string, visited: string[]): Array<{ id: string; locked: boolean }> {

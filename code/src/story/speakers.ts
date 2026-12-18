@@ -88,6 +88,25 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   '마족 아이': { id: 'gleaner', color: '#a08a6a', demon: true },
   '망루 파수꾼': { id: 'tower_guard', color: '#9a8a6a', demon: true },
   '카르소 상인': { id: 'karso_dealer', color: '#a88a6a' },
+  // 4막 · 용사 4막(막별/4막.md 10절 · 용사4막.md 8절). 이름을 듣기 전의 마르틴은 「탈영병」
+  발데릭: { id: 'baldric', color: '#8a8a99' },
+  브란트: { id: 'brandt', color: '#a89a80', demon: true },
+  탈영병: { id: 'deserter', color: '#9aa4b0' },
+  마르틴: { id: 'deserter', color: '#9aa4b0' },
+  실잡이: { id: 'threader', color: '#b89ad8' },
+  '늙은 취사병': { id: 'cook', color: '#b8a080' },
+  '카르소 대장장이': { id: 'smith_karso', color: '#a88a6a' },
+  // 외전 셋(막별/4막.md 7절). 도련님의 이름은 로리 — 「호빗 도련님」보다 뒤에 둔다
+  로리: { id: 'young_master', color: '#c0c8b0' },
+  '주인 어른': { id: 'hobbit_elder', color: '#c0b890' },
+  하그: { id: 'hag', color: '#b89a6a' },
+  마르데: { id: 'marde', color: '#a8a07a' },
+  스칼: { id: 'skal', color: '#c08a5a' },
+  크벨: { id: 'kvel', color: '#9aa07a' },
+  툰: { id: 'tun', color: '#d0a070' },
+  미라: { id: 'mira', color: '#d8b090' },
+  '엘프 원로': { id: 'elf_elder', color: '#b8c8a0' },
+  '덫 사냥꾼': { id: 'trapper', color: '#8a7a5a' },
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */
@@ -95,6 +114,8 @@ const EXTRAS = [
   '누군가', '사람들', '전사', '원로', '용사', '병사', '목소리', '일꾼', '사제', '궁수', '기록관', '전령', '시녀', '하샨', '경계의 정령',
   '땜장이', '아이', '빵집 노파', '농부', '순찰병', '술꾼', '대장장이', '호위',
   '감시자', '사냥꾼', '피난민', '측량꾼', '민병', '오크 아이', '어미', '서기', '병영 서기', '촌장',
+  // 4막 · 외전 셋 · 용사 4막
+  '늙은 오크', '파수꾼', '초병', '창병', '기병', '감독', '아내', '전선 서기', '회수반', '숲을 잃은 엘프', '홀로 남은 정령', '호빗 하인',
 ];
 
 export function speakerByName(name: string): Speaker | null {
