@@ -1,12 +1,15 @@
-import { enemies, getUnit, markAt, propAt } from './board';
+import { enemies, getUnit, markAt, onBoard, propAt } from './board';
 import type { MapDef, UnitSpec } from './battle';
+import { damage, goAway, type Ctx } from './rules';
 import type { BattleState, Pos, SkillId, Unit } from './types';
 import { hasSkill, heroBattle } from '../game/hero';
+import { josa } from '../ui/josa';
 
 /**
  * 시험판 전투판(설계서 11.5). 칸 글자는 battle.ts 의 LEGEND:
  *  . 흙 · , 풀 · : 돌바닥 · # 벽 · ~ 물 · o 구덩이 · T 할당 자리 · E 탈출 칸 · r 지붕 아래 · n 천막 곁
  *  L 통나무 · C 손수레 · P 나무판 · W 바퀴 · F 장작 · B 통 · R 바위 · D 잔해 · H 덤불 · N 무너진 천막
+ *  K 광석 짐마차 · M 군중 · A 단상(3막 전반)
  */
 
 const chail = (pos: Pos, skills: SkillId[]): UnitSpec => ({
@@ -872,7 +875,427 @@ const H04: MapDef = {
   },
 };
 
-export const BATTLES: Record<string, MapDef> = { T01, B01, B02, T02, B03, B04, B05, T03, H01, H02, H03, H04 };
+// ───────── 차일 3막 전반 「강해지는 길」(막별/3막전반.md 5절) · 외전 소엔 · 카르단(6 · 7절) ─────────
+
+const eirisAlly = (pos: Pos, skills: SkillId[]): UnitSpec => ({ id: 'eiris', name: '에이리스', side: 'ally', token: 'eiris', color: '#c9d8a8', pos, hp: 4, move: 3, skills });
+const samAlly = (pos: Pos, more: Partial<UnitSpec> = {}): UnitSpec => ({ id: 'sam', name: '샘', side: 'ally', token: 'sam', color: '#d8b27a', pos, hp: 3, move: 3, skills: ['trap'], ...more });
+const grAlly = (pos: Pos): UnitSpec => ({ id: 'gr', name: '그르', side: 'ally', token: 'gr', color: '#7d8f5a', pos, hp: 7, move: 2, skills: ['pin'] });
+
+/** 탈출 칸(초록) */
+const isExit = (s: BattleState) => (p: Pos) => markAt(s, p) === 'exit';
+
+/** 탈출 칸에 선 아군이 빠져나간다(업힌 사람도 함께). who 가 있으면 그 사람들만 */
+function escapeOnExits(s: BattleState, c: Ctx, who?: string[]): void {
+  const exit = isExit(s);
+  for (const u of s.units) {
+    if (u.side !== 'ally' || !onBoard(u) || !exit(u.pos)) continue;
+    if (who && !who.includes(u.id)) continue;
+    if (u.carrying) {
+      const carried = getUnit(s, u.carrying);
+      carried.carriedBy = null;
+      u.carrying = null;
+      goAway(c, carried, 'escaped');
+    }
+    goAway(c, u, 'escaped');
+  }
+}
+
+/** 아군 중 쓰러진 사람(지켜야 할 사람이 아니어도) */
+const fallenAlly = (s: BattleState): Unit | undefined => s.units.find((u) => u.side === 'ally' && u.gone === 'ko');
+
+/** 제압된 적: 판에서 사라졌거나(물러남 · 빠짐) 묶여 있다. 넘어진 것만으로는 곧 일어난다 */
+const subdued = (u: Unit): boolean => !!u.gone || u.bound > 0;
+
+/** 회색 광석 짐마차 둘레 1칸(대각선 포함) */
+export const nearGrey = (s: BattleState, p: Pos): boolean =>
+  s.props.some((o) => o.kind === 'orecart' && Math.abs(o.pos.x - p.x) <= 1 && Math.abs(o.pos.y - p.y) <= 1);
+
+const escort = (id: string, pos: Pos, shape: 'melee' | 'lunge' | 'sweep' = 'melee'): UnitSpec =>
+  foe({ id, name: '짐마차 호위', token: 'escort', color: '#8a7a64', pos, hp: 6, move: 3, skills: [], maxMorale: 5, ai: { shape, dmg: 1 } });
+
+/**
+ * B06 「진창의 짐마차」(26장, 큰 판 첫 판): 짐마차 행렬이 지나는 숲길. 바퀴가 진창에 빠진 짐마차에 호위 셋이 몰려 있다.
+ * 회색 광석 짐마차 둘레 1칸에서 차례를 마친 소엔은 체력 -1(원작 「가까이 가면 저도 다시—」). 3턴째 다른 호위 조 둘이 온다(샘의 단검이 빛난다).
+ * extra.skill = 장갑 기술(13장) · extra.drill = 막간 「사흘의 준비」에서 장갑 연습을 했다(차일 이동 +1)
+ */
+const B06: MapDef = {
+  id: 'B06',
+  name: '진창의 짐마차',
+  kind: 'breakthrough',
+  place: '26장 · 짐마차가 지나는 숲길',
+  backdrop: 'bg.cart_road',
+  bgm: 'battle',
+  objective: '호위를 모두 제압한다(물리치거나 · 묶어 둔다). 3턴째 다른 호위 조가 온다 — 소엔은 회색 광석 짐마차 곁에서 차례를 마치면 상한다',
+  rows: [
+    ',,H,,,,,,H,,', //
+    ',,,,,,,,,,,,',
+    ',..........,',
+    '......K...K.',
+    '.....~~W....',
+    ',..........,',
+    ',,,H,,,,,,,,',
+    ',,,,,,,,,,H,',
+  ],
+  units: (extra) => {
+    const drill = (extra.drill ?? 0) === 1;
+    return [
+      { ...chail({ x: 6, y: 0 }, ['push', 'throw', 'raise', ...gloveSkill(extra), 'ult']), move: drill ? 4 : 3 },
+      soenAlly({ x: 1, y: 1 }, ['roots', 'heal']),
+      dwik({ x: 4, y: 1 }, 6),
+      eirisAlly({ x: 9, y: 1 }, ['shoot', 'roll']),
+      samAlly({ x: 3, y: 0 }),
+      grAlly({ x: 7, y: 1 }),
+      escort('escort1', { x: 5, y: 3 }),
+      escort('escort2', { x: 7, y: 3 }, 'sweep'),
+      escort('escort3', { x: 6, y: 2 }),
+    ];
+  },
+  waves: [{ round: 3, units: [escort('escort4', { x: 11, y: 4 }, 'lunge'), escort('escort5', { x: 11, y: 2 })] }],
+  maxRounds: 7,
+  items: { chance: 0.3, pool: ['rope', 'crowbar'] },
+  results: { 1: '호위를 모두 제압함' },
+  hints: [
+    {
+      text: '판이 화면보다 크다. 빈 곳을 끌어서 옮기고, 두 손가락으로 벌리거나 오므려 확대 · 축소한다. 말을 고르면 그쪽으로 화면이 따라간다.',
+      done: (s) => s.round >= 2,
+    },
+    {
+      text: '진창 곁의 수레바퀴를 밀면 막힐 때까지 굴러가 처음 닿는 호위를 넘어뜨린다. 그르의 「짓누르기」는 넘어진 호위를 깔아 묶는다.',
+      done: (s) => s.units.some((u) => u.side === 'enemy' && u.bound > 0),
+    },
+    {
+      text: '회색 광석 짐마차 둘레(대각선 포함 1칸)에서 차례를 마친 소엔은 체력이 1 준다. 소엔은 멀리서 「뿌리 묶기」로 돕게 하자.',
+      done: () => false,
+    },
+  ],
+  progress: (s) => {
+    const foes = s.units.filter((u) => u.side === 'enemy');
+    const total = foes.length + (s.wavesLeft.length ? 2 : 0);
+    return `제압한 호위 ${foes.filter(subdued).length} / ${total} · ${Math.max(0, 7 - s.round + 1)}턴 남음${s.wavesLeft.length ? ' · 샘의 단검이 옅게 빛난다' : ''}`;
+  },
+  challenges: [
+    { text: '5턴 안에', ok: (s) => s.round <= 5 },
+    { text: '소엔이 회색에 한 번도 닿지 않게', ok: (s) => !(s.flags?.grey ?? 0) },
+  ],
+  check: (s, when, c) => {
+    if (when === 'playerEnd') {
+      const soen = getUnit(s, 'soen');
+      if (onBoard(soen) && nearGrey(s, soen.pos)) {
+        s.flags = { ...s.flags, grey: (s.flags?.grey ?? 0) + 1 };
+        c.emit({ t: 'text', at: { ...soen.pos }, text: '회색 광석 — 빛이 흐려진다', color: '#b8b8c4' });
+        damage(c, soen, 1);
+        if (soen.gone) return { win: false, code: 0, title: '소엔의 빛이 꺼져 간다', text: '회색 광석 곁에 너무 오래 있었다. 처음부터 다시 해 보자.' };
+      }
+      if (!s.wavesLeft.length && s.units.filter((u) => u.side === 'enemy').every(subdued)) {
+        return {
+          win: true,
+          code: 1,
+          title: '짧지만 빈틈없이',
+          text: '마지막 호위가 진창 바닥에 깔렸다. 숲이 다시 고요해졌다. 소엔은 짐마차에서 가장 먼 자리에 서 있었다.',
+        };
+      }
+    }
+    if (when === 'roundEnd' && s.round >= 7) {
+      return { win: false, code: 0, title: '행렬이 다시 움직인다', text: '7턴 안에 호위를 제압하지 못했다. 처음부터 다시 해 보자.' };
+    }
+    return null;
+  },
+};
+
+const guard = (id: string, pos: Pos, shape: 'melee' | 'lunge' = 'melee'): UnitSpec =>
+  foe({ id, name: '광장 경비', token: 'soldier', color: '#8f9aa8', pos, hp: 4, move: 2, skills: [], maxMorale: 3, ai: { shape, dmg: 1 } });
+
+/** B07 의 판. G = 단상 곁 수문(카르단 외전을 봤으면 출구, 아니면 돌바닥) */
+const B07_ROWS = [
+  '###::::::###', //
+  '#::MAA::M::#',
+  'E:M:AA:::M:E',
+  'E::G:::::::E',
+  '#MM::::::MM#',
+  '#:::M::M:::#',
+  '#:::::::::M#',
+  '#M:MM::MM::#',
+  '#::::::::::#',
+  '####EEEE####',
+];
+
+/**
+ * B07 「광장의 그늘」(만약 · 20장 우회 갈래, 큰 판 · 빠져나가기): 인정식 광장. 군중 칸은 지나갈 수 없다(밀면 한 칸 물러선다).
+ * 경비가 사방에서 모여든다. 다섯이 모두 골목 출구(초록 칸)로 빠져나가면 이긴다.
+ * extra.key = 카르단 외전을 봤다: 단상 곁의 수문(남쪽 쇠살대)도 출구가 된다.
+ */
+const B07: MapDef = {
+  id: 'B07',
+  name: '광장의 그늘',
+  kind: 'puzzle',
+  place: '만약 · 자플랜 인정식 광장',
+  backdrop: 'bg.zaflan_plaza',
+  bgm: 'tension',
+  objective: '다섯이 모두 출구(초록 칸)로 빠져나간다. 6턴 — 한 사람이라도 붙잡히면 진다',
+  rows: (extra) => B07_ROWS.map((r) => r.replace('G', (extra.key ?? 0) === 1 ? 'E' : ':')),
+  units: (extra) => [
+    chail({ x: 6, y: 3 }, ['push', 'throw', 'raise', 'carry', 'drop', ...gloveSkill(extra)]),
+    { ...soenAlly({ x: 5, y: 5 }, ['roots', 'heal']), carryable: true },
+    dwik({ x: 6, y: 5 }, 6),
+    eirisAlly({ x: 4, y: 6 }, ['shoot', 'tow']),
+    samAlly({ x: 7, y: 6 }, { carryable: true }),
+    guard('guard1', { x: 3, y: 2 }),
+    guard('guard2', { x: 8, y: 2 }, 'lunge'),
+    guard('guard3', { x: 5, y: 8 }),
+    guard('guard4', { x: 6, y: 8 }),
+  ],
+  waves: [{ round: 2, units: [guard('guard5', { x: 1, y: 3 }), guard('guard6', { x: 10, y: 3 }, 'lunge')] }],
+  maxRounds: 6,
+  results: { 1: '다섯이 광장을 빠져나감' },
+  hints: [
+    {
+      text: '다섯이 모두 초록 칸에 들어서야 한다. 군중은 지나갈 수 없지만, 차일이 밀면 한 칸 물러선다. 차일은 소엔을, 에이리스는 밧줄로 샘 · 소엔을 끌 수 있다.',
+      done: (s) => s.units.some((u) => u.side === 'ally' && u.gone === 'escaped'),
+    },
+    {
+      text: '경비가 출구 쪽으로 모여든다. 먼저 빠져나갈 길을 정하고, 길목의 경비를 밀어내자.',
+      done: () => false,
+    },
+  ],
+  progress: (s) => {
+    const out = s.units.filter((u) => u.side === 'ally' && u.gone === 'escaped').length;
+    return `빠져나간 사람 ${out} / 5 · ${Math.max(0, 6 - s.round + 1)}턴 남음`;
+  },
+  challenges: [
+    { text: '5턴 안에', ok: (s) => s.round <= 5 },
+    { text: '아군 피해 3 이하', ok: (s) => s.stats.allyDamage <= 3 },
+  ],
+  check: (s, when, c) => {
+    if (when === 'action') escapeOnExits(s, c);
+    const fallen = fallenAlly(s);
+    if (fallen) return { win: false, code: 0, title: `${josa(fallen.name, '이')} 붙잡혔다`, text: '경비들이 사슬을 끌고 다가왔다. 처음부터 다시 해 보자.' };
+    if (s.units.filter((u) => u.side === 'ally').every((u) => u.gone === 'escaped')) {
+      return { win: true, code: 1, title: '광장을 빠져나왔다', text: '골목의 그늘이 다섯을 삼켰다. 등 뒤에서 종이 울리고, 단상 위의 빛은 이미 떨어진 뒤였다.' };
+    }
+    if (when === 'roundEnd' && s.round >= 6) return { win: false, code: 0, title: '광장이 닫혔다', text: '6턴 안에 다섯이 빠져나가지 못했다. 처음부터 다시 해 보자.' };
+    return null;
+  },
+};
+
+const patrol = (id: string, pos: Pos, shape: 'melee' | 'lunge' | 'sweep'): UnitSpec =>
+  foe({ id, name: '카르소 순찰병', token: 'soldier', color: '#7d6f62', pos, hp: 6, move: 3, skills: [], maxMorale: 7, ai: { shape, dmg: 1 } });
+
+/**
+ * B08 「돌아온 발소리」(만약 · 28장 우회 갈래, 버티기): 카르소 가는 산길. 아서를 돌려보낸 다섯이 순찰대 넷에 둘러싸인다.
+ * 4턴을 아무도 쓰러지지 않고 버티면 이긴다(대본: 멀리서 따라오던 아서가 막아선다). 순찰병의 버팀을 다 꺾어도 이긴다.
+ */
+const B08: MapDef = {
+  id: 'B08',
+  name: '돌아온 발소리',
+  kind: 'breakthrough',
+  place: '만약 · 카르소 가는 산길',
+  backdrop: 'bg.mountain_path',
+  bgm: 'battle',
+  objective: '4턴을 버틴다 — 한 사람이라도 쓰러지면 진다',
+  rows: [
+    '##,..,##', //
+    '#,,.R,,#',
+    ',,..,,,,',
+    ',R.,,.R,',
+    ',,,.,,,,',
+    ',,,,.R,,',
+    '#,,..,,#',
+    '##,..,##',
+  ],
+  units: (extra) => [
+    chail({ x: 3, y: 3 }, ['push', 'throw', 'raise', ...gloveSkill(extra), 'ult']),
+    soenAlly({ x: 4, y: 3 }, ['roots', 'heal']),
+    dwik({ x: 3, y: 4 }, 6),
+    eirisAlly({ x: 4, y: 4 }, ['shoot', 'roll']),
+    samAlly({ x: 2, y: 4 }),
+    patrol('patrol1', { x: 3, y: 0 }, 'melee'),
+    patrol('patrol2', { x: 6, y: 1 }, 'lunge'),
+    patrol('patrol3', { x: 2, y: 7 }, 'sweep'),
+    patrol('patrol4', { x: 5, y: 7 }, 'melee'),
+  ],
+  maxRounds: 4,
+  results: { 1: '아서가 막아설 때까지 버팀' },
+  hints: [
+    {
+      text: '이기려 하지 말고 버티자. 넘어진 순찰병은 그 턴에 치지 못한다. 쓰러질 것 같은 동료는 붉은 칸에서 빼내고, 소엔의 치유로 채운다.',
+      done: (s) => s.round >= 3,
+    },
+  ],
+  progress: (s) => `버틸 턴 ${Math.max(0, 4 - s.round + 1)} · 남은 순찰병 ${enemies(s).length}`,
+  challenges: [
+    { text: '아군 피해 4 이하', ok: (s) => s.stats.allyDamage <= 4 },
+    { text: '순찰병 둘 이상을 물리치기', ok: (s) => s.units.filter((u) => u.side === 'enemy' && u.gone).length >= 2 },
+  ],
+  check: (s, when) => {
+    const fallen = fallenAlly(s);
+    if (fallen) return { win: false, code: 0, title: `${josa(fallen.name, '이')} 쓰러졌다`, text: '산길이 너무 좁았다. 처음부터 다시 해 보자.' };
+    if (!enemies(s).length || (when === 'roundEnd' && s.round >= 4)) {
+      return { win: true, code: 1, title: '버텨 냈다', text: '등 뒤에서 낯익은 쇳소리가 났다. 낡은 갑옷이 순찰대 앞을 막아섰다.' };
+    }
+    return null;
+  },
+};
+
+/** B02 와 같은 광장(외전에서는 정령 쪽에서 본다) */
+const SQUARE_ROWS = [
+  'nN....Nn', //
+  '........',
+  '........',
+  '.W..o.B.',
+  '........',
+  '........',
+  '........',
+  '#..C...#',
+];
+
+/**
+ * S01 「네 개의 빛」(소엔 외전 1장, 돌파전): 5장의 광장을 정령 넷의 눈으로. 6턴 안에 용사 넷의 버팀을 꺾는다.
+ * 2턴째 천에 감긴 칼(칠 수 없음)이 지나가며 사라이 · 도린 · 페이의 최대 체력이 1 준다(용사 4장의 같은 장면, 낫지 않는 상처의 시작).
+ */
+const S01: MapDef = {
+  id: 'S01',
+  name: '네 개의 빛',
+  kind: 'breakthrough',
+  place: '소엔 외전 · 정령 마을 광장',
+  backdrop: 'bg.village_square',
+  bgm: 'battle',
+  objective: '6턴 안에 용사 넷의 버팀을 모두 꺾는다. 2턴째 천에 감긴 칼이 지나간다 — 칠 수 없고, 막을 수도 없다',
+  rows: SQUARE_ROWS,
+  units: () => [
+    soenAlly({ x: 3, y: 6 }, ['wind', 'heal']),
+    { id: 'sarai', name: '사라이', side: 'ally', token: 'sarai', color: '#b9dcd2', pos: { x: 2, y: 4 }, hp: 4, move: 3, skills: ['whip', 'bind', 'heal'] },
+    { id: 'dorin', name: '도린', side: 'ally', token: 'dorin', color: '#b99566', pos: { x: 5, y: 5 }, hp: 5, move: 2, skills: ['roots', 'thicket'] },
+    { id: 'pei', name: '페이', side: 'ally', token: 'pei', color: '#8c93d8', pos: { x: 6, y: 5 }, hp: 3, move: 4, skills: ['pull', 'birds'] },
+    foe({ id: 'mane', name: '갈기 문장', token: 'hero_mane', color: '#d9b45b', pos: { x: 2, y: 1 }, hp: 7, move: 3, skills: [], maxMorale: 6, ai: { shape: 'sweep', dmg: 1, targets: ['sarai'] } }),
+    foe({ id: 'hawk', name: '매 문장', token: 'hero_hawk', color: '#9fb6c9', pos: { x: 5, y: 0 }, hp: 5, move: 3, skills: [], maxMorale: 5, ai: { shape: 'line', dmg: 1 } }),
+    foe({ id: 'wolf', name: '늑대 문장', token: 'hero_wolf', color: '#a7a39b', pos: { x: 6, y: 2 }, hp: 5, move: 4, skills: [], maxMorale: 5, ai: { shape: 'lunge', dmg: 1 } }),
+    foe({ id: 'bull', name: '황소 문장', token: 'hero_bull', color: '#b5714f', pos: { x: 4, y: 1 }, hp: 8, move: 2, skills: [], maxMorale: 6, ai: { shape: 'melee', dmg: 2 } }),
+  ],
+  waves: [{ round: 2, units: [untouchable('blade', '천에 감긴 칼', 'luka', '#9fb8d0', { x: 4, y: 7 }, 'blade')] }],
+  maxRounds: 6,
+  results: { 1: '용사들이 물러남' },
+  events: { kinds: ['fire'], chance: 0.3 },
+  hints: [
+    {
+      text: '사라이의 빛의 채찍은 공격을 흘려보내고, 도린의 뿌리와 페이의 새는 발과 눈을 묶는다. 소엔은 다친 셋을 채운다.',
+      done: (s) => s.stats.knockdowns > 0,
+    },
+    {
+      text: '천에 감긴 칼은 칠 수 없다. 2턴이 끝날 때 셋을 스치고 지나간다 — 그 뒤로 셋의 최대 체력이 1 줄어 있다.',
+      done: (s) => !!s.flags?.drained,
+    },
+  ],
+  progress: (s) => {
+    const left = enemies(s).filter((e) => !e.untouchable);
+    return `남은 용사 ${left.length} · 버팀 합계 ${left.reduce((n, e) => n + (e.morale ?? 0), 0)} · ${Math.max(0, 6 - s.round + 1)}턴 남음`;
+  },
+  challenges: [
+    { text: '5턴 안에', ok: (s) => s.round <= 5 },
+    { text: '정령이 하나도 쓰러지지 않게', ok: (s) => !fallenAlly(s) },
+  ],
+  check: (s, when, c) => {
+    if (when === 'roundEnd' && s.round === 2 && !s.flags?.drained) {
+      s.flags = { ...s.flags, drained: 1 };
+      for (const id of ['sarai', 'dorin', 'pei']) {
+        const u = getUnit(s, id);
+        if (u.gone) continue;
+        u.maxHp = Math.max(1, u.maxHp - 1);
+        u.hp = Math.min(u.hp, u.maxHp);
+        c.emit({ t: 'text', at: { ...u.pos }, text: '잿빛 상처 — 최대 체력 -1', color: '#b8b8c4' });
+      }
+      const blade = s.units.find((u) => u.id === 'blade');
+      if (blade && !blade.gone) goAway(c, blade, 'escaped');
+    }
+    if (!enemies(s).some((e) => !e.untouchable)) {
+      return { win: true, code: 1, title: '용사들이 물러났다', text: '광장에 연기만 남았다. 소엔은 셋의 상처를 짚다가 손을 멈췄다. 빛이 그 자리에서 거꾸로 돌고 있었다.' };
+    }
+    const spirits = ['sarai', 'dorin', 'pei', 'soen'].map((id) => getUnit(s, id));
+    if (spirits.filter((u) => u.gone).length >= 2) return { win: false, code: 0, title: '빛이 둘이나 꺼졌다', text: '처음부터 다시 해 보자.' };
+    if (when === 'roundEnd' && s.round >= 6) {
+      return { win: false, code: 0, title: '광장을 지키지 못했다', text: '6턴 안에 용사들을 물리치지 못했다. 처음부터 다시 해 보자.' };
+    }
+    return null;
+  },
+};
+
+const REFUGEES = ['old', 'child', 'mother'];
+const soldier = (id: string, pos: Pos, shape: 'melee' | 'lunge' | 'sweep' = 'melee'): UnitSpec =>
+  foe({ id, name: '토벌대 병사', token: 'soldier', color: '#8f9aa8', pos, hp: 4, move: 3, skills: [], maxMorale: 3, ai: { shape, dmg: 1, targets: REFUGEES } });
+
+/**
+ * K01 「다른 마을의 방진」(카르단 외전 2장, 빼내기): 숲 너머 마족 마을. 카르단과 늙은 전사 둘이 방진을 짜고,
+ * 늙은이 · 아이 · 아이 엄마가 서쪽 숲길(초록 칸)로 빠져나갈 때까지 버틴다. 병사들은 피난민을 노린다. 3턴째 베른하르트가 온다.
+ */
+const K01: MapDef = {
+  id: 'K01',
+  name: '다른 마을의 방진',
+  kind: 'breakthrough',
+  place: '카르단 외전 · 숲 너머 마을',
+  backdrop: 'bg.border_village',
+  bgm: 'battle',
+  objective: '6턴 안에 피난민 셋을 서쪽 숲길(초록 칸)로 빼낸다. 병사들은 피난민을 노린다 — 피난민이나 카르단이 쓰러지면 진다',
+  rows: [
+    'E,,n,,,,,,', //
+    'E,,...,,,,',
+    'E,....D..,',
+    'E,........',
+    'E,....D..,',
+    'E,,...,,,,',
+    'E,,n,,,,,,',
+  ],
+  units: () => [
+    { id: 'kardan', name: '카르단', side: 'ally', token: 'kardan', color: '#c0583f', pos: { x: 6, y: 3 }, hp: 7, move: 3, skills: ['cleave', 'bash'], vip: true },
+    { id: 'warrior1', name: '늙은 전사', side: 'ally', token: 'elder_war', color: '#c48b6a', pos: { x: 6, y: 1 }, hp: 4, move: 2, skills: ['spear', 'bash'] },
+    { id: 'warrior2', name: '늙은 전사', side: 'ally', token: 'demon_guard', color: '#a87a5c', pos: { x: 6, y: 5 }, hp: 4, move: 2, skills: ['spear', 'bash'] },
+    { id: 'old', name: '늙은이', side: 'ally', token: 'refugee_old', color: '#b0a08a', pos: { x: 4, y: 2 }, hp: 2, move: 1, skills: [] },
+    { id: 'child', name: '아이', side: 'ally', token: 'refugee_child', color: '#d8c08a', pos: { x: 3, y: 3 }, hp: 2, move: 2, skills: [] },
+    { id: 'mother', name: '아이 엄마', side: 'ally', token: 'refugee_mother', color: '#c09a8a', pos: { x: 4, y: 4 }, hp: 3, move: 2, skills: [] },
+    soldier('soldier1', { x: 9, y: 1 }),
+    soldier('soldier2', { x: 9, y: 5 }, 'lunge'),
+  ],
+  waves: [
+    { round: 2, units: [soldier('soldier3', { x: 9, y: 0 }), soldier('soldier4', { x: 9, y: 6 }, 'sweep')] },
+    {
+      round: 3,
+      units: [
+        foe({ id: 'bernhard', name: '베른하르트', token: 'bernhard', color: '#6f7f99', pos: { x: 9, y: 3 }, hp: 9, move: 3, skills: [], maxMorale: 9, ai: { shape: 'sweep', dmg: 2, targets: ['kardan'] } }),
+        soldier('soldier5', { x: 9, y: 2 }),
+      ],
+    },
+  ],
+  maxRounds: 6,
+  results: { 1: '피난민이 모두 빠져나감' },
+  hints: [
+    {
+      text: '피난민은 싸우지 못하고 걷기만 한다. 서쪽 초록 칸에 들어서면 빠져나간다. 카르단과 전사들은 병사가 피난민에게 닿지 못하게 막자.',
+      done: (s) => REFUGEES.some((id) => getUnit(s, id).gone === 'escaped'),
+    },
+    {
+      text: '「방패 밀치기」로 밀어 부딪히면 넘어진다. 넘어진 병사는 그 턴에 치지 못한다.',
+      done: () => false,
+    },
+  ],
+  progress: (s) => {
+    const out = REFUGEES.filter((id) => getUnit(s, id).gone === 'escaped').length;
+    return `빠져나간 피난민 ${out} / 3 · ${Math.max(0, 6 - s.round + 1)}턴 남음${s.wavesLeft.length ? '' : ' · 베른하르트'}`;
+  },
+  challenges: [
+    { text: '5턴 안에', ok: (s) => s.round <= 5 },
+    { text: '전사가 하나도 쓰러지지 않게', ok: (s) => !fallenAlly(s) },
+  ],
+  check: (s, when, c) => {
+    if (when === 'action') escapeOnExits(s, c, REFUGEES);
+    const lost = REFUGEES.map((id) => getUnit(s, id)).find((u) => u.gone === 'ko');
+    if (lost) return { win: false, code: 0, title: `${josa(lost.name, '이')} 쓰러졌다`, text: '방진이 뚫렸다. 처음부터 다시 해 보자.' };
+    if (REFUGEES.every((id) => getUnit(s, id).gone === 'escaped')) {
+      return { win: true, code: 1, title: '마지막 사람이 숲으로 사라졌다', text: '카르단은 뒤를 돌아보지 않았다. 앞에는 쌍두 매의 깃발과, 처음 보는 기사가 서 있었다.' };
+    }
+    if (when === 'roundEnd' && s.round >= 6) return { win: false, code: 0, title: '숲길이 막혔다', text: '6턴 안에 피난민을 다 빼내지 못했다. 처음부터 다시 해 보자.' };
+    return null;
+  },
+};
+
+export const BATTLES: Record<string, MapDef> = { T01, B01, B02, T02, B03, B04, B05, T03, H01, H02, H03, H04, B06, B07, B08, S01, K01 };
 
 export function isBattleId(id: string): boolean {
   return id in BATTLES;

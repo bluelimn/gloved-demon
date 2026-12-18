@@ -29,7 +29,8 @@ export interface MapDef {
   backdrop: string;
   bgm: string;
   objective: string;
-  rows: string[];
+  /** 칸 글자들. 대본에서 넘어온 값에 따라 판이 달라지면 함수로(B07: 카르단 외전을 봤으면 수문이 출구) */
+  rows: string[] | ((extra: Record<string, number>) => string[]);
   units: (extra: Record<string, number>) => UnitSpec[];
   /** 이 턴까지 끝내야 한다(돌파전) */
   maxRounds?: number;
@@ -106,11 +107,20 @@ export const LEGEND: Record<string, Cell> = {
   N: { terrain: 'ground', mark: 'tent', prop: 'tent' },
   U: { terrain: 'stone', prop: 'pulley' },
   h: { terrain: 'stone', mark: 'hook' },
+  K: { terrain: 'ground', prop: 'orecart' },
+  M: { terrain: 'stone', prop: 'crowd' },
+  A: { terrain: 'stone', prop: 'dais' },
 };
 
+/** 이 판의 칸 글자들(대본 값에 따라 달라질 수 있다) */
+export function mapRows(map: MapDef, extra: Record<string, number> = {}): string[] {
+  return typeof map.rows === 'function' ? map.rows(extra) : map.rows;
+}
+
 export function createState(map: MapDef, opts: BattleOptions): BattleState {
-  const h = map.rows.length;
-  const w = map.rows[0].length;
+  const rows = mapRows(map, opts.extra);
+  const h = rows.length;
+  const w = rows[0].length;
   const s: BattleState = {
     mapId: map.id,
     kind: map.kind,
@@ -137,11 +147,12 @@ export function createState(map: MapDef, opts: BattleOptions): BattleState {
     stones: [],
     downTurns: map.stayDown?.[opts.difficulty] ?? 1,
     hideIntentsUntil: map.hideIntents?.(opts.extra ?? {}) ?? 0,
+    flags: {},
     stats: { maxChain: 0, allyDamage: 0, knockdowns: 0, fell: 0, slain: 0, spared: 0, cutFleeing: 0, undos: 0 },
     result: null,
     nextPropId: 1,
   };
-  map.rows.forEach((row, y) => {
+  rows.forEach((row, y) => {
     if (row.length !== w) throw new Error(`${map.id}: ${y}번째 줄 길이가 다르다`);
     [...row].forEach((ch, x) => {
       const cell = LEGEND[ch];
@@ -422,9 +433,11 @@ export class Battle {
     this.s.items = this.s.items.filter((i) => !this.s.props.some((o) => same(o.pos, i.pos)));
     if (this.done) return;
     const lost = this.s.units.find((u) => u.side === 'ally' && u.vip && u.gone === 'ko');
+    // 빠져나간 사람이 있으면(B07 · K01) 판이 정한다
+    const wiped = !allies(this.s).length && !this.s.units.some((u) => u.side === 'ally' && u.gone === 'escaped');
     const result: BattleResult | null = lost
       ? { win: false, code: 0, title: `${josa(lost.name, '이')} 쓰러졌다`, text: '처음부터 다시 해 보자.' }
-      : !allies(this.s).length
+      : wiped
         ? { win: false, code: 0, title: '모두 쓰러졌다', text: '처음부터 다시 해 보자.' }
         : this.map.check(this.s, when, c);
     if (!result) return;

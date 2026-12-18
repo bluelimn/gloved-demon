@@ -6,7 +6,7 @@ import { onBoard, posKey, propAt, same, unitAt } from '../battle/board';
 import { BATTLES } from '../battle/maps';
 import { LUCK } from '../battle/rules';
 import { SKILLS, type Target } from '../battle/skills';
-import { ITEMS, PROPS, type AttackShape, type Fx, type Intent, type Pos, type SkillId, type Unit } from '../battle/types';
+import { ITEMS, PROPS, type AttackShape, type Fx, type Intent, type Pos, type PropKind, type SkillId, type Unit } from '../battle/types';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { recordBattle, starText } from '../game/bookshelf';
 import { DIFFICULTY_NAMES, ENEMY_PACE, fxOn, getOptions, setOptions } from '../options';
@@ -90,9 +90,17 @@ const SKILL_ICONS: Partial<Record<SkillId, string>> = {
   trap: 'icon.sk_trap',
   firstaid: 'icon.sk_firstaid',
   shove: 'icon.push',
+  pin: 'icon.push',
 };
 
 type Mode = 'busy' | 'idle' | 'unit' | 'target' | 'target2' | 'confirm' | 'done';
+
+/** 칸을 탭했을 때 따로 설명하는 사물(3막 전반) */
+const PROP_NOTE: Partial<Record<PropKind, string>> = {
+  orecart: '광석 짐마차: 짙은 회색 광석이 실려 있다. 둘레 1칸(대각선 포함)에서 차례를 마친 소엔은 체력이 1 준다.',
+  crowd: '군중: 지나갈 수 없다. 차일이 밀면 한 칸 물러선다.',
+  dais: '단상: 지나갈 수 없다.',
+};
 
 interface UnitView {
   root: Phaser.GameObjects.Container;
@@ -1097,13 +1105,18 @@ export class BattleScene extends Phaser.Scene {
     const item = s.items.find((i) => same(i.pos, p));
     const mark = this.battle.markAt(p);
     const what = o
-      ? `${PROPS[o.kind].name}${o.raised ? '(세운 막이)' : ''}: 버팀 ${o.hp}. ${PROPS[o.kind].rolls ? '밀면 굴러간다.' : PROPS[o.kind].lift ? '들어서 던지거나 세울 수 있다.' : '움직이기 어렵다.'}`
+      ? (PROP_NOTE[o.kind] ??
+        `${PROPS[o.kind].name}${o.raised ? '(세운 막이)' : ''}: 버팀 ${o.hp}. ${PROPS[o.kind].rolls ? '밀면 굴러간다.' : PROPS[o.kind].lift ? '들어서 던지거나 세울 수 있다.' : '움직이기 어렵다.'}`)
       : item
         ? `${ITEMS[item.kind].name}: 이 칸에 서면 줍는다. ${SKILLS[ITEMS[item.kind].skill].desc}`
         : mark === 'exit'
           ? this.battle.s.flee
             ? '출구: 달아나는 적이 여기에 서면 다음 턴에 빠져나간다.'
-            : '탈출 칸: 소엔이 여기에 들어서면 빠져나간다.'
+            : this.battle.map.id === 'B01'
+              ? '탈출 칸: 소엔이 여기에 들어서면 빠져나간다.'
+              : this.battle.map.id === 'K01'
+                ? '서쪽 숲길: 피난민이 여기에 들어서면 빠져나간다.'
+                : '출구: 여기에 들어서면 빠져나간다(업힌 사람도 함께).'
           : mark === 'target'
             ? this.battle.map.id === 'T01'
               ? '할당 자리: 여기에 통나무를 옮긴다.'
@@ -1120,6 +1133,8 @@ export class BattleScene extends Phaser.Scene {
     if (!this.alive) return;
     this.sync();
     if (this.battle.done) return this.showResult();
+    // 출구로 빠져나간 사람(B07 · K01)은 더 할 일이 없다
+    if (this.battle.unit(id).gone) return this.toIdle(false);
     this.mode = 'unit';
     this.sync();
   }

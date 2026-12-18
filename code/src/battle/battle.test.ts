@@ -443,6 +443,89 @@ describe('용사 1막 전투판', () => {
   });
 });
 
+describe('차일 3막 전반 · 외전 전투판(B06 · B07 · B08 · S01 · K01)', () => {
+  it('그르의 짓누르기: 넘어진 적은 깔아 묶고(1 피해), 서 있는 적은 1칸 민다', () => {
+    const map = mini(['....', '....'], [ally('gr', P(1, 0), ['pin']), foe('a', P(2, 0)), foe('b', P(1, 1))]);
+    const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+    b.unit('b').down = true;
+    b.act('gr', 'pin', P(1, 1));
+    expect(b.unit('b').bound).toBe(1);
+    expect(b.unit('b').hp).toBeLessThan(5);
+    const c = new Battle(map, { difficulty: 'normal', seed: 1 });
+    c.act('gr', 'pin', P(2, 0));
+    expect(c.unit('a').pos).toEqual(P(3, 0));
+  });
+
+  it('B06: 회색 광석 짐마차 곁에서 차례를 마친 소엔은 상하고, 장갑 연습을 했으면 차일이 한 칸 더 간다', () => {
+    expect(new Battle(BATTLES.B06, { difficulty: 'normal', seed: 1, extra: { drill: 1 } }).unit('chail').move).toBe(4);
+    expect(new Battle(BATTLES.B06, { difficulty: 'normal', seed: 1 }).unit('chail').move).toBe(3);
+    const b = new Battle(BATTLES.B06, { difficulty: 'story', seed: 1 });
+    b.unit('soen').pos = P(5, 2);
+    const fx = b.endTurn();
+    expect(b.s.flags?.grey).toBe(1);
+    expect(fx.some((f) => f.t === 'text' && f.text.includes('회색'))).toBe(true);
+    expect(b.unit('soen').hp).toBeLessThan(3);
+  });
+
+  it('B06: 3턴째 오는 호위 조까지 모두 제압하면 이긴다(큰 판 12×8)', { timeout: 60000 }, () => {
+    for (const seed of [1, 2]) {
+      const b = botPlay(new Battle(BATTLES.B06, { difficulty: 'normal', seed, extra: { skill: seed } }), 8);
+      expect(b.s.result, renderAscii(b.s)).toMatchObject({ win: true, code: 1 });
+      expect(b.s.round).toBeGreaterThanOrEqual(3);
+      expect(b.s.w).toBe(12);
+    }
+  });
+
+  it('B07: 다섯이 출구로 빠져나가면 이긴다. 카르단 외전을 봤으면 단상 곁 수문도 출구다', { timeout: 60000 }, () => {
+    expect(new Battle(BATTLES.B07, { difficulty: 'normal', seed: 1 }).markAt(P(3, 3))).toBeNull();
+    const b = new Battle(BATTLES.B07, { difficulty: 'normal', seed: 1, extra: { key: 1 } });
+    expect(b.markAt(P(3, 3))).toBe('exit');
+    // 첫 턴에는 경비 하나가 수문 곁으로 다가와 길을 막는다. 곁에서 들어서면 빠져나가고, 판은 이어진다
+    b.unit('chail').pos = P(3, 4);
+    b.move('chail', P(3, 3));
+    expect(b.unit('chail').gone).toBe('escaped');
+    expect(b.done).toBe(false);
+    for (const key of [0, 1]) {
+      for (const seed of [1, 2]) {
+        const won = botPlay(new Battle(BATTLES.B07, { difficulty: 'normal', seed, extra: { key, skill: 1 } }), 7);
+        expect(won.s.result, `수문 ${key} 씨앗 ${seed}\n${renderAscii(won.s)}`).toMatchObject({ win: true, code: 1 });
+      }
+    }
+  });
+
+  it('B08: 넷에 둘러싸여도 4턴을 버틴다', { timeout: 60000 }, () => {
+    for (const seed of [1, 2]) {
+      const b = botPlay(new Battle(BATTLES.B08, { difficulty: 'normal', seed, extra: { skill: 1 } }), 5);
+      expect(b.s.result, renderAscii(b.s)).toMatchObject({ win: true, code: 1 });
+    }
+  });
+
+  it('S01: 2턴이 끝날 때 천에 감긴 칼이 지나가며 셋의 최대 체력이 1 준다(소엔은 그대로)', { timeout: 60000 }, () => {
+    const b = new Battle(BATTLES.S01, { difficulty: 'story', seed: 1 });
+    for (let r = 0; r < 2; r++) {
+      for (const u of b.ready()) b.wait(u.id);
+      b.endTurn();
+    }
+    expect([b.unit('sarai').maxHp, b.unit('dorin').maxHp, b.unit('pei').maxHp, b.unit('soen').maxHp]).toEqual([3, 4, 2, 3]);
+    expect(b.unit('blade').gone).toBe('escaped');
+    for (const seed of [1, 2]) {
+      const won = botPlay(new Battle(BATTLES.S01, { difficulty: 'normal', seed }), 7);
+      expect(won.s.result, renderAscii(won.s)).toMatchObject({ win: true, code: 1 });
+    }
+  });
+
+  it('K01: 피난민 셋을 서쪽 숲길로 빼내면 이기고, 손을 놓으면 진다', { timeout: 60000 }, () => {
+    for (const seed of [1, 2]) {
+      const b = botPlay(new Battle(BATTLES.K01, { difficulty: 'normal', seed }), 7);
+      expect(b.s.result, renderAscii(b.s)).toMatchObject({ win: true, code: 1 });
+      expect(b.unit('kardan').gone).toBeNull();
+    }
+    const idle = new Battle(BATTLES.K01, { difficulty: 'normal', seed: 1 });
+    for (let r = 0; r < 7 && !idle.done; r++) idle.endTurn();
+    expect(idle.s.result).toMatchObject({ win: false });
+  });
+});
+
 describe('시험판 전투판', () => {
   it('T01: 밀기 · 던지기 · 세우기로 4턴 만에 통나무 셋을 옮긴다', () => {
     const b = new Battle(BATTLES.T01, { difficulty: 'normal', seed: 1 });

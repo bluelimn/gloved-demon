@@ -1,5 +1,6 @@
 import { dist, getUnit, markAt, propAt, unitAt } from './board';
 import { Battle } from './battle';
+import { nearGrey } from './maps';
 import type { BattleState, Pos, SkillId } from './types';
 
 /**
@@ -98,6 +99,35 @@ export function evaluate(s: BattleState): number {
     for (const u of s.units) {
       if (u.side !== 'ally' || u.gone || u.tied) continue;
       if (tied.length) v -= Math.min(...tied.map((t) => dist(t.pos, u.pos))) * 6;
+    }
+  }
+  if ((s.mapId === 'B06' || s.mapId === 'S01') && foes.length) {
+    // 돌파전: 남은 적에게 다가간다. B06 의 소엔은 회색 광석 짐마차 곁을 피한다
+    for (const u of s.units) {
+      if (u.side !== 'ally' || u.gone || u.id === 'soen') continue;
+      const live = foes.filter((e) => !e.untouchable);
+      if (live.length) v -= Math.min(...live.map((e) => dist(u.pos, e.pos))) * 1.5;
+    }
+    const soen = s.units.find((u) => u.id === 'soen');
+    if (s.mapId === 'B06' && soen && !soen.gone && nearGrey(s, soen.pos)) v -= 60;
+    if (s.mapId === 'B06') v += s.units.filter((u) => u.side === 'enemy' && !u.gone && (u.bound > 0 || u.down)).length * 10;
+  }
+  if (s.mapId === 'B07' || s.mapId === 'K01') {
+    // 빠져나가기: 빠져나간 사람은 크게, 남은 사람은 가장 가까운 출구까지의 거리만큼 뺀다(B07 은 다섯 모두 · K01 은 피난민만)
+    const exits: Pos[] = [];
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (markAt(s, { x, y }) === 'exit') exits.push({ x, y });
+    const runners = s.mapId === 'K01' ? ['old', 'child', 'mother'] : null;
+    for (const u of s.units) {
+      if (u.side !== 'ally' || (runners && !runners.includes(u.id))) continue;
+      if (u.gone === 'escaped') v += 300;
+      else if (!u.gone && !u.carriedBy) v -= Math.min(...exits.map((p) => dist(u.pos, p))) * 25;
+    }
+    if (runners) {
+      // 지키는 쪽은 피난민과 병사 사이에 선다
+      for (const u of s.units) {
+        if (u.side !== 'ally' || u.gone || runners.includes(u.id) || !foes.length) continue;
+        v -= Math.min(...foes.map((e) => dist(u.pos, e.pos))) * 2;
+      }
     }
   }
   return v;

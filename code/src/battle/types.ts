@@ -18,7 +18,7 @@ export type Difficulty = 'story' | 'normal' | 'hard';
 export type BattleKind = 'tutorial' | 'puzzle' | 'breakthrough';
 export type Side = 'ally' | 'enemy';
 
-export type PropKind = 'cart' | 'log' | 'plank' | 'wheel' | 'firewood' | 'barrel' | 'rock' | 'debris' | 'bush' | 'tent' | 'pulley';
+export type PropKind = 'cart' | 'log' | 'plank' | 'wheel' | 'firewood' | 'barrel' | 'rock' | 'debris' | 'bush' | 'tent' | 'pulley' | 'orecart' | 'crowd' | 'dais';
 
 export interface PropDef {
   name: string;
@@ -45,6 +45,10 @@ export const PROPS: Record<PropKind, PropDef> = {
   bush: { name: '덤불', hp: 1, lift: false, rolls: false, pushable: false, bridge: false },
   tent: { name: '무너진 천막', hp: 2, lift: false, rolls: false, pushable: false, bridge: false },
   pulley: { name: '도르래', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  // 3막 전반: 회색 광석 짐마차(B06, 곁에서 차례를 마친 소엔이 상한다) · 인정식 군중(B07, 밀면 물러선다) · 단상(B07)
+  orecart: { name: '광석 짐마차', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  crowd: { name: '군중', hp: 99, lift: false, rolls: false, pushable: true, bridge: false },
+  dais: { name: '단상', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
 };
 
 export interface Prop {
@@ -104,6 +108,7 @@ export type SkillId =
   | 'polesweep'
   | 'snare'
   | 'cut'
+  | 'pin'
   | 'item.pickaxe'
   | 'item.rope'
   | 'item.shovel'
@@ -133,8 +138,9 @@ export type GoneReason = 'ko' | 'retreat' | 'fell' | 'escaped';
 /**
  * 판을 뒤집는 상대(설계서 6.13 · 6.14, 용사 루트): 원작에서 살아남는 이들이라 칠 수 없고, 차례마다 판을 흔든다.
  * chail 수레 · 바퀴 · 밧줄, soen 뿌리를 다시 키움, dorin 발을 묶는 뿌리 자리, pei 그림자 새, sarai 빛의 채찍
+ * blade 잿빛 칼(S01): 예고 없이 지나가기만 한다. 무엇을 하는지는 전투판(check)이 정한다
  */
-export type GimmickKind = 'chail' | 'soen' | 'dorin' | 'pei' | 'sarai';
+export type GimmickKind = 'chail' | 'soen' | 'dorin' | 'pei' | 'sarai' | 'blade';
 
 export interface Unit {
   id: string;
@@ -281,6 +287,8 @@ export interface BattleState {
   downTurns: number;
   /** 이 턴까지는 적이 칠 칸이 보이지 않는다(설계서 6.11 「칸 숨김」, 0 = 늘 보임). 누구를 노리는지만 보인다 */
   hideIntentsUntil: number;
+  /** 전투판이 따로 세는 것(B06 회색에 닿은 수 등). 엔진은 읽지 않는다 */
+  flags?: Record<string, number>;
   stats: BattleStats;
   result: BattleResult | null;
   nextPropId: number;

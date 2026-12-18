@@ -51,6 +51,9 @@ export const PROP_ART: Partial<Record<PropKind, { key: string; scale: number }>>
   wheel: { key: 'prop.wheel', scale: 0.9 },
   firewood: { key: 'prop.log', scale: 0.62 },
   pulley: { key: 'prop.pulley', scale: 1.1 },
+  orecart: { key: 'prop.orecart', scale: 1.1 },
+  crowd: { key: 'prop.crowd', scale: 1 },
+  dais: { key: 'prop.dais', scale: 1 },
 };
 
 export const ITEM_ART: Partial<Record<ItemKind, string>> = { pickaxe: 'prop.pickaxe', rope: 'prop.rope' };
@@ -131,6 +134,39 @@ export function propPlaceholder(scene: Phaser.Scene, kind: PropKind): string {
         ctx.stroke();
         ctx.fillStyle = '#8a8a8a';
         ctx.fillRect(98, 94, 12, 14);
+        break;
+      case 'orecart':
+        // 나무 짐칸에 짙은 회색 광석, 둘레에 옅은 잿빛 기운
+        ctx.fillStyle = 'rgba(150,150,160,0.25)';
+        ctx.beginPath();
+        ctx.ellipse(64, 70, 60, 48, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#5a4128';
+        ctx.fillRect(18, 54, 92, 40);
+        for (let i = 0; i < 6; i++) blob(30 + i * 13, 50 - (i % 2) * 6, 12, 10, i % 2 ? '#55555c' : '#6d6d75');
+        ctx.fillStyle = '#2e2418';
+        ctx.beginPath();
+        ctx.arc(34, 98, 13, 0, Math.PI * 2);
+        ctx.arc(94, 98, 13, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case 'crowd':
+        // 어깨를 맞댄 사람들의 뒷모습
+        for (let i = 0; i < 4; i++) {
+          const cx = 26 + i * 25;
+          const cy = 58 + (i % 2) * 10;
+          blob(cx, cy + 30, 16, 26, i % 2 ? '#6a5a48' : '#55606a');
+          blob(cx, cy, 10, 10, '#c9a585');
+        }
+        break;
+      case 'dais':
+        ctx.fillStyle = '#8c8272';
+        ctx.fillRect(8, 40, 112, 70);
+        ctx.fillStyle = '#a89c88';
+        ctx.fillRect(8, 30, 112, 16);
+        ctx.strokeStyle = '#5e5648';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(8, 30, 112, 80);
         break;
       default:
         blob(64, 64, 44, 34, '#6b5440');

@@ -101,6 +101,7 @@ export const SKILLS: Record<SkillId, SkillMeta> = {
   polesweep: { name: '창 자루 걸기', desc: '한 줄 2칸 안의 적을 창 자루로 걸어 넘어뜨린다(피해 없음). 1턴 쉰다.', cooldown: 1 },
   snare: { name: '발 묶는 주문', desc: '3칸 안의 적은 다음 턴에 움직이지 못한다(버팀 -1). 1턴 쉰다.', cooldown: 1 },
   cut: { name: '뿌리 끊기', desc: '곁의 묶인 동료를 감은 뿌리를 한 줄 끊는다. 다 끊으면 풀려나 다음 턴부터 움직인다.' },
+  pin: { name: '짓누르기', desc: '곁의 적에게 몸을 던진다. 넘어진 적이면 깔아 묶고(1 피해, 다음 턴을 통째로 쉰다), 서 있으면 1칸 밀어낸다(부딪히면 넘어진다).' },
   'item.pickaxe': { name: '곡괭이', desc: '(주운 것, 한 번) 곁의 적을 걸어 넘어뜨리고 1 피해.' },
   'item.rope': { name: '밧줄', desc: '(주운 것, 한 번) 3칸 안 한 줄의 적을 1칸 끌어당기고 넘어뜨린다.' },
   'item.shovel': { name: '삽', desc: '(주운 것, 한 번) 곁의 적에게 흙을 끼얹어 이번 공격을 막는다.' },
@@ -297,6 +298,7 @@ export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
     case 'combo':
     case 'cleave':
     case 'shove':
+    case 'pin':
       return T(adjacent(s, here).filter((q) => !!enemyAt(s, q)));
     case 'flame':
       return T(lineEnemies(s, here, 3));
@@ -733,6 +735,18 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
         a.moved = true;
         a.acted = true;
       }
+      break;
+    }
+    case 'pin': {
+      // 원작 26장: 바퀴에 걸려 비틀거린 호위를 그르가 몸을 던져 짓눌렀다
+      if (!foe) break;
+      if (foe.down) {
+        damage(c, foe, 1, { crit: critFor(c) });
+        if (foe.gone) break;
+        foe.bound = 1;
+        c.emit({ t: 'bind', id: foe.id });
+        loseMorale(c, foe, 2);
+      } else if (d !== null) pushUnit(c, foe, d, 1);
       break;
     }
   }
