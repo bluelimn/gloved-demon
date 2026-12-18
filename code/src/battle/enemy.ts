@@ -62,15 +62,17 @@ function hits(s: BattleState, e: Unit, tiles: Pos[], target: Pos): boolean {
   return tiles.some((p) => same(p, target));
 }
 
-/** 노릴 아군: ai.targets 순서대로, 그다음 가까운 순. 업힌 사람은 업은 사람을 노린다. */
+/** 노릴 아군: ai.targets 순서대로, 그다음 가까운 순. 업힌 사람은 업은 사람을 노린다. 두건을 쓴 사람(B17)은 노리지 않는다 */
 function targetOrder(s: BattleState, e: Unit): Unit[] {
   const list: Unit[] = [];
   const add = (u: Unit | undefined) => {
     if (!u || u.gone || u.tied) return;
     const real = u.carriedBy ? getUnit(s, u.carriedBy) : u;
+    if (real.hidden) return;
     if (!list.includes(real)) list.push(real);
   };
   for (const id of e.ai?.targets ?? []) add(s.units.find((u) => u.id === id));
+  if (e.ai?.only) return list;
   const rest = allies(s)
     .filter((u) => !u.tied)
     .map((u) => (u.carriedBy ? getUnit(s, u.carriedBy) : u))
@@ -204,6 +206,32 @@ function fleeStep(c: Ctx, e: Unit): void {
 /** 묶인 동료를 감은 뿌리의 처음 수(H04). 소엔은 반쯤 끊긴 뿌리를 여기까지 다시 키운다 */
 export const ROOTS_MAX = 3;
 
+/** 장군의 명령(B16 · B17 발데릭): 전투판(maps.ts)이 등록한다. plan 은 턴 처음에 명령 하나를 정해 예고하고, exec 는 턴 끝에 그것을 일으킨다 */
+export interface Commander {
+  plan: (c: Ctx, e: Unit) => Intent | null;
+  exec: (c: Ctx, e: Unit, intent: Intent) => void;
+}
+const COMMANDERS: Record<string, Commander> = {};
+export function registerCommander(mapId: string, cmd: Commander): void {
+  COMMANDERS[mapId] = cmd;
+}
+
+/** 쇠 소리를 들은 눈 없는 것: 치지 않고 소리 난 칸 쪽으로 걷기만 한다 */
+function approach(c: Ctx, e: Unit, goal: Pos): void {
+  const s = c.s;
+  let best: Pos[] | null = null;
+  let bestScore = Infinity;
+  for (const path of reach(s, e, e.move).values()) {
+    const at = path[path.length - 1];
+    const score = floorDistance(s, at, goal) * 10 + (path.length - 1) * 0.1 + idx(s, at) * 0.001;
+    if (score < bestScore) {
+      bestScore = score;
+      best = path;
+    }
+  }
+  if (best && best.length > 1) walk(c, e, best);
+}
+
 /** 칠 수 없는 상대의 기믹(설계서 6.13 · 6.14): 차례마다 판을 흔든다. 예고는 적의 공격처럼 붉은 칸으로 보이고, 그 칸을 비우면 피할 수 있다 */
 function planGimmick(c: Ctx, e: Unit): Intent | null {
   const s = c.s;
@@ -251,12 +279,14 @@ function planGimmick(c: Ctx, e: Unit): Intent | null {
       const half = byDist(s.units.filter((u) => u.side === 'ally' && onBoard(u) && (u.tied ?? 0) > 0 && (u.tied ?? 0) < ROOTS_MAX))[0];
       return half ? mk([half.pos], 0, '뿌리가 다시 자란다 — 끊던 뿌리가 한 줄 늘어난다(이번 턴에 다 끊으면 막는다)', half, { effect: 'regrow' }) : null;
     }
-    case 'dorin': {
-      // 가장 앞선 아군(목표 쪽, 판 위쪽)의 앞 두 칸에 뿌리 자리
+    case 'dorin':
+    case 'trapper': {
+      // 가장 앞선 아군(목표 쪽, 판 위쪽)의 앞 두 칸에 뿌리 자리(덫 사냥꾼은 올가미)
       const lead = [...active].sort((a, b) => a.pos.y - b.pos.y || idx(s, a.pos) - idx(s, b.pos))[0];
       if (!lead) return null;
       const tiles = [1, 2].map((k) => step(lead.pos, 0, k)).filter((p) => inBounds(s, p) && terrainAt(s, p) !== 'wall');
-      return tiles.length ? mk(tiles, 0, '뿌리 자리 — 이 칸에서 턴을 마치면 발이 묶인다(다음 턴에 움직이지 못한다)', lead, { effect: 'stagger' }) : null;
+      const label = e.gimmick === 'trapper' ? '올가미 — 이 칸에서 턴을 마치면 발이 묶인다(다음 턴에 움직이지 못한다)' : '뿌리 자리 — 이 칸에서 턴을 마치면 발이 묶인다(다음 턴에 움직이지 못한다)';
+      return tiles.length ? mk(tiles, 0, label, lead, { effect: 'stagger' }) : null;
     }
     case 'pei': {
       const t = near(5)[0];
@@ -271,6 +301,13 @@ function planGimmick(c: Ctx, e: Unit): Intent | null {
       const adj = near(1)[0];
       return adj ? mk([adj.pos], hurt(1), '짓누르기 — 깔아 누른다(1 피해 · 다음 턴에 움직이지 못한다)', adj, { effect: 'stagger' }) : null;
     }
+    case 'axe': {
+      // 용사 h16: 둑 위의 드워프 — 곁에 온 하나를 도끼 자루로 후린다
+      const adj = near(1)[0];
+      return adj ? mk([adj.pos], hurt(1), '도끼 자루 — 후려 넘어뜨린다(1 피해 · 다음 턴에 움직이지 못한다)', adj, { effect: 'stagger' }) : null;
+    }
+    case 'general':
+      return COMMANDERS[s.mapId]?.plan(c, e) ?? null;
     case 'eiris': {
       // 용사 h12: 어둠 속의 마비 화살. 두 턴에 한 번, 출구(목책 문)에 가장 가까운 쫓는 사람을 노린다
       if (s.round % 2 === 0) return null;
@@ -303,6 +340,10 @@ function executeGimmick(c: Ctx, e: Unit, intent: Intent): void {
   const s = c.s;
   const g = intent.gimmick!;
   c.emit({ t: 'attack', id: e.id, intent: { ...intent, tiles: intent.tiles.map((p) => ({ ...p })) } });
+  if (g.effect === 'command') {
+    COMMANDERS[s.mapId]?.exec(c, e, intent);
+    return;
+  }
   if (g.effect === 'regrow') {
     for (const p of intent.tiles) {
       const u = unitAt(s, p);
@@ -360,11 +401,25 @@ export function planEnemies(c: Ctx): void {
       c.emit({ t: 'text', at: { ...e.pos }, text: '아직 넘어져 있다' });
       continue;
     }
-    const intent = planOne(c, e, danger);
-    e.rooted = false;
-    if (intent) {
-      s.intents.push(intent);
-      for (const p of intent.tiles) danger.add(posKey(p));
+    const from = { ...e.pos };
+    if (e.lured) {
+      // 쇠 소리를 좇는다(4막): 치지 않고 소리 난 칸 쪽으로 걷기만 한다
+      e.lured = false;
+      const noise = { x: s.flags?.noiseX ?? e.pos.x, y: s.flags?.noiseY ?? e.pos.y };
+      if (!e.rooted) approach(c, e, noise);
+      e.rooted = false;
+    } else {
+      const intent = planOne(c, e, danger);
+      e.rooted = false;
+      if (intent) {
+        s.intents.push(intent);
+        for (const p of intent.tiles) danger.add(posKey(p));
+      }
+    }
+    // 진창(4막): 여기서 걸음을 마치면 발이 빠져 다음 턴 움직이지 못한다
+    if (!same(from, e.pos) && !e.gone && markAt(s, e.pos) === 'mud') {
+      e.rooted = true;
+      c.emit({ t: 'text', at: { ...e.pos }, text: '진창에 발이 빠졌다', color: '#c8a878' });
     }
   }
   c.emit({ t: 'plan', intents: s.intents.map((i) => ({ ...i, tiles: i.tiles.map((p) => ({ ...p })) })) });
@@ -417,6 +472,10 @@ export function executeEnemies(c: Ctx): void {
       if (e.downLeft > 0) continue;
       e.down = false;
       c.emit({ t: 'standup', id: e.id });
+      if (e.undead && e.hp <= 0) {
+        e.hp = e.maxHp;
+        c.emit({ t: 'text', at: { ...e.pos }, text: '다시 일어섰다', color: '#b8b8c4' });
+      }
     }
     e.blind = false;
   }

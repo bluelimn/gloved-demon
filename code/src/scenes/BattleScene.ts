@@ -97,6 +97,13 @@ const SKILL_ICONS: Partial<Record<SkillId, string>> = {
   ring: 'icon.sk_ring',
   catch: 'icon.sk_catch',
   pry: 'icon.sk_pry',
+  // 4막(화면 그림 U19)
+  clang: 'icon.sk_clang',
+  shackle: 'icon.sk_chainbind',
+  lull: 'icon.sk_lull',
+  bolt: 'icon.sk_bolt',
+  swing: 'icon.push',
+  haul: 'icon.carry',
 };
 
 type Mode = 'busy' | 'idle' | 'unit' | 'target' | 'target2' | 'confirm' | 'done';
@@ -109,7 +116,11 @@ const PROP_NOTE: Partial<Record<PropKind, string>> = {
   sluice: '녹슨 수문: 장갑으로만 돌린다(차일의 「수문 돌리기」). 금빛 점선 물길에 선 적이 물살에 쓸려 간다.',
   minecart: '광차: 궤도 위에 서 있다. 굴리면 막힐 때까지 내려가 처음 닿는 사람을 넘어뜨린다.',
   keystone: '맞물린 돌담: 드위크가 곁에 서면 핵심 돌을 짚어 준다. 그 돌을 빼면 붉은 테 칸이 무너진다.',
-  stack: '짐 더미: 통과 궤짝을 높이 쌓았다. 차일이 밀면 미는 쪽으로 세 칸이 무너져 길을 막는다.',
+  stack: '짐 더미: 통과 궤짝을 높이 쌓았다. 차일이 밀면 미는 쪽으로 세 칸이 무너져 길을 막는다. 그 자리의 눈 없는 것은 파묻힌다.',
+  wedge: '굄돌: 둑 밑동을 받친 돌. 차일이 밀면(걷어차면) 빠져 굴러떨어진다.',
+  frostcart: '서리 낀 수레: 천 아래 서리가 엉겨 있다. 지나갈 수 없다. 곁의 눈 없는 것은 사슬로 여기에 옭아맬 수 있다.',
+  crates: '단단히 쌓인 궤짝 더미: 한 번 밀면 기우뚱하며 헐거워지고, 그다음에 무너진다.',
+  gravel: '자갈 비탈: 밀면 미는 쪽으로 세 칸이 무너져, 그 자리의 눈 없는 것을 파묻는다.',
 };
 
 interface UnitView {
@@ -228,6 +239,7 @@ export class BattleScene extends Phaser.Scene {
       ...ultUsers.map((u) => `portrait.${u.token}.base`),
       ...this.battle.s.units.map((u) => `token.${u.token}`),
       ...(map.waves ?? []).flatMap((w) => w.units.map((u) => `token.${u.token}`)),
+      ...(map.tokens ?? []).map((k) => `token.${k}`),
       ...Object.values(PROP_ART).map((a) => a?.key),
       ...Object.values(ITEM_ART),
       'ui.glove_crest',
@@ -451,7 +463,8 @@ export class BattleScene extends Phaser.Scene {
 
   private drawBoard(): void {
     const s = this.battle.s;
-    const sig = s.terrain.join(',');
+    // 땅이 바뀌거나(다리 · 무너진 둑) 표시가 바뀌면(무너진 비탈이 출구가 됨) 다시 그린다
+    const sig = `${s.terrain.join(',')}|${s.marks.join(',')}`;
     if (sig === this.terrainSig && this.boardImg) return;
     this.terrainSig = sig;
     const key = boardTexture(this, s, this.tw, this.th, THICK);
@@ -571,10 +584,21 @@ export class BattleScene extends Phaser.Scene {
     this.refreshPanels();
   }
 
-  /** 흩뿌린 돌: 칸마다 둥근 돌 몇 개(들어선 적이 걸려 넘어진다) */
+  /** 흩뿌린 돌: 칸마다 둥근 돌 몇 개(들어선 적이 걸려 넘어진다) · 빛의 결계 칸(B15: 켜지면 밝게) */
   private drawStones(): void {
     const g = this.gStones;
     g.clear();
+    const s = this.battle.s;
+    const lit = (s.flags?.ward ?? 0) > 0;
+    for (let y = 0; y < s.h; y++)
+      for (let x = 0; x < s.w; x++) {
+        if (s.marks[y * s.w + x] !== 'ward') continue;
+        const px = this.ox + x * this.tw;
+        const py = this.oy + y * this.th;
+        g.fillStyle(0x9fd0ff, lit ? 0.32 : 0.08).fillRect(px + 3, py + 3, this.tw - 6, this.th - 6);
+        g.lineStyle(lit ? 3 : 2, 0x9fd0ff, lit ? 0.95 : 0.4).strokeRect(px + 3, py + 3, this.tw - 6, this.th - 6);
+        g.fillStyle(0xe8f6ff, lit ? 0.6 : 0.2).fillCircle(px + this.tw / 2, py + this.th / 2, this.tw * 0.12);
+      }
     for (const p of this.battle.s.stones ?? []) {
       const x = this.ox + p.x * this.tw;
       const y = this.oy + p.y * this.th;
@@ -601,17 +625,23 @@ export class BattleScene extends Phaser.Scene {
     } else {
       const at = this.held.get(u.id) ?? u.pos;
       const c = this.center(at);
-      v.root.setPosition(c.x, this.tokenY(at)).setScale(1);
+      // 큰 말(2×2, 보스): 네 칸의 가운데에 두 배로
+      if (u.big) v.root.setPosition(c.x + this.tw / 2, this.tokenY(at) + this.th / 2).setScale(2);
+      else v.root.setPosition(c.x, this.tokenY(at)).setScale(1);
     }
     v.token.setAngle(u.down ? 80 : 0);
     const dim = u.side === 'ally' && u.acted && this.battle.s.phase === 'player';
     v.token.setTint(u.down ? 0x9a8f86 : dim ? 0x8a8480 : 0xffffff);
-    const enemyRing = u.untouchable ? 0xf0c56c : u.fleeing ? 0x9fd68a : 0xe8826f;
+    v.token.setAlpha(u.hidden ? 0.72 : 1);
+    const enemyRing = u.untouchable ? 0xf0c56c : u.fleeing ? 0x9fd68a : u.undead ? 0xb8b8c4 : 0xe8826f;
     v.ring.setStrokeStyle(u.id === this.selected ? 5 : 4, u.id === this.selected ? 0xffffff : u.side === 'ally' ? (dim ? 0x4f6a7a : 0x8ec8ea) : enemyRing);
     const tags: string[] = [];
     v.flee.setVisible(!!u.fleeing);
-    if (u.down) tags.push('넘어짐');
-    if (u.bound) tags.push('묶임');
+    if (u.hidden) tags.push('두건');
+    if (u.undead) tags.push(u.down ? '다시 일어난다' : '눈 없는 것');
+    if (u.down && !u.undead) tags.push('넘어짐');
+    if (u.bound) tags.push(u.bound >= 50 ? '옭아맴' : '묶임');
+    if (u.lured) tags.push('소리를 좇는다');
     if (u.tied) tags.push(`뿌리 ${u.tied}`);
     if (u.rooted) tags.push(u.side === 'ally' ? '멈칫' : '뿌리');
     if (u.blind) tags.push('눈가림');
@@ -1130,8 +1160,16 @@ export class BattleScene extends Phaser.Scene {
           : mark === 'target'
             ? this.battle.map.id === 'T01'
               ? '할당 자리: 여기에 통나무를 옮긴다.'
-              : '목표 칸: 여기에 들어선다.'
-            : null;
+              : this.battle.map.id === 'B17'
+                ? '문 자리: 두 칸을 다 막은 뒤 「빗장 비틀기」로 문을 닫는다.'
+                : this.battle.map.id === 'B15'
+                  ? '결계 자리: 소엔이 여기에 서 있으면 좁은 목의 빛 칸이 켜진다.'
+                  : '목표 칸: 여기에 들어선다.'
+            : mark === 'mud'
+              ? '진창: 겉은 단단해 보인다. 적이 여기서 걸음을 마치면 발이 빠져 다음 턴 움직이지 못한다(아군은 빠지지 않는다).'
+              : mark === 'ward'
+                ? '빛의 결계 칸: 소엔이 결계 자리에 서 있는 동안 켜진다. 여기서 아군 턴 끝을 맞은 눈 없는 것은 잠든다(소엔 체력 -1).'
+                : null;
     if (what) showToast(this, what, 3200);
   }
 
@@ -1299,7 +1337,7 @@ export class BattleScene extends Phaser.Scene {
           label(last, `연쇄 ×${f.n}`, '#ffe08a');
           break;
         case 'gone':
-          label(at(f.id), f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? '탈출' : '쓰러짐', '#9fd68a');
+          label(at(f.id), f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? '탈출' : f.why === 'rest' ? '잠듦' : '쓰러짐', '#9fd68a');
           break;
         case 'flee':
           label(at(f.id), '달아난다', '#9fd68a');
@@ -1829,7 +1867,7 @@ export class BattleScene extends Phaser.Scene {
           const v = this.unitViews.get(f.id);
           const u = this.battle.unit(f.id);
           const word =
-            f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? (u.side === 'enemy' ? '' : '탈출!') : f.why === 'fell' ? '' : '쓰러짐';
+            f.why === 'retreat' ? '물러남' : f.why === 'escaped' ? (u.side === 'enemy' ? '' : '탈출!') : f.why === 'fell' || f.why === 'rest' ? '' : '쓰러짐';
           if (word) this.float(u.pos, word, f.why === 'ko' ? '#ff8a7a' : '#9fd68a', 'body');
           if (enemy && f.why === 'ko') result(`${u.name} 쓰러짐`);
           if (v && f.why === 'ko') this.dust(v.root.x, v.root.y, 18);

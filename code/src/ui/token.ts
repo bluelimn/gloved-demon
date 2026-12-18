@@ -58,6 +58,10 @@ export const PROP_ART: Partial<Record<PropKind, { key: string; scale: number }>>
   sluice: { key: 'prop.sluice', scale: 1 },
   minecart: { key: 'prop.minecart', scale: 1 },
   stack: { key: 'prop.stack', scale: 1.1 },
+  crates: { key: 'prop.stack', scale: 1.1 },
+  // 4막(소품 묶음 PR06)
+  wedge: { key: 'prop.wedge', scale: 0.9 },
+  frostcart: { key: 'prop.frostcart', scale: 1.1 },
 };
 
 export const ITEM_ART: Partial<Record<ItemKind, string>> = { pickaxe: 'prop.pickaxe', rope: 'prop.rope' };
@@ -88,6 +92,15 @@ export function propPlaceholder(scene: Phaser.Scene, kind: PropKind): string {
         break;
       case 'debris':
         for (let i = 0; i < 7; i++) blob(30 + rnd() * 68, 50 + rnd() * 40, 14 + rnd() * 10, 9 + rnd() * 6, i % 2 ? '#6b5440' : '#4c3d30');
+        break;
+      case 'gravel':
+        // 자갈 비탈(4막): 잿빛 자갈이 비스듬히 쌓인 둔덕
+        blob(64, 84, 56, 34, '#4f4a44');
+        for (let i = 0; i < 16; i++) blob(18 + rnd() * 92, 40 + rnd() * 60, 6 + rnd() * 6, 5 + rnd() * 4, i % 3 ? '#8a847a' : '#a39c90');
+        break;
+      case 'wedge':
+        blob(64, 76, 40, 30, '#6e6a63');
+        blob(58, 68, 26, 18, '#8a857c');
         break;
       case 'bush':
         for (let i = 0; i < 6; i++) blob(34 + rnd() * 60, 46 + rnd() * 40, 20, 18, i % 2 ? '#4f6b34' : '#3d5629');
@@ -346,6 +359,17 @@ export function boardTexture(scene: Phaser.Scene, s: BattleState, tw: number, th
             ctx.lineTo(px + tw, py + th / 2);
             ctx.stroke();
             ctx.setLineDash([]);
+          }
+          if (mark === 'mud') {
+            // 진창(4막): 겉은 마른 흙, 군데군데 젖은 웅덩이
+            ctx.fillStyle = 'rgba(58,40,22,0.42)';
+            ctx.fillRect(px + 1, py + 1, tw - 2, th - 2);
+            for (let k = 0; k < 3; k++) {
+              ctx.fillStyle = `rgba(30,22,14,${0.35 + rnd() * 0.2})`;
+              ctx.beginPath();
+              ctx.ellipse(px + tw * (0.25 + rnd() * 0.5), py + th * (0.25 + rnd() * 0.5), tw * (0.1 + rnd() * 0.08), th * (0.05 + rnd() * 0.04), 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
           if (mark === 'exit') {
             ctx.fillStyle = 'rgba(140,210,150,0.22)';

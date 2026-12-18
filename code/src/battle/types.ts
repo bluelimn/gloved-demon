@@ -11,8 +11,11 @@ export interface Pos {
 export type Dir = 0 | 1 | 2 | 3;
 
 export type Terrain = 'ground' | 'grass' | 'stone' | 'water' | 'pit' | 'wall' | 'bridge';
-/** exit = 탈출 칸 · target = 할당 자리(T01) · roof = 지붕 아래(무너질 수 있는 칸) · tent = 불이 옮겨붙을 수 있는 칸 · hook = 도르래 갈고리가 휩쓰는 줄(B04) */
-export type Mark = 'exit' | 'target' | 'roof' | 'tent' | 'hook';
+/**
+ * exit = 탈출 칸 · target = 할당 자리(T01) · roof = 지붕 아래(무너질 수 있는 칸) · tent = 불이 옮겨붙을 수 있는 칸 · hook = 도르래 갈고리가 휩쓰는 줄(B04)
+ * mud = 진창(4막: 적이 여기서 걸음을 마치면 다음 턴 움직이지 못한다) · ward = 빛의 결계 칸(B15: 소엔이 결계 자리에 서 있으면 켜진다)
+ */
+export type Mark = 'exit' | 'target' | 'roof' | 'tent' | 'hook' | 'mud' | 'ward';
 
 export type Difficulty = 'story' | 'normal' | 'hard';
 export type BattleKind = 'tutorial' | 'puzzle' | 'breakthrough';
@@ -36,7 +39,11 @@ export type PropKind =
   | 'sluice'
   | 'minecart'
   | 'keystone'
-  | 'stack';
+  | 'stack'
+  | 'wedge'
+  | 'frostcart'
+  | 'crates'
+  | 'gravel';
 
 export interface PropDef {
   name: string;
@@ -72,6 +79,11 @@ export const PROPS: Record<PropKind, PropDef> = {
   minecart: { name: '광차', hp: 99, lift: false, rolls: true, pushable: true, bridge: false },
   keystone: { name: '맞물린 돌', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
   stack: { name: '짐 더미', hp: 99, lift: false, rolls: false, pushable: true, bridge: false },
+  // 4막: 둑 밑동의 굄돌(B16, 밀면 빠진다) · 서리 낀 수레(B14, 사슬을 옭아맬 곳) · 단단히 쌓인 궤짝 더미(B17, 두 번 밀어야 무너진다) · 자갈 비탈(B15, 밀면 무너져 묻는다)
+  wedge: { name: '굄돌', hp: 99, lift: false, rolls: false, pushable: true, bridge: false },
+  frostcart: { name: '서리 낀 수레', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  crates: { name: '궤짝 더미', hp: 99, lift: false, rolls: false, pushable: true, bridge: false },
+  gravel: { name: '자갈 비탈', hp: 99, lift: false, rolls: false, pushable: true, bridge: false },
 };
 
 export interface Prop {
@@ -137,6 +149,12 @@ export type SkillId =
   | 'ring'
   | 'catch'
   | 'pry'
+  | 'clang'
+  | 'shackle'
+  | 'lull'
+  | 'bolt'
+  | 'swing'
+  | 'haul'
   | 'item.pickaxe'
   | 'item.rope'
   | 'item.shovel'
@@ -159,17 +177,21 @@ export interface EnemyAi {
   targets?: string[];
   /** 등 뒤로 돈다(B04 단검): 다른 적이 맞서는 반대편, 노린 사람의 등 뒤에서 치려 한다 */
   flank?: boolean;
+  /** targets 에 든 사람만 노린다. 그들이 보이지 않으면 제자리에 있다(B17 언덕 발치의 경비) */
+  only?: boolean;
 }
 
-export type GoneReason = 'ko' | 'retreat' | 'fell' | 'escaped';
+/** rest = 잠듦(4막의 눈 없는 것: 잠재우기 · 결계 · 파묻힘) */
+export type GoneReason = 'ko' | 'retreat' | 'fell' | 'escaped' | 'rest';
 
 /**
  * 판을 뒤집는 상대(설계서 6.13 · 6.14, 용사 루트): 원작에서 살아남는 이들이라 칠 수 없고, 차례마다 판을 흔든다.
  * chail 수레 · 바퀴 · 밧줄, soen 뿌리를 다시 키움, dorin 발을 묶는 뿌리 자리, pei 그림자 새, sarai 빛의 채찍
  * blade 잿빛 칼(S01): 예고 없이 지나가기만 한다. 무엇을 하는지는 전투판(check)이 정한다
  * gr 그르(H08): 곁의 하나를 짓누른다 · eiris 어둠 속의 마비 화살(H09) · ring 반지를 낀 보이지 않는 칼(G01): 노리는 사람 곁에 나타난다
+ * axe 도끼 자루의 드워프(H11): 곁의 하나를 후려 넘어뜨린다 · general 장군(B16 · B17 발데릭): 치지 않고 턴마다 명령을 하나 내린다(명령은 전투판이 정한다)
  */
-export type GimmickKind = 'chail' | 'soen' | 'dorin' | 'pei' | 'sarai' | 'blade' | 'gr' | 'eiris' | 'ring';
+export type GimmickKind = 'chail' | 'soen' | 'dorin' | 'pei' | 'sarai' | 'blade' | 'gr' | 'eiris' | 'ring' | 'axe' | 'general' | 'trapper';
 
 export interface Unit {
   id: string;
@@ -213,6 +235,14 @@ export interface Unit {
   bonus?: number;
   /** 사멸정 합금 칼(B11): 장갑에 붙잡힌 채 도끼 자루에 맞으면 부러진다 */
   brittle?: boolean;
+  /** 눈 없는 것(4막): 체력이 0이 되어도 쓰러졌다가 다음 턴 다시 일어난다. 버팀이 없다 */
+  undead?: boolean;
+  /** 쇠 소리를 들었다: 다음 차례에 치지 않고 소리 난 칸 쪽으로 걷기만 한다 */
+  lured?: boolean;
+  /** 두건(B17): 적이 노리지 않는다 */
+  hidden?: boolean;
+  /** 큰 말(2×2, 보스): 오른쪽 · 아래 세 칸은 언덕(벽)이고 말만 두 배로 그린다 */
+  big?: boolean;
   item: ItemKind | null;
   carrying: string | null;
   carriedBy: string | null;
@@ -234,8 +264,11 @@ export interface Intent {
   target: string | null;
   /** 기믹의 말(「손수레 던지기 — …」). 있으면 공격 모양 대신 이것을 보여 준다 */
   label?: string;
-  /** 기믹: stagger = 맞은 아군이 다음 턴에 움직이지 못한다 · block = 빈칸이면 사물이 떨어져 길을 막는다 · regrow = 묶인 동료의 뿌리가 다시 자란다 */
-  gimmick?: { effect: 'stagger' | 'block' | 'regrow'; prop?: PropKind; first?: boolean };
+  /**
+   * 기믹: stagger = 맞은 아군이 다음 턴에 움직이지 못한다 · block = 빈칸이면 사물이 떨어져 길을 막는다 · regrow = 묶인 동료의 뿌리가 다시 자란다
+   * command = 장군의 명령(cmd, 무엇이 일어나는지는 전투판이 정한다)
+   */
+  gimmick?: { effect: 'stagger' | 'block' | 'regrow' | 'command'; prop?: PropKind; first?: boolean; cmd?: string };
 }
 
 /** collapse 지붕 · fire 불길(운) · flood 물이 차오름(T03, 판에 정해진 대로) */

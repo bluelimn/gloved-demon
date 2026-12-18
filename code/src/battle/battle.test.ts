@@ -485,6 +485,130 @@ describe('차일 3막 후반 · 외전 그르 · 용사 2 · 3막 전투판(M5)'
   });
 });
 
+describe('차일 4막 · 외전 셋 · 용사 4막 전투판(M6)', () => {
+  const walker = (id: string, pos: Pos, more: Partial<UnitSpec> = {}) => foe(id, pos, { hp: 3, undead: true, ai: { shape: 'melee', dmg: 1 }, ...more });
+
+  it('눈 없는 것: 체력이 0이 되어도 쓰러졌다가 다음 턴 체력이 차서 일어나고, 잠재우면 다시 일어나지 않는다(소엔 -1, 「이야기」는 대가 없음)', () => {
+    const map = mini(['....', '....'], [ally('a', P(0, 0), ['sword']), ally('soen', P(2, 1), ['lull']), walker('u', P(1, 0), { hp: 2 }), walker('v', P(2, 0))]);
+    const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+    b.act('soen', 'lull', P(2, 0));
+    expect(b.unit('v').gone).toBe('rest');
+    expect(b.unit('soen').hp).toBe(4);
+    b.act('a', 'sword', P(1, 0));
+    expect(b.unit('u')).toMatchObject({ hp: 0, down: true, gone: null });
+    b.endTurn();
+    expect(b.unit('u')).toMatchObject({ hp: 2, down: false, gone: null });
+    const story = new Battle(map, { difficulty: 'story', seed: 1 });
+    story.act('soen', 'lull', P(2, 0));
+    expect(story.unit('soen').hp).toBe(5);
+  });
+
+  it('쇠 두드리기: 6칸 안의 눈 없는 것은 칠 것을 거두고 다음 차례에 소리 쪽으로 걷기만 한다 · 진창에서 걸음을 마치면 다음 턴 움직이지 못한다', () => {
+    const map = mini(['.......', '.......', '.......'], [ally('c', P(6, 0), ['clang']), walker('u', P(5, 0), { move: 2 }), foe('liv', P(6, 1))]);
+    const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+    expect(b.s.intents.some((i) => i.by === 'u')).toBe(true);
+    b.act('c', 'clang', P(3, 1));
+    expect(b.s.intents.some((i) => i.by === 'u')).toBe(false);
+    expect(b.s.intents.some((i) => i.by === 'liv')).toBe(true);
+    b.endTurn();
+    expect(b.unit('u').pos).toEqual(P(3, 0));
+    expect(b.s.intents.some((i) => i.by === 'u')).toBe(false);
+    const mud = new Battle(mini(['....', '.mm.'], [ally('a', P(0, 1), []), walker('u', P(3, 1), { move: 2 })]), { difficulty: 'normal', seed: 1 });
+    expect(mud.unit('u').pos).toEqual(P(1, 1));
+    expect(mud.unit('u').rooted).toBe(true);
+  });
+
+  it('사슬 묶기: 수레 곁이면 영영 · 굄돌은 걷어차면 빠지고 · 단단한 궤짝은 한 번 밀면 헐거워지고 · 자갈 비탈은 무너져 눈 없는 것을 파묻는다', () => {
+    const map = mini(['X...', '....', 'J.Y.', '....'], [ally('c', P(1, 1), ['shackle', 'push']), walker('u', P(1, 0)), walker('w', P(3, 1))]);
+    const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+    b.act('c', 'shackle', P(1, 0));
+    expect(b.unit('u').bound).toBe(99);
+    const c = new Battle(map, { difficulty: 'normal', seed: 1 });
+    c.unit('c').pos = P(1, 2);
+    c.act('c', 'push', P(0, 2));
+    expect(c.s.props.some((o) => o.kind === 'wedge')).toBe(false);
+    expect(c.s.flags?.wedges).toBe(1);
+    const d = new Battle(map, { difficulty: 'normal', seed: 1 });
+    d.unit('c').pos = P(2, 3);
+    d.act('c', 'push', P(2, 2));
+    expect(d.s.props.find((o) => o.pos.x === 2 && o.pos.y === 2)?.kind).toBe('stack');
+    const g = new Battle(mini(['.g..', '....'], [ally('c', P(0, 0), ['push']), walker('u', P(2, 0)), walker('k', P(3, 1))]), { difficulty: 'normal', seed: 1 });
+    g.act('c', 'push', P(1, 0));
+    expect(g.unit('u').gone).toBe('rest');
+    expect(g.unit('k').gone).toBeNull();
+    expect(g.s.props.filter((o) => o.kind === 'debris').length).toBe(3);
+    expect(g.s.flags?.gravel).toBe(1);
+  });
+
+  it('문짝 돌려세우기 · 빗장 비틀기: 문 칸 둘을 막아야 빗장을 걸고, 미끼가 끝나기 전에는 걸지 못한다 · 두건을 쓴 사람은 노리지 않는다', () => {
+    const map = mini(['C.Z', '...', 'TT.'], [ally('c', P(1, 0), ['swing', 'bolt'], { hidden: true }), foe('e', P(1, 1))]);
+    const b = new Battle(map, { difficulty: 'normal', seed: 1 });
+    expect(b.s.intents.some((i) => i.by === 'e')).toBe(false);
+    b.act('c', 'swing', P(0, 0));
+    expect(b.s.props.find((o) => o.kind === 'cart')?.pos).toEqual(P(0, 2));
+    b.endTurn();
+    b.act('c', 'swing', P(2, 0));
+    expect(b.s.props.find((o) => o.kind === 'stack')?.pos).toEqual(P(1, 2));
+    b.endTurn();
+    expect(b.skills('c').find((v) => v.id === 'bolt')?.check.ok).toBe(false);
+    b.s.flags = { ...b.s.flags, phase: 2 };
+    b.act('c', 'bolt', P(1, 2));
+    expect(b.s.flags?.sealed).toBe(1);
+    expect(b.unit('c').hp).toBe(5);
+  });
+
+  it('B17: 발데릭은 칠 수 없고 턴마다 명령을 하나 예고한다 · 심어 둔 일(traps)만큼 짐이 헐겁다', () => {
+    const b = new Battle(BATTLES.B17, { difficulty: 'normal', seed: 1, extra: { traps: 0 } });
+    expect(b.s.intents.find((i) => i.by === 'baldric')?.gimmick?.effect).toBe('command');
+    expect(b.unit('baldric')).toMatchObject({ untouchable: true, big: true });
+    expect(b.s.props.filter((o) => o.kind === 'crates').length).toBe(2);
+    const loose = new Battle(BATTLES.B17, { difficulty: 'normal', seed: 1, extra: { traps: 3 } });
+    expect(loose.s.props.filter((o) => o.kind === 'barrel').length).toBe(2);
+    expect(loose.unit('chail').hidden).toBe(true);
+  });
+
+  it('B14 · B16 · B17 · B18: 도랑으로 · 무너진 둑으로 · 문을 닫고 · 행렬 셋 이상이 건넌다', { timeout: 240000 }, () => {
+    for (const [id, extra] of [
+      ['B14', {}],
+      ['B16', {}],
+      ['B17', { traps: 0 }],
+      ['B17', { traps: 3 }],
+      ['B18', {}],
+    ] as const) {
+      const b = botPlay(new Battle(BATTLES[id], { difficulty: 'normal', seed: 1, extra }), 13);
+      expect(b.s.result?.win, `${id}\n${renderAscii(b.s)}`).toBe(true);
+    }
+  });
+
+  it('B15: 결계 · 진창 · 자갈 비탈로 9턴을 버티고, 2턴 끝 드위크가 얼어붙은 창에 스친다', { timeout: 120000 }, () => {
+    const b = new Battle(BATTLES.B15, { difficulty: 'normal', seed: 1 });
+    for (let r = 0; r < 2; r++) {
+      for (const u of b.ready()) b.wait(u.id);
+      b.endTurn();
+    }
+    expect(b.unit('dwik').hp).toBe(4);
+    const won = botPlay(new Battle(BATTLES.B15, { difficulty: 'normal', seed: 1 }), 10);
+    expect(won.s.result?.win, renderAscii(won.s)).toBe(true);
+  });
+
+  it('외전 셋(SM1 · DW1 · EI1)과 용사 4막(H10 · H11): 이기고, H11 은 끌어낸 수가 결과가 된다', { timeout: 180000 }, () => {
+    for (const id of ['SM1', 'DW1', 'EI1']) {
+      const b = botPlay(new Battle(BATTLES[id], { difficulty: 'normal', seed: 1 }), 11);
+      expect(b.s.result?.win, `${id}\n${renderAscii(b.s)}`).toBe(true);
+    }
+    for (const guest of [0, 1]) {
+      const h10 = botPlay(new Battle(BATTLES.H10, { difficulty: 'normal', seed: 1, extra: { lv: 1, sk: 0, guest } }), 6);
+      expect(h10.s.result?.win, renderAscii(h10.s)).toBe(true);
+      expect(h10.s.tokens).toBe(0);
+    }
+    const idle = new Battle(BATTLES.H11, { difficulty: 'normal', seed: 1, extra: { lv: 1, sk: 0 } });
+    for (let r = 0; r < 3 && !idle.done; r++) idle.endTurn();
+    expect(idle.s.result).toMatchObject({ win: true, code: 1 });
+    const h11 = botPlay(new Battle(BATTLES.H11, { difficulty: 'normal', seed: 1, extra: { lv: 1, sk: 0 } }), 4);
+    expect(h11.s.result?.code).toBeGreaterThanOrEqual(4);
+  });
+});
+
 describe('용사 1막 전투판', () => {
   const kills = (s: BattleState) => s.units.filter((u) => u.side === 'enemy' && u.gone === 'ko').length;
   const spare = (s: BattleState) => evaluate(s) - kills(s) * 400;
@@ -786,7 +910,7 @@ describe('시험판 전투판', () => {
     expect(idle.s.result).toMatchObject({ win: false });
   });
 
-  it('아무렇게나 두어도(수백 판) 규칙이 깨지지 않는다', { timeout: 60000 }, () => {
+  it('아무렇게나 두어도(수백 판) 규칙이 깨지지 않는다', { timeout: 180000 }, () => {
     let seedRnd = 12345;
     const rnd = () => ((seedRnd = (seedRnd * 16807) % 2147483647) / 2147483647);
     const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];

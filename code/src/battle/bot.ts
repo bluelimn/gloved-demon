@@ -1,6 +1,6 @@
 import { dist, getUnit, markAt, propAt, unitAt } from './board';
 import { Battle } from './battle';
-import { nearGrey } from './maps';
+import { B16_WEDGE_SPOTS, B17_GATE, nearGrey } from './maps';
 import type { BattleState, Pos, SkillId } from './types';
 
 /**
@@ -21,7 +21,10 @@ export function evaluate(s: BattleState): number {
       // 칠 수 없는 상대(차일 · 정령)는 셈하지 않는다
       if (u.untouchable) continue;
       if (u.gone) v += 60;
-      else {
+      else if (u.undead) {
+        // 눈 없는 것은 체력을 깎아도 다시 일어난다: 넘어뜨리고 · 묶고 · 소리로 끌어내는 것만 셈한다
+        v += (u.down ? 8 : 0) + (u.bound >= 50 ? 55 : u.bound ? 12 : 0) + (u.rooted ? 4 : 0) + (u.lured ? 5 : 0);
+      } else {
         v += (u.maxHp - u.hp) * 4 + ((u.maxMorale ?? 0) - (u.morale ?? 0)) * 8;
         v += (u.down ? 6 : 0) + (u.bound ? 6 : 0) + (u.rooted ? 2 : 0) + (u.blind ? 2 : 0);
       }
@@ -206,6 +209,141 @@ export function evaluate(s: BattleState): number {
     for (const u of s.units) {
       if (u.side !== 'ally' || u.gone || !carts.length) continue;
       v -= Math.min(...carts.map((k) => dist(u.pos, k.pos))) * 20;
+    }
+  }
+  return v + evaluateAct4(s);
+}
+
+/** 빠져나가기(4막 판들): 빠져나간 사람은 크게, 남은 사람은 가장 가까운 출구까지의 거리만큼 뺀다 */
+function escapeScore(s: BattleState, who: (id: string) => boolean, exits = exitTiles(s), w = 25): number {
+  let v = 0;
+  for (const u of s.units) {
+    if (u.side !== 'ally' || !who(u.id)) continue;
+    if (u.gone === 'escaped') v += 300;
+    else if (!u.gone && !u.carriedBy && exits.length) v -= Math.min(...exits.map((p) => dist(u.pos, p))) * w;
+  }
+  return v;
+}
+const exitTiles = (s: BattleState): Pos[] => {
+  const out: Pos[] = [];
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (markAt(s, { x, y }) === 'exit') out.push({ x, y });
+  return out;
+};
+
+/** 4막 · 외전 셋 · 용사 4막(M6)의 판마다 길잡이 */
+function evaluateAct4(s: BattleState): number {
+  let v = 0;
+  const all = () => true;
+  if (!/^(B1[4-8]|SM1|DW1|EI1|H1[01])$/.test(s.mapId)) return 0;
+  // 이번 예고들에 맞으면 쓰러지는 아군은 크게 피한다(여럿이 같은 칸을 노리면 더해서)
+  const incoming = new Map<string, number>();
+  for (const i of s.intents) {
+    const e = s.units.find((u) => u.id === i.by);
+    if (!e || e.gone || e.down || e.bound) continue;
+    for (const p of i.tiles) {
+      const u = unitAt(s, p);
+      if (u?.side === 'ally' && !u.tied) incoming.set(u.id, (incoming.get(u.id) ?? 0) + i.dmg);
+    }
+  }
+  for (const [id, dmg] of incoming) if (dmg >= getUnit(s, id).hp) v -= 150;
+  switch (s.mapId) {
+    case 'B14':
+    case 'SM1':
+      return v + escapeScore(s, all);
+    case 'EI1':
+      return v + escapeScore(s, (id) => id === 'sam', exitTiles(s), 40);
+    case 'B15': {
+      v += s.units.filter((u) => u.side === 'enemy' && u.undead && (u.gone || u.bound >= 50)).length * 150;
+      const soen = getUnit(s, 'soen');
+      if (!soen.gone && markAt(s, soen.pos) === 'target') v += 60;
+      for (const id of ['dwik', 'arthur']) {
+        const u = getUnit(s, id);
+        if (!u.gone) v -= Math.min(dist(u.pos, { x: 4, y: 4 }), dist(u.pos, { x: 4, y: 5 })) * 8;
+      }
+      return v;
+    }
+    case 'B16': {
+      if (s.flags?.collapsed) return v + 1000 + escapeScore(s, all);
+      v += (s.flags?.wedges ?? 0) * 300;
+      const ch = getUnit(s, 'chail');
+      const spots = B16_WEDGE_SPOTS.filter((p) => propAt(s, { x: p.x, y: p.y + 1 })?.kind === 'wedge');
+      if (!ch.gone && spots.length) v -= Math.min(...spots.map((p) => dist(ch.pos, p))) * 20;
+      return v;
+    }
+    case 'B17': {
+      const ch = getUnit(s, 'chail');
+      const lured = ['sp1', 'sp2', 'sp3', 'sp4', 'sp5', 'sp6'].filter((id) => s.units.some((u) => u.id === id && (u.gone || u.pos.y >= 6))).length;
+      v += Math.min(lured, 4) * 80 + (ch.hidden ? 60 : 0);
+      if (s.flags?.sealed) {
+        v += 2000 + escapeScore(s, (id) => id !== 'chail');
+        if (ch.gone === 'escaped') v += 300;
+        else if (!ch.gone) v -= Math.min(...exitTiles(s).map((p) => dist(ch.pos, p))) * 25;
+        return v;
+      }
+      const [g1, g2] = B17_GATE.map((p) => propAt(s, p));
+      if ((s.flags?.phase ?? 1) >= 2 && !ch.gone) {
+        v += (g1 ? 250 : 0) + (g2 ? 250 : 0);
+        // 단단한 궤짝은 한 번 밀어 헐겁게 해 둔다
+        if (s.props.some((o) => o.kind === 'crates' && dist(o.pos, { x: 5, y: 5 }) <= 3)) v -= 120;
+        v -= dist(ch.pos, { x: 5, y: 3 }) * 15;
+        v += escapeScore(s, (id) => id === 'arthur' || id === 'dwik' || id === 'eiris', exitTiles(s).filter((p) => p.y >= 6), 4);
+      } else if (!ch.gone) v -= dist(ch.pos, { x: 3, y: 3 }) * 4 - (ch.hidden ? 100 : 0);
+      return v;
+    }
+    case 'B18': {
+      const refugees = ['brandt', 'orc_mom', 'elf_lone', 'spirit_lone'];
+      v += escapeScore(s, (id) => refugees.includes(id));
+      const foes = s.units.filter((u) => u.side === 'enemy' && !u.gone && !u.untouchable);
+      for (const u of s.units) {
+        if (u.side !== 'ally' || u.gone || refugees.includes(u.id) || u.id === 'soen' || !foes.length) continue;
+        v -= Math.min(...foes.map((e) => dist(u.pos, e.pos))) * 2;
+      }
+      const soen = getUnit(s, 'soen');
+      if (!soen.gone && foes.some((e) => e.undead && dist(e.pos, soen.pos) <= 3)) v -= 60;
+      return v;
+    }
+    case 'DW1': {
+      if (s.flags?.read) return v + 800 + escapeScore(s, (id) => id === 'marde' || id === 'kvel', exitTiles(s), 40);
+      const marde = getUnit(s, 'marde');
+      const at = marde.carriedBy ? getUnit(s, marde.carriedBy).pos : marde.pos;
+      v -= dist(at, { x: 6, y: 2 }) * 15;
+      const kvel = getUnit(s, 'kvel');
+      if (!kvel.gone && !marde.carriedBy) v -= dist(kvel.pos, marde.pos) * 10;
+      // 나머지 넷은 앞장서서 경비를 붙든다
+      const foes = s.units.filter((u) => u.side === 'enemy' && !u.gone);
+      for (const u of s.units) {
+        if (u.side !== 'ally' || u.gone || u.id === 'marde' || u.id === 'kvel' || !foes.length) continue;
+        v -= Math.min(...foes.map((e) => dist(u.pos, e.pos))) * 3;
+      }
+      return v;
+    }
+    case 'H10': {
+      const th = getUnit(s, 'threader');
+      for (const u of s.units) if (u.side === 'ally' && !u.gone && u.id !== 'threader') v -= dist(u.pos, th.pos) * 4;
+      // 실잡이 곁(앞뒤 양옆)을 막아선다
+      for (const p of [
+        { x: th.pos.x + 1, y: th.pos.y },
+        { x: th.pos.x - 1, y: th.pos.y },
+        { x: th.pos.x, y: th.pos.y + 1 },
+        { x: th.pos.x, y: th.pos.y - 1 },
+      ])
+        if (unitAt(s, p)?.side === 'ally') v += 120;
+      return v;
+    }
+    case 'H11': {
+      const mates = ['otto', 'fritz', 'rider1', 'rider2'].map((id) => getUnit(s, id));
+      for (const m of mates) {
+        if (m.gone) continue;
+        if (!m.tied) v += 200;
+        if (markAt(s, m.pos) !== 'roof') v += 200;
+      }
+      const tied = mates.filter((m) => !m.gone && m.tied);
+      for (const u of s.units) {
+        if (u.side !== 'ally' || u.gone || u.tied || !tied.length) continue;
+        if (mates.includes(u) && markAt(s, u.pos) === 'roof') continue;
+        v -= Math.min(...tied.map((m) => dist(u.pos, m.pos))) * 15;
+      }
+      return v;
     }
   }
   return v;

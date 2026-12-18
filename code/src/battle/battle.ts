@@ -54,8 +54,10 @@ export interface MapDef {
   lethal?: boolean;
   /** 도전 과제 2개(설계서 16.6): 이기면 별 1, 과제마다 별 1. s.result 는 이미 정해져 있다 */
   challenges?: Array<{ text: string; ok: (s: BattleState) => boolean }>;
-  /** 물이 차오르는 칸(T03): 그 턴이 끝날 때 물이 된다(한 턴 전에 예고, 난이도와 상관없이) */
-  flood?: Array<{ round: number; tiles: Pos[] }>;
+  /** 물이 차오르는 칸(T03): 그 턴이 끝날 때 물이 된다(한 턴 전에 예고, 난이도와 상관없이). kind = collapse 면 무너진다(H11 둑) */
+  flood?: Array<{ round: number; tiles: Pos[]; kind?: 'flood' | 'collapse' }>;
+  /** 판 중간에 나타날 수 있는 말(명령으로 불려 오는 기병 · 눈 없는 것 등). 그림을 미리 불러 둔다 */
+  tokens?: string[];
   /** 넘어진 적이 일어나기까지의 턴(없으면 1). 예: B04 「이야기」 = 2 */
   stayDown?: Partial<Record<Difficulty, number>>;
   /** 숨은 예고(설계서 6.11 「칸 숨김」): 이 턴까지 적이 칠 칸을 숨긴다. 대본에서 넘어온 값으로 정한다 */
@@ -65,7 +67,7 @@ export interface MapDef {
 }
 
 export type UnitSpec = Pick<Unit, 'id' | 'name' | 'side' | 'token' | 'color' | 'pos' | 'hp' | 'move' | 'skills'> &
-  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy' | 'moved' | 'acted' | 'fleeing' | 'untouchable' | 'gimmick' | 'tied' | 'bonus' | 'brittle'>> & {
+  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy' | 'moved' | 'acted' | 'fleeing' | 'untouchable' | 'gimmick' | 'tied' | 'bonus' | 'brittle' | 'undead' | 'hidden' | 'big'>> & {
     /** 처음 체력이 최대보다 낮다(다친 채로 시작) */
     maxHp?: number;
   };
@@ -115,6 +117,13 @@ export const LEGEND: Record<string, Cell> = {
   V: { terrain: 'stone', prop: 'minecart' },
   Q: { terrain: 'stone', prop: 'keystone' },
   Z: { terrain: 'ground', prop: 'stack' },
+  // 4막: m 진창 · w 빛의 결계 칸 · J 굄돌 · X 서리 낀 수레 · Y 단단한 궤짝 더미 · g 자갈 비탈
+  m: { terrain: 'ground', mark: 'mud' },
+  w: { terrain: 'stone', mark: 'ward' },
+  J: { terrain: 'ground', prop: 'wedge' },
+  X: { terrain: 'ground', prop: 'frostcart' },
+  Y: { terrain: 'ground', prop: 'crates' },
+  g: { terrain: 'ground', prop: 'gravel' },
 };
 
 /** 이 판의 칸 글자들(대본 값에 따라 달라질 수 있다) */
@@ -211,6 +220,18 @@ function spawnSpot(s: BattleState, want: Pos): Pos | null {
       if (!best || dist(p, want) < dist(best, want) || (dist(p, want) === dist(best, want) && p.y * s.w + p.x < best.y * s.w + best.x)) best = p;
     }
   return best;
+}
+
+/** 판 중간에 한 사람을 세운다(장군의 명령 · 판의 사건). exact 면 그 칸이 비어 있을 때만 */
+export function spawnUnit(c: Ctx, spec: UnitSpec, exact = false): Unit | null {
+  const s = c.s;
+  if (s.units.some((u) => u.id === spec.id)) return null;
+  const at = exact ? (isOpen(s, spec.pos) ? spec.pos : null) : spawnSpot(s, spec.pos);
+  if (!at) return null;
+  const u = makeUnit({ ...spec, pos: at });
+  s.units.push(u);
+  c.emit({ t: 'reinforce', ids: [u.id] });
+  return u;
 }
 
 export interface SkillView {
@@ -428,7 +449,7 @@ export class Battle {
   private warnEvent(c: Ctx): void {
     // 물이 차오르는 판(T03)은 정해진 대로, 난이도와 상관없이 한 턴 전에 알린다
     const flood = this.map.flood?.find((f) => f.round === this.s.round);
-    this.s.nextEvent = flood ? { kind: 'flood', tiles: flood.tiles.map((p) => ({ ...p })) } : rollEvent(this.s, this.map.events);
+    this.s.nextEvent = flood ? { kind: flood.kind ?? 'flood', tiles: flood.tiles.map((p) => ({ ...p })) } : rollEvent(this.s, this.map.events);
     if (this.s.nextEvent) c.emit({ t: 'warn', event: this.s.nextEvent });
   }
 

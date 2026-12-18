@@ -29,13 +29,13 @@ export const NATIONS: Record<Nation, NationDef> = {
 
 export const NATION_ORDER: Nation[] = ['zaflan', 'karso', 'belluen'];
 
-export type HeroSkillId = 'combo' | 'taunt' | 'honed' | 'trap' | 'firstaid' | 'appraise' | 'cleave' | 'shove' | 'chain' | 'temper' | 'snare' | 'armor';
+export type HeroSkillId = 'combo' | 'taunt' | 'honed' | 'trap' | 'firstaid' | 'appraise' | 'cleave' | 'shove' | 'chain' | 'temper' | 'snare' | 'armor' | 'ashblade';
 
 export interface HeroSkillDef {
   id: HeroSkillId;
   nation: Nation;
-  /** 단(1막 = 1단, 2막부터 2단, 막별/용사2-3막.md 6.2) */
-  tier: 1 | 2;
+  /** 단(1막 = 1단, 2막부터 2단, 4막부터 3단 · 막별/용사2-3막.md 6.2, 용사4막.md 5절) */
+  tier: 1 | 2 | 3;
   /** 대본 변수 h_skills 의 비트 */
   bit: number;
   name: string;
@@ -62,19 +62,22 @@ export const HERO_SKILLS: HeroSkillDef[] = [
   { id: 'temper', nation: 'karso', tier: 2, bit: 512, name: '담금질', kind: '늘 켜짐', desc: '검 · 연속 베기의 피해 +1 더(벼린 날과 겹친다).', icon: 'icon.sk_temper' },
   { id: 'snare', nation: 'belluen', tier: 2, bit: 1024, name: '발 묶는 주문', kind: '기술', desc: '3칸 안의 적은 다음 턴에 움직이지 못한다. 1턴 쉰다.', battle: 'snare', icon: 'icon.sk_snare' },
   { id: 'armor', nation: 'belluen', tier: 2, bit: 2048, name: '값비싼 갑옷', kind: '늘 켜짐', desc: '최대 체력 +2.', icon: 'icon.sk_armor' },
+  // 3단(4막): 카르소 「???」 자리 — HC5 에서 잿빛 칼을 쥐었을 때만(용사4막.md 5절)
+  { id: 'ashblade', nation: 'karso', tier: 3, bit: 4096, name: '사멸정 바르기', kind: '늘 켜짐', desc: '검 · 연속 베기의 피해 +2(벼린 날 · 담금질과 겹친다). 헤스의 잿빛 칼을 쥐었을 때만 열린다.', icon: 'icon.sk_ashblade' },
 ];
 
 /** 레벨 n 이 되는 데 필요한 증표 수(LEVELS[n - 1]) */
 export const LEVELS = [0, 2, 5, 9, 14, 20, 27, 35];
-/** 막마다의 레벨 상한(1막 Lv3 · 2막 Lv4 · 3막 Lv5) */
+/** 막마다의 레벨 상한(1막 Lv3 · 2막 Lv4 · 3막 Lv5 · 4막 Lv6) */
 export const ACT1_CAP = 3;
 export const ACT2_CAP = 4;
 export const ACT3_CAP = 5;
+export const ACT4_CAP = 6;
 /** 2단을 여는 그 나라 평판 */
 export const TIER2_REP = 3;
 
 /** 대본 변수 이름 */
-export const HERO_VARS = { tokens: 'h_tokens', settled: 'h_settled', level: 'h_level', sp: 'h_sp', skills: 'h_skills', badge: 'h_badge' } as const;
+export const HERO_VARS = { tokens: 'h_tokens', settled: 'h_settled', level: 'h_level', sp: 'h_sp', skills: 'h_skills', badge: 'h_badge', ash: 'h_ash' } as const;
 
 export interface HeroState {
   /** 지금까지 모은 증표 */
@@ -89,6 +92,8 @@ export interface HeroState {
   rep: Record<Nation, number>;
   /** 인정식에서 받은 황금 표식(용사 3막 h09, 최대 체력 +1) */
   badge: boolean;
+  /** 헤스의 잿빛 칼을 쥐었다(용사 4막 HC5) — 카르소 3단이 열린다 */
+  ash?: boolean;
 }
 
 export const HERO_START: HeroState = { tokens: 0, settled: 0, level: 1, sp: 1, skills: 0, rep: { zaflan: 1, karso: 0, belluen: 0 }, badge: false };
@@ -108,6 +113,7 @@ export function readHero(get: (name: string) => unknown): HeroState {
       belluen: num(get(NATIONS.belluen.rep), HERO_START.rep.belluen),
     },
     badge: get(HERO_VARS.badge) === true,
+    ash: get(HERO_VARS.ash) === true,
   };
 }
 
@@ -144,10 +150,13 @@ export function canLearn(h: HeroState, id: HeroSkillId, tier = 1): { ok: boolean
   const def = skillDef(id);
   if (hasSkill(h.skills, id)) return { ok: false, why: '이미 익혔다' };
   if (def.tier > tier) return { ok: false, why: `${def.tier}단은 다음 막에 열린다` };
-  const need = def.tier === 2 ? TIER2_REP : 1;
+  if (def.id === 'ashblade' && !h.ash) return { ok: false, why: '잿빛 칼을 쥐지 않았다' };
+  const need = def.tier >= 2 ? TIER2_REP : 1;
   if (h.rep[def.nation] < need) return { ok: false, why: `${NATIONS[def.nation].name} 평판이 ${need} 이상이어야 한다` };
   if (def.tier === 2 && !HERO_SKILLS.some((s) => s.nation === def.nation && s.tier === 1 && hasSkill(h.skills, s.id)))
     return { ok: false, why: `${NATIONS[def.nation].name} 「${NATIONS[def.nation].branch}」 1단을 하나 먼저 익혀야 한다` };
+  if (def.tier === 3 && !HERO_SKILLS.some((s) => s.nation === def.nation && s.tier === 2 && hasSkill(h.skills, s.id)))
+    return { ok: false, why: `${NATIONS[def.nation].name} 「${NATIONS[def.nation].branch}」 2단을 하나 먼저 익혀야 한다` };
   if (h.sp < 1) return { ok: false, why: '스킬 점수가 없다(레벨이 오르면 생긴다)' };
   return { ok: true };
 }
@@ -162,7 +171,7 @@ export function heroBattle(level: number, mask: number, badge = false): { hp: nu
   const skills: SkillId[] = ['blade'];
   for (const def of HERO_SKILLS) if (def.battle && hasSkill(mask, def.id)) skills.push(def.battle);
   const hp = 6 + Math.max(0, level - 1) + (hasSkill(mask, 'armor') ? 2 : 0) + (badge ? 1 : 0);
-  const bonus = (hasSkill(mask, 'honed') ? 1 : 0) + (hasSkill(mask, 'temper') ? 1 : 0);
+  const bonus = (hasSkill(mask, 'honed') ? 1 : 0) + (hasSkill(mask, 'temper') ? 1 : 0) + (hasSkill(mask, 'ashblade') ? 2 : 0);
   return { hp, skills, bonus, appraise: hasSkill(mask, 'appraise') };
 }
 
@@ -171,8 +180,8 @@ export interface BarracksDef {
   name: string;
   backdrop: string;
   cap: number;
-  /** 여기서 익힐 수 있는 스킬의 단(1막 1, 2막부터 2) */
-  tier: 1 | 2;
+  /** 여기서 익힐 수 있는 스킬의 단(1막 1, 2막부터 2, 4막부터 3) */
+  tier: 1 | 2 | 3;
   /** 증표를 셈하는 사람의 한 줄 */
   settleLine: string;
   /** 처음 여는 막사면 설명을 보여 준다 */
@@ -230,5 +239,20 @@ export const BARRACKS: Record<string, BarracksDef> = {
     cap: ACT3_CAP,
     tier: 2,
     settleLine: '병영 서기: 전선 증표는 여기서 먼저 센다. 금빛은 나중이다.',
+  },
+  // 용사 4막(막별/용사4막.md 5절)
+  front: {
+    name: '3국 전선 진영 · 막사',
+    backdrop: 'bg.front_barracks',
+    cap: ACT4_CAP,
+    tier: 3,
+    settleLine: '전선 서기: 여기선 증표도 명령 순서대로 센다.',
+  },
+  forge: {
+    name: '카르소 전선 화덕',
+    backdrop: 'bg.front_forge',
+    cap: ACT4_CAP,
+    tier: 3,
+    settleLine: '헤스: 쇠는 거짓말을 안 해. 증표는 하지.',
   },
 };

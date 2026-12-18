@@ -2,7 +2,30 @@ import { markAt, propAt, terrainAt, unitAt } from './board';
 import type { BattleState } from './types';
 
 const TERRAIN: Record<string, string> = { ground: '..', grass: ',,', stone: '::', water: '~~', pit: 'oo', wall: '##', bridge: '==' };
-const PROP: Record<string, string> = { cart: '+c', log: '+l', plank: '+p', wheel: '+w', firewood: '+f', barrel: '+b', rock: '+R', debris: '+d', bush: '+h', tent: '+n', pulley: '+U', orecart: '+K', crowd: '+M', dais: '+A' };
+const PROP: Record<string, string> = {
+  cart: '+c',
+  log: '+l',
+  plank: '+p',
+  wheel: '+w',
+  firewood: '+f',
+  barrel: '+b',
+  rock: '+R',
+  debris: '+d',
+  bush: '+h',
+  tent: '+n',
+  pulley: '+U',
+  orecart: '+K',
+  crowd: '+M',
+  dais: '+A',
+  sluice: '+S',
+  minecart: '+V',
+  keystone: '+Q',
+  stack: '+Z',
+  wedge: '+J',
+  frostcart: '+X',
+  crates: '+Y',
+  gravel: '+g',
+};
 
 /** 테스트 실패 메시지·조율용: 판을 글자로. 아군 = 이름 두 글자 대문자, 적 = 소문자(넘어지면 _), 예고 칸 = * */
 export function renderAscii(s: BattleState): string {

@@ -102,6 +102,17 @@ export function damage(c: Ctx, u: Unit, base: number, opts: { crit?: number } = 
   if (u.side === 'ally') c.s.stats.allyDamage += dmg;
   else c.gainMomentum(1);
   if (u.hp <= 0) {
+    if (u.side === 'enemy' && u.undead) {
+      // 눈 없는 것(4막): 쓰러져도 다음 턴 다시 일어난다. 증표도 없다
+      if (!u.down) {
+        u.down = true;
+        u.downLeft = c.s.downTurns ?? 1;
+        c.emit({ t: 'down', id: u.id });
+        c.s.stats.knockdowns += 1;
+      }
+      c.emit({ t: 'text', at: { ...u.pos }, text: '쓰러졌다 — 다시 일어난다', color: '#b8b8c4' });
+      return dmg;
+    }
     if (u.side === 'enemy' && c.s.lethal) {
       // 목숨을 앗는 싸움(B03): 쓰러뜨린 만큼 전공 증표가 쌓인다
       if (c.source === 'player') {

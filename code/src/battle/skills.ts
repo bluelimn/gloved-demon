@@ -109,6 +109,13 @@ export const SKILLS: Record<SkillId, SkillMeta> = {
   ring: { name: '반지', desc: '판마다 한 번. 반지를 끼고 3칸 안 빈칸으로 보이지 않게 건너간다(사이에 적이 있어도 지난다).' },
   catch: { name: '칼날 붙잡기', desc: '곁의 적의 칼날을 장갑으로 움켜쥔다 — 그 적은 이번 턴에 치지 못한다. 잿빛 칼이면 한기가 스며 차일이 1 피해를 입고, 붙잡힌 그 칼은 도끼 자루에 맞으면 부러진다.', glove: true, cooldown: 1 },
   pry: { name: '돌 빼기', desc: '곁의 핵심 돌(드위크가 짚어 준 돌) 이음새에 쇠못을 꽂아 비틀어 뺀다. 붉은 테 칸이 무너져, 그 자리의 적은 돌더미에 묶인다.', glove: true },
+  // 4막(막별/4막.md 6.1)
+  clang: { name: '쇠 두드리기', desc: '4칸 안 빈칸 하나에 쇠를 두드린다. 그 칸에서 6칸 안의 눈 없는 것들은 이번에 칠 것을 거두고, 다음 차례에 그 칸 쪽으로 걷기만 한다. 1턴 쉰다.', cooldown: 1 },
+  shackle: { name: '사슬 묶기', desc: '곁의 눈 없는 것을 사슬로 묶는다(3턴 움직이지 못함). 곁에 수레 · 바퀴 · 짐 더미가 있으면 거기에 옭아매어 영영 움직이지 못한다. 2턴 쉰다.', cooldown: 2 },
+  lull: { name: '잠재우기', desc: '곁의 눈 없는 것 하나를 잠재운다 — 다시 일어나지 않는다. 소엔은 체력이 1 준다(「이야기」 난이도는 대가 없음). 1턴 쉰다.', cooldown: 1 },
+  bolt: { name: '빗장 비틀기', desc: '문 자리(금빛 칸)가 모두 막혔을 때, 2칸 안의 문에 붙어 수레와 짐 더미의 쇠 이음쇠를 맨손으로 비틀어 빗장을 건다. 문이 닫힌다.', glove: true },
+  swing: { name: '문짝 돌려세우기', desc: '곁의 수레 · 통 · 헐거운 짐 더미의 무게중심을 들어, 3칸 안의 빈 문 자리(금빛 칸)로 돌려 앉힌다.', glove: true },
+  haul: { name: '끌어내기', desc: '곁의, 진창에 빠진 동료를 잡아끈다. 다 끌어내면 다음 턴부터 움직인다.' },
   'item.pickaxe': { name: '곡괭이', desc: '(주운 것, 한 번) 곁의 적을 걸어 넘어뜨리고 1 피해.' },
   'item.rope': { name: '밧줄', desc: '(주운 것, 한 번) 3칸 안 한 줄의 적을 1칸 끌어당기고 넘어뜨린다.' },
   'item.shovel': { name: '삽', desc: '(주운 것, 한 번) 곁의 적에게 흙을 끼얹어 이번 공격을 막는다.' },
@@ -144,6 +151,26 @@ const enemyAt = (s: BattleState, p: Pos): Unit | null => {
   // 칠 수 없는 상대(차일 · 정령)는 기술의 대상이 되지 않는다
   return u && u.side === 'enemy' && !u.untouchable ? u : null;
 };
+/** 눈 없는 것(아직 영영 묶이지 않은) */
+const undeadAt = (s: BattleState, p: Pos): Unit | null => {
+  const u = enemyAt(s, p);
+  return u?.undead && u.bound < 50 ? u : null;
+};
+/** 사슬을 옭아맬 수 있는 것 */
+const ANCHORS = new Set(['cart', 'wheel', 'stack', 'crates', 'frostcart', 'orecart', 'barrel', 'minecart']);
+/** 문 자리(금빛 칸): B17 의 닫을 문 */
+const gateTiles = (s: BattleState): Pos[] => {
+  const out: Pos[] = [];
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.marks[y * s.w + x] === 'target') out.push({ x, y });
+  return out;
+};
+/** 문짝으로 돌려 앉힐 수 있는 것(헐거운 짐 더미 · 수레 · 통) */
+const SWINGS = new Set(['cart', 'barrel', 'stack']);
+/** 사물 p 에서 3칸 안의 가장 가까운 빈 문 자리 */
+const swingSpot = (s: BattleState, p: Pos): Pos | null =>
+  gateTiles(s)
+    .filter((g) => isOpen(s, g) && dist(g, p) <= 3)
+    .sort((a, b) => dist(a, p) - dist(b, p) || a.y * s.w + a.x - (b.y * s.w + b.x))[0] ?? null;
 const within = (s: BattleState, p: Pos, r: number): Pos[] => {
   const out: Pos[] = [];
   for (let y = p.y - r; y <= p.y + r; y++)
@@ -235,6 +262,7 @@ export function checkSkill(s: BattleState, u: Unit, skill: SkillId): SkillCheck 
   if (itemKind && u.item !== itemKind) return { ok: false, why: '가진 물건이 아니다' };
   if (skill === 'ring' && s.flags?.ring) return { ok: false, why: '반지는 판마다 한 번만' };
   if (skill === 'pry' && !s.flags?.seen) return { ok: false, why: '어느 돌인지 모른다 — 드위크가 돌담 곁에 서야 한다' };
+  if (skill === 'bolt' && (s.flags?.phase ?? 1) < 2) return { ok: false, why: '아직 때가 아니다 — 창병 대오가 문 밖으로 나가야 한다' };
   if (!targetsFor(s, u, skill).length) return { ok: false, why: '닿는 대상이 없다' };
   return { ok: true };
 }
@@ -387,6 +415,25 @@ export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
       const caught = s.units.some((e) => e.side === 'enemy' && onBoard(e) && !e.untouchable && s.marks[e.pos.y * s.w + e.pos.x] === 'roof');
       return key && caught ? T([key]) : [];
     }
+    case 'clang': {
+      // 4칸 안 빈칸 가운데, 6칸 안에 눈 없는 것이 하나라도 있는 칸
+      const walkers = s.units.filter((e) => e.side === 'enemy' && e.undead && onBoard(e) && e.bound < 50);
+      if (!walkers.length) return [];
+      return T(within(s, here, 4).filter((q) => isOpen(s, q) && walkers.some((e) => dist(e.pos, q) <= 6)));
+    }
+    case 'shackle':
+    case 'lull':
+      return T(adjacent(s, here).filter((q) => !!undeadAt(s, q)));
+    case 'bolt': {
+      if (s.flags?.sealed) return [];
+      const gate = gateTiles(s);
+      if (!gate.length || !gate.every((q) => !!propAt(s, q))) return [];
+      return T(gate.filter((g) => dist(g, here) <= 2));
+    }
+    case 'swing':
+      return T(adjacent(s, here).filter((q) => SWINGS.has(propAt(s, q)?.kind ?? '') && !!swingSpot(s, q)));
+    case 'haul':
+      return T(adjacent(s, here).filter((q) => (unitAt(s, q)?.tied ?? 0) > 0 && unitAt(s, q)?.side === 'ally'));
     case 'item.shovel':
       return T(adjacent(s, here).filter((q) => {
         const e = enemyAt(s, q);
@@ -459,8 +506,17 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
       if (foe) pushUnit(c, foe, d, boost ? 3 : 2, 1, boost);
       else {
         const o = propAt(s, at);
-        if (o?.kind === 'stack') toppleStack(c, o, d);
-        else if (o) pushProp(c, o, d, boost ? 2 : 1);
+        if (o?.kind === 'stack' || o?.kind === 'gravel') toppleStack(c, o, d);
+        else if (o?.kind === 'crates') {
+          // 단단히 쌓인 궤짝(B17): 한 번 밀면 기우뚱하고, 두 번째에 무너진다
+          o.kind = 'stack';
+          c.emit({ t: 'text', at: { ...at }, text: '궤짝 더미가 기우뚱한다', color: '#e0c080' });
+        } else if (o?.kind === 'wedge') {
+          // 둑 밑동의 굄돌(B16): 걷어차면 빠져 굴러떨어진다
+          removeProp(c, o, 'break');
+          s.flags = { ...s.flags, wedges: (s.flags?.wedges ?? 0) + 1 };
+          c.emit({ t: 'text', at: { ...at }, text: '굄돌을 걷어찼다', color: '#e0c080' });
+        } else if (o) pushProp(c, o, d, boost ? 2 : 1);
       }
       break;
     }
@@ -747,6 +803,73 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
       if (foe) damage(c, foe, 2 + (u.bonus ?? 0), { crit: critFor(c) });
       break;
     }
+    case 'clang': {
+      // 원작 56장 「…그래. 너희는, 소리를 좇는구나.」 — 채석장 · 갱도에서 쇠를 두드려 신호하던 버릇
+      s.flags = { ...s.flags, noiseX: at.x, noiseY: at.y };
+      c.emit({ t: 'text', at: { ...at }, text: '쨍—!', color: '#e8e0c8' });
+      for (const e of s.units) {
+        if (e.side !== 'enemy' || !e.undead || !onBoard(e) || e.bound >= 50 || dist(e.pos, at) > 6) continue;
+        e.lured = true;
+        if (s.intents.some((i) => i.by === e.id)) {
+          s.intents = s.intents.filter((i) => i.by !== e.id);
+          c.emit({ t: 'cancel', id: e.id, why: '소리 쪽으로 고개를 돌렸다' });
+        }
+      }
+      break;
+    }
+    case 'shackle': {
+      // 원작 56장: 포로를 묶던 쇠사슬로 발목과 창자루를 감아 수레바퀴 살에 옭아맨다
+      if (!foe) break;
+      const anchored = ring8(s, foe.pos).some((q) => ANCHORS.has(propAt(s, q)?.kind ?? ''));
+      foe.bound = anchored ? 99 : 3;
+      foe.lured = false;
+      s.intents = s.intents.filter((i) => i.by !== foe.id);
+      c.emit({ t: 'bind', id: foe.id });
+      c.emit({ t: 'text', at: { ...at }, text: anchored ? '수레에 옭아맸다 — 영영 못 움직인다' : '사슬에 묶였다(3턴)', color: '#d8c8a0' });
+      break;
+    }
+    case 'lull': {
+      // 원작 57장 「무너뜨린 게 아니에요. 잠재운 거예요.」
+      if (!foe) break;
+      c.emit({ t: 'text', at: { ...at }, text: '잠들었다', color: '#9fd0ff' });
+      goAway(c, foe, 'rest');
+      if (s.difficulty !== 'story') {
+        c.emit({ t: 'text', at: { ...u.pos }, text: '물빛이 흐려진다', color: '#b8b8c4' });
+        damage(c, u, 1);
+      }
+      break;
+    }
+    case 'swing': {
+      // 원작 62장: 가장 무거운 보급 수레의 바퀴 축을 받쳐 들어, 어귀를 가로질러 문짝처럼 돌려 앉힌다
+      const o = propAt(s, at);
+      const spot = o ? swingSpot(s, at) : null;
+      if (!o || !spot) break;
+      c.emit({ t: 'place', prop: o.id, from: { ...o.pos }, to: { ...spot } });
+      o.pos = { ...spot };
+      c.emit({ t: 'text', at: { ...spot }, text: o.kind === 'cart' ? '수레가 문짝처럼 돌아 앉았다' : '짐이 어귀로 쏟아졌다', color: '#e0c080' });
+      break;
+    }
+    case 'bolt': {
+      // 원작 62장: 수레와 궤짝 더미의 쇠 이음쇠를 맨손으로 비틀어 옭아 빗장을 건다
+      s.flags = { ...s.flags, sealed: 1 };
+      for (const q of gateTiles(s)) {
+        const o = propAt(s, q);
+        if (o) o.kind = 'stack';
+      }
+      c.emit({ t: 'text', at: { ...at }, text: '빗장을 걸었다 — 문이 닫혔다', color: '#f0c56c' });
+      break;
+    }
+    case 'haul': {
+      const a = unitAt(s, at);
+      if (!a?.tied) break;
+      a.tied -= 1;
+      c.emit({ t: 'text', at: { ...a.pos }, text: a.tied ? `끌어낸다(남은 ${a.tied})` : '빠져나왔다!', color: '#9fd68a' });
+      if (!a.tied) {
+        a.moved = true;
+        a.acted = true;
+      }
+      break;
+    }
     case 'sword': {
       if (foe) damage(c, foe, 2, { crit: critFor(c) });
       break;
@@ -858,27 +981,34 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
 
 /**
  * 짐 더미 무너뜨리기(원작 48장): 맨 아래 통을 밀어 빼면 더미가 미는 쪽으로 무너져, 그 자리와 앞 두 칸이 나뒹구는 통으로 막힌다.
- * 그 칸의 적은 1 피해 + 넘어짐. 아군이 선 칸에는 통이 떨어지지 않는다.
+ * 그 칸의 적은 1 피해 + 넘어짐, 눈 없는 것은 파묻혀 다시 일어나지 못한다(4막). 아군이 선 칸에는 통이 떨어지지 않는다.
+ * 자갈 비탈(B15)도 같다 — 통 대신 자갈 더미(잔해)가 남는다.
  */
 function toppleStack(c: Ctx, o: Prop, d: Dir): void {
   const s = c.s;
   const base = { ...o.pos };
+  const gravel = o.kind === 'gravel';
   removeProp(c, o, 'break');
-  c.emit({ t: 'text', at: base, text: '짐 더미가 무너졌다!', color: '#e0c080' });
+  c.emit({ t: 'text', at: base, text: gravel ? '자갈 비탈이 무너졌다!' : '짐 더미가 무너졌다!', color: '#e0c080' });
+  if (gravel) s.flags = { ...s.flags, gravel: (s.flags?.gravel ?? 0) + 1 };
   for (let k = 0; k < 3; k++) {
     const q = step(base, d, k);
     if (!inBounds(s, q) || terrainAt(s, q) === 'wall' || !isFloor(terrainAt(s, q))) break;
     const e = unitAt(s, q);
     if (e) {
-      if (e.side === 'enemy') {
+      if (e.side === 'enemy' && e.undead && !e.untouchable) {
+        c.emit({ t: 'text', at: { ...q }, text: '파묻혔다', color: '#c8a878' });
+        goAway(c, e, 'rest');
+      } else if (e.side === 'enemy') {
         damage(c, e, 1, { crit: critFor(c) });
         knockDown(c, e);
-      }
-      continue;
+        continue;
+      } else continue;
     }
     if (propAt(s, q)) continue;
+    const kind = gravel ? 'debris' : 'barrel';
     const id = s.nextPropId++;
-    s.props.push({ id, kind: 'barrel', pos: { ...q }, hp: PROPS.barrel.hp, raised: false });
+    s.props.push({ id, kind, pos: { ...q }, hp: PROPS[kind].hp, raised: false });
     c.emit({ t: 'spawnProp', prop: id, at: { ...q } });
   }
 }

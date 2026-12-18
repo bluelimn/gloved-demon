@@ -265,16 +265,19 @@ export class BarracksScene extends Phaser.Scene {
       // 2단: 2막부터(막별/용사2-3막.md 6.2)
       if (tier2) HERO_SKILLS.filter((s) => s.nation === n && s.tier === 2).forEach((s, k) => this.skillNode(b, s, cx + (k ? 66 : -66), tierY[1]));
       else this.lockedNode(b, cx, tierY[1], 'icon.sk_locked', '🔒', '2단 · 다음 막에');
-      // 카르소 3단 자리: 아직 이름이 없는 것(4막)
-      if (n === 'karso') this.lockedNode(b, cx, tierY[2], 'icon.sk_unknown', '???', '3단 · ???');
-      else this.lockedNode(b, cx, tierY[2], 'icon.sk_locked', '🔒', '3단 · 다음 막에');
+      // 카르소 3단 자리: 4막부터 「사멸정 바르기」(잿빛 칼을 쥐었을 때만), 그 전에는 이름이 없다
+      if (n === 'karso') {
+        const ash = HERO_SKILLS.find((s) => s.tier === 3 && s.nation === 'karso')!;
+        if (this.def.tier >= 3 && (this.h.ash || hasSkill(this.h.skills, ash.id))) this.skillNode(b, ash, cx, tierY[2]);
+        else this.lockedNode(b, cx, tierY[2], 'icon.sk_unknown', '???', this.def.tier >= 3 ? '3단 · 잿빛 칼을 쥐지 않았다' : '3단 · ???');
+      } else this.lockedNode(b, cx, tierY[2], 'icon.sk_locked', '🔒', '3단 · 다음 막에');
     });
   }
 
   private skillNode(b: Phaser.GameObjects.Container, s: HeroSkillDef, x: number, y: number): void {
     const learned = hasSkill(this.h.skills, s.id);
     const ok = canLearn(this.h, s.id, this.def.tier).ok;
-    const nationOpen = this.h.rep[s.nation] >= (s.tier === 2 ? TIER2_REP : 1);
+    const nationOpen = this.h.rep[s.nation] >= (s.tier >= 2 ? TIER2_REP : 1);
     const col = Phaser.Display.Color.HexStringToColor(NATIONS[s.nation].color).color;
     const sel = this.selected?.id === s.id;
     const box = this.add
@@ -323,7 +326,19 @@ export class BarracksScene extends Phaser.Scene {
     const s = this.selected;
     if (!s) {
       d.add(addText(this, x0, DETAIL.y + 22, '스킬을 눌러 보면 여기에 설명이 나온다.', { size: 'small', color: COLORS.silver }));
-      d.add(addText(this, x0, DETAIL.y + 60, this.def.tier >= 2 ? '2단은 그 나라 평판 3과, 같은 가지 1단 하나가 있어야 연다. 3단은 다음 막에.' : '1막은 가지마다 1단 둘. 2 · 3단은 다음 막에 열린다.', { size: 'tiny', color: COLORS.dim }));
+      d.add(
+        addText(
+          this,
+          x0,
+          DETAIL.y + 60,
+          this.def.tier >= 3
+            ? '2단은 그 나라 평판 3과 같은 가지 1단 하나, 3단은 평판 3과 같은 가지 2단 하나가 있어야 연다.'
+            : this.def.tier >= 2
+              ? '2단은 그 나라 평판 3과, 같은 가지 1단 하나가 있어야 연다. 3단은 다음 막에.'
+              : '1막은 가지마다 1단 둘. 2 · 3단은 다음 막에 열린다.',
+          { size: 'tiny', color: COLORS.dim },
+        ),
+      );
       return;
     }
     const nation = NATIONS[s.nation];
