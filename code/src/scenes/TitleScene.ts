@@ -207,6 +207,7 @@ export class TitleScene extends Phaser.Scene {
       ],
       [`T03 「${BATTLES.T03.name}」`, `만약 · 퍼즐(차오르는 물)  ${record('T03')}`, [['시작', 'Battle', { id: 'T03', from: 'practice' }]]],
       ['MG04 「야영지 고르기」', '17장 · 미니게임(동료의 말)', [['시작', 'Camp', { from: 'practice' }]]],
+      ['MG05 「바퀴 들기」', '15장 · 미니게임(힘 조절)', [['시작', 'Lift', { from: 'practice' }]]],
     ];
     const PER = 9;
     const page = this.add.container(0, 0);

@@ -98,6 +98,9 @@ VAR asked_five = false
 // 15장: 망토를 쓰고 마을에 나갔나 · 모은 소문 조각
 VAR cloak = false
 VAR clues = 0
+// 15장 사건 카드 「짐수레」 MG05 바퀴 들기: 결과(0·1·2, 읽고 나면 -1) · 한 번 실패해 다시 하는 중인가(다시는 한 번만)
+VAR mg_lift = -1
+VAR lift_again = false
 // 사건 카드(story/cards.ts): 뽑힌 카드 번호. 장면이 끝나면 -1 로 되돌린다
 VAR card15_market = -1
 VAR card15_smithy = -1

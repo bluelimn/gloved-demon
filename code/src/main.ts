@@ -17,6 +17,7 @@ import { DefenseScene } from './scenes/DefenseScene';
 import { EndingScene } from './scenes/EndingScene';
 import { FlowScene } from './scenes/FlowScene';
 import { JourneyScene } from './scenes/JourneyScene';
+import { LiftScene } from './scenes/LiftScene';
 import { QuotaScene } from './scenes/QuotaScene';
 import { NameWallScene } from './scenes/NameWallScene';
 import { SlotScene } from './scenes/SlotScene';
@@ -70,6 +71,7 @@ async function start(): Promise<void> {
       QuotaScene,
       BellScene,
       CampScene,
+      LiftScene,
       JourneyScene,
       BarracksScene,
       ChapterEndScene,

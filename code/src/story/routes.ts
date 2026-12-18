@@ -189,6 +189,13 @@ export const MINIGAMES: Record<string, MinigameDef> = {
       heeded: { values: HEEDED_VALUES, skip: 0 },
     },
   },
+  // 15장 사건 카드 「짐수레」(minigame/lift.ts). 대본이 실패(0)를 받으면 한 번만 다시 해 볼 수 있다
+  MG05: {
+    name: '바퀴 들기',
+    how: '누르고 있으면 장갑의 힘이 찬다. 초록 칸에서 손을 떼 바퀴를 세 단 들되, 너무 세게 들어 사람들의 눈길을 끌지 않는다',
+    scene: 'Lift',
+    results: ['못 들었다', '들었지만 눈길을 끌었다', '아무도 모르게'],
+  },
 };
 
 /**

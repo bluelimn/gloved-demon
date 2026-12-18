@@ -2,6 +2,55 @@ import { describe, expect, it } from 'vitest';
 import { BELL, BellGame, TRAPPED_IDS, type BellEvent, type Lane } from './bell';
 import { ADVISORS, ASPECTS, CAMP_LAYOUTS, CampGame, HEEDED_VALUES, scoreOf, type Aspect } from './camp';
 import { needleAt, QUOTA, QuotaGame } from './quota';
+import { LIFT, LiftGame } from './lift';
+
+describe('MG05 바퀴 들기', () => {
+  /** 다시 잡을 수 있을 때까지 기다렸다가, 힘 막대가 x 가 될 때까지 누르고 있다가 뗀다 */
+  const liftAt = (g: LiftGame, x: number) => {
+    g.advance(LIFT.lockBad);
+    expect(g.press()).toBe(true);
+    g.advance(x / g.rise);
+    return g.release();
+  };
+  const mid = (g: LiftGame) => (g.green[0] + g.green[1]) / 2;
+
+  it('초록 칸에서 떼면 한 단씩 오르고, 눈길 없이 세 단이면 「아무도 모르게」', () => {
+    const g = new LiftGame('normal');
+    for (let i = 0; i < LIFT.steps; i++) expect(liftAt(g, mid(g))?.kind).toBe('lift');
+    expect(g.finished).toBe(true);
+    expect(g.result).toBe(2);
+  });
+
+  it('덜 차면 헛힘(눈길 없음), 넘기거나 끝까지 차면 눈길 +1 · 그 단은 그대로. 눈길이 다 차면 실패', () => {
+    const g = new LiftGame('normal');
+    expect(liftAt(g, g.green[0] - 0.1)?.kind).toBe('weak');
+    expect(liftAt(g, g.green[1] + 0.05)?.kind).toBe('strong');
+    expect([g.step, g.stares]).toEqual([0, 1]);
+    g.advance(LIFT.lockBad);
+    g.press();
+    // 손을 떼지 않으면 끝까지 차서 저절로 「너무 세게」
+    expect(g.advance(3)?.kind).toBe('strong');
+    expect(liftAt(g, 0.99)?.kind).toBe('strong');
+    expect(g.failed).toBe('stares');
+    expect(g.result).toBe(0);
+  });
+
+  it('눈길을 끌고도 다 들면 「들었지만 눈길을 끌었다」, 시간이 다 되면 실패, 「이야기」는 같은 힘으로도 들린다', () => {
+    const g = new LiftGame('normal');
+    liftAt(g, 0.99);
+    for (let i = 0; i < LIFT.steps; i++) liftAt(g, mid(g));
+    expect(g.result).toBe(1);
+
+    const slow = new LiftGame('normal');
+    slow.advance(slow.limit);
+    expect(slow.failed).toBe('time');
+    expect(slow.result).toBe(0);
+
+    const x = LIFT.green[0][0] - 0.02;
+    expect(liftAt(new LiftGame('normal'), x)?.kind).toBe('weak');
+    expect(liftAt(new LiftGame('story'), x)?.kind).toBe('lift');
+  });
+});
 
 describe('MG04 야영지 고르기', () => {
   const PAIRS: Aspect[][] = ASPECTS.flatMap((a, i) => ASPECTS.slice(i + 1).map((b) => [a, b]));
