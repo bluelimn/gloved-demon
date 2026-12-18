@@ -1,4 +1,9 @@
 {
+  "bg.dorenhatten": {
+    "file": "bg.dorenhatten.png",
+    "sha": "846766c9292f1c83",
+    "since": "2026-12-18"
+  },
   "bg.forest_camp": {
     "file": "bg.forest_camp.png",
     "sha": "6b31ed9c89b031c4",
@@ -13,6 +18,11 @@
     "file": "bg.orc_forest.png",
     "sha": "d12eeec85d0ed00d",
     "since": "2026-12-17"
+  },
+  "bg.quarry": {
+    "file": "bg.quarry.png",
+    "sha": "3f268d57b35860d7",
+    "since": "2026-12-18"
   },
   "bg.village_ditch": {
     "file": "bg.village_ditch.png",
@@ -83,6 +93,21 @@
     "file": "cg.ch11.png",
     "sha": "f1107b2a33af33a3",
     "since": "2026-12-13"
+  },
+  "cg.ch12": {
+    "file": "cg.ch12.png",
+    "sha": "c816143e4709df64",
+    "since": "2026-12-18"
+  },
+  "cg.ch14": {
+    "file": "cg.ch14.png",
+    "sha": "55f5cd8598ee0bd3",
+    "since": "2026-12-18"
+  },
+  "cg.ch16": {
+    "file": "cg.ch16.png",
+    "sha": "b537f1e59013b78b",
+    "since": "2026-12-18"
   },
   "cg.maou_p1": {
     "file": "cg.maou_p1.png",
@@ -184,10 +209,20 @@
     "sha": "3088d6e4d5c10b3f",
     "since": "2026-12-17"
   },
+  "portrait.dwik.sad": {
+    "file": "portrait.dwik.sad.png",
+    "sha": "bbeec5f93a927acc",
+    "since": "2026-12-18"
+  },
   "portrait.eiris.base": {
     "file": "portrait.eiris.base.png",
     "sha": "d0bfe4e601f2c2a9",
     "since": "2026-12-17"
+  },
+  "portrait.eiris.sharp": {
+    "file": "portrait.eiris.sharp.png",
+    "sha": "eb03bc2568981271",
+    "since": "2026-12-18"
   },
   "portrait.elder_war.base": {
     "file": "portrait.elder_war.base.png",
@@ -239,6 +274,16 @@
     "sha": "4c2a74ff4d59e918",
     "since": "2026-12-12"
   },
+  "portrait.sam.base": {
+    "file": "portrait.sam.base.png",
+    "sha": "17848522bda6d172",
+    "since": "2026-12-18"
+  },
+  "portrait.sam.smile": {
+    "file": "portrait.sam.smile.png",
+    "sha": "65ec94c053aab6d7",
+    "since": "2026-12-18"
+  },
   "portrait.sarai.base": {
     "file": "portrait.sarai.base.png",
     "sha": "8e53e3743f8efcf8",
@@ -253,6 +298,11 @@
     "file": "portrait.set_heroes.png",
     "sha": "d04616b5a8d6cf21",
     "since": "2026-12-11"
+  },
+  "portrait.set_quarry": {
+    "file": "portrait.set_quarry.png",
+    "sha": "adc037e1ca4c7593",
+    "since": "2026-12-18"
   },
   "portrait.set_war": {
     "file": "portrait.set_war.png",
@@ -293,6 +343,11 @@
     "file": "prop.set_misc.png",
     "sha": "2c317382064982b7",
     "since": "2026-12-13"
+  },
+  "prop.set_quarry": {
+    "file": "prop.set_quarry.png",
+    "sha": "51bbf164306b3aaa",
+    "since": "2026-12-18"
   },
   "prop.set_village": {
     "file": "prop.set_village.png",

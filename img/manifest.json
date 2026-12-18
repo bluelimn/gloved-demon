@@ -4,6 +4,11 @@
     "total": 56
   },
   "images": {
+    "bg.dorenhatten": {
+      "file": "bg/bg.dorenhatten.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.forest_camp": {
       "file": "bg/bg.forest_camp.webp",
       "w": 1536,
@@ -16,6 +21,11 @@
     },
     "bg.orc_forest": {
       "file": "bg/bg.orc_forest.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.quarry": {
+      "file": "bg/bg.quarry.webp",
       "w": 1536,
       "h": 922
     },
@@ -119,13 +129,53 @@
       "w": 1536,
       "h": 922
     },
+    "cg.ch12": {
+      "file": "cg/cg.ch12.webp",
+      "w": 1536,
+      "h": 922
+    },
     "cg.ch13": {
       "file": "cg/cg.ch13.webp",
       "w": 1122,
       "h": 673
     },
+    "cg.ch14": {
+      "file": "cg/cg.ch14.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.ch16": {
+      "file": "cg/cg.ch16.webp",
+      "w": 1536,
+      "h": 922
+    },
     "cg.ch17": {
       "file": "cg/cg.ch17.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch20": {
+      "file": "cg/cg.ch20.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch22": {
+      "file": "cg/cg.ch22.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch24": {
+      "file": "cg/cg.ch24.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch28": {
+      "file": "cg/cg.ch28.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch30": {
+      "file": "cg/cg.ch30.webp",
       "w": 1280,
       "h": 768
     },
@@ -309,8 +359,18 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.dwik.sad": {
+      "file": "portrait/portrait.dwik.sad.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.eiris.base": {
       "file": "portrait/portrait.eiris.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.eiris.sharp": {
+      "file": "portrait/portrait.eiris.sharp.webp",
       "w": 800,
       "h": 1200
     },
@@ -321,6 +381,21 @@
     },
     "portrait.hero_captain.base": {
       "file": "portrait/portrait.hero_captain.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.hero_club.base": {
+      "file": "portrait/portrait.hero_club.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.hero_crow.base": {
+      "file": "portrait/portrait.hero_crow.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.hero_dagger.base": {
+      "file": "portrait/portrait.hero_dagger.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -336,6 +411,11 @@
     },
     "portrait.hero_trident.base": {
       "file": "portrait/portrait.hero_trident.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.innkeeper.base": {
+      "file": "portrait/portrait.innkeeper.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -394,6 +474,16 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.sam.base": {
+      "file": "portrait/portrait.sam.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.sam.smile": {
+      "file": "portrait/portrait.sam.smile.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.sarai.base": {
       "file": "portrait/portrait.sarai.base.webp",
       "w": 800,
@@ -439,6 +529,11 @@
       "w": 256,
       "h": 256
     },
+    "prop.barrow": {
+      "file": "prop/prop.barrow.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.beam": {
       "file": "prop/prop.beam.webp",
       "w": 256,
@@ -449,8 +544,18 @@
       "w": 256,
       "h": 256
     },
+    "prop.block": {
+      "file": "prop/prop.block.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.bush": {
       "file": "prop/prop.bush.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.cairn": {
+      "file": "prop/prop.cairn.webp",
       "w": 256,
       "h": 256
     },
@@ -494,6 +599,11 @@
       "w": 256,
       "h": 256
     },
+    "prop.hook": {
+      "file": "prop/prop.hook.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.log": {
       "file": "prop/prop.log.webp",
       "w": 256,
@@ -509,6 +619,11 @@
       "w": 256,
       "h": 256
     },
+    "prop.pulley": {
+      "file": "prop/prop.pulley.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.rock": {
       "file": "prop/prop.rock.webp",
       "w": 256,
@@ -521,6 +636,11 @@
     },
     "prop.slot_ring": {
       "file": "prop/prop.slot_ring.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.stones": {
+      "file": "prop/prop.stones.webp",
       "w": 256,
       "h": 256
     },
@@ -629,6 +749,21 @@
       "w": 256,
       "h": 256
     },
+    "token.hero_club": {
+      "file": "token/token.hero_club.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.hero_crow": {
+      "file": "token/token.hero_crow.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.hero_dagger": {
+      "file": "token/token.hero_dagger.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.hero_flame": {
       "file": "token/token.hero_flame.webp",
       "w": 256,
@@ -641,6 +776,11 @@
     },
     "token.hero_trident": {
       "file": "token/token.hero_trident.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.innkeeper": {
+      "file": "token/token.innkeeper.webp",
       "w": 256,
       "h": 256
     },
@@ -681,6 +821,11 @@
     },
     "token.pei": {
       "file": "token/token.pei.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.sam": {
+      "file": "token/token.sam.webp",
       "w": 256,
       "h": 256
     },
