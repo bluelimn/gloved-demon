@@ -1417,7 +1417,7 @@ const B10: MapDef = {
     ...((extra.alarm ?? 0) === 1 ? [hunter('hunt5', { x: 8, y: 5 }, 'lunge')] : []),
   ],
   maxRounds: 7,
-  results: { 1: '수문을 열어 사냥꾼을 쓸어 냄' },
+  results: { 1: '수문을 열어 사냥꾼을 쓸어 냄', 2: '수문을 열어 사냥꾼을 쓸어 냄(샘이 반지를 꼈다)' },
   hints: [
     {
       text: '위쪽의 녹슨 수문은 장갑으로만 돌린다. 차일이 수문 바로 아래 칸에 서서 「수문 돌리기」 — 금빛 점선 물길에 선 사냥꾼이 모두 쓸려 간다.',
@@ -1437,7 +1437,12 @@ const B10: MapDef = {
     const fallen = fallenAlly(s);
     if (fallen) return { win: false, code: 0, title: `${josa(fallen.name, '이')} 쓰러졌다`, text: '막다른 물길이었다. 처음부터 다시 해 보자.' };
     if (s.flags?.flooded || !enemies(s).length) {
-      return { win: true, code: 1, title: '물길이 열렸다', text: '물살이 사냥꾼들을 곁수로 밖으로 쓸어 갔다. 죽은 자는 없었다. 마지막으로 돌아본 우두머리의 눈만이, 잊지 않겠다고 말하고 있었다.' };
+      return {
+        win: true,
+        code: s.flags?.ring ? 2 : 1,
+        title: '물길이 열렸다',
+        text: '물살이 사냥꾼들을 곁수로 밖으로 쓸어 갔다. 죽은 자는 없었다. 마지막으로 돌아본 우두머리의 눈만이, 잊지 않겠다고 말하고 있었다.',
+      };
     }
     if (when === 'roundEnd' && s.round >= 7) return { win: false, code: 0, title: '포위가 닫혔다', text: '7턴 안에 수문을 열지 못했다. 처음부터 다시 해 보자.' };
     return null;
@@ -1638,6 +1643,8 @@ function rescueMap(walk: boolean): MapDef {
       foe({ id: 'officer', name: '쌍두 매 장교', token: 'officer', color: '#6f7f99', pos: { x: 1, y: 4 }, hp: 6, move: 2, skills: [], maxMorale: 4, ai: { shape: 'melee', dmg: 2, targets: ['arthur'] } }),
       camp('camp1', { x: 5, y: 2 }),
       camp('camp2', { x: 5, y: 7 }, 'lunge'),
+      // 3막 전반 C3 에서 광장에 뛰어들었다(쫓기는 몸): 자플랜 경비가 하나 더
+      ...((extra.hunt ?? 0) === 1 ? [camp('camp7', { x: 3, y: 5 })] : []),
     ],
     waves: [{ round: 2, units: [camp('camp3', { x: 2, y: 1 }), camp('camp4', { x: 2, y: 8 }, 'lunge'), camp('camp5', { x: 6, y: 1 }), camp('camp6', { x: 6, y: 8 })] }],
     maxRounds: 8,

@@ -31,6 +31,7 @@ const SIDE: Array<{ id: string; name: string; when: string }> = [
   { id: 'arthur', name: '아서', when: '차일의 1막을 끝내면 이 이름이 새겨진다.' },
   { id: 'soen', name: '소엔', when: '차일의 1막을 끝내면 이 이름이 새겨진다.' },
   { id: 'kardan', name: '카르단', when: '차일의 3막에서, 자플랜의 인정식을 보고 나면 이 이름이 새겨진다.' },
+  { id: 'gr', name: '그르', when: '차일의 3막에서, 오크의 숲을 지나고 나면 이 이름이 새겨진다.' },
 ];
 const SIDE_COUNT = 10;
 

@@ -411,6 +411,7 @@ describe.each([
   ['hero', null],
   ['soen', 'prologue'],
   ['kardan', 'prologue'],
+  ['gr', 'prologue'],
 ] as const)('%s 루트 대본', (route, finish) => {
   const ex = explore(route);
 
@@ -430,14 +431,15 @@ describe.each([
   it('대본이 이름 수첩에 새기는 이름(설계서 16.2)', () => {
     const expected: Record<RouteId, string[]> = {
       chail: [
-        'arthur', 'berk', 'dorin', 'dwik', 'eiris', 'gr', 'grab', 'hag', 'hashan', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai',
+        'arthur', 'bask', 'beno', 'berk', 'dorin', 'dwik', 'eiris', 'gr', 'grab', 'hag', 'hashan', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai',
         'skal', 'soen', 'tobi', 'tun', 'twins', 'yan',
       ],
       arthur: ['kruk'],
       maou: ['linden', 'valen'],
-      hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern'].sort(),
+      hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern', 'isolde', 'maren', 'beno', 'karak'].sort(),
       soen: [],
       kardan: ['bernhard'],
+      gr: ['karak', 'urga'],
     };
     expect([...ex.names].sort()).toEqual(expected[route]);
   });

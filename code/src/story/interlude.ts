@@ -54,6 +54,26 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       { id: 'listen', bit: 64, when: 'night', name: '술집에서 엿듣기', desc: '망토를 깊이 쓰고 용사들의 술자리 곁에 앉는다.', gain: '왕 · 소문', icon: 'icon.act_listen' },
     ],
   },
+  // 36장 「빛으로 지은 도시」(막별/3막후반.md 5절): 아서와 샘이 위로 올라간 하루, 남은 이들의 저수칸
+  I02: {
+    name: '저수칸의 하루',
+    place: '벨류엔 · 물이 빠진 지하 저수칸',
+    backdrop: 'bg.cistern',
+    intro: '아서와 샘이 두건을 쓰고 위로 올라간다. 남은 이들은 하루를 저수칸에서 보낸다.\n낮에 할 일 넷 중 하나, 저녁에 할 일 셋 중 하나만 할 수 있다.',
+    slots: [
+      { day: 1, when: 'day' },
+      { day: 1, when: 'night' },
+    ],
+    activities: [
+      { id: 'upstairs', bit: 1, when: 'day', name: '위로 따라 올라간다', desc: '두건을 깊이 쓰고 아서와 샘을 따라 흰 탑 아래 상인 거리로.', gain: '왕 · 레브넨 상회', with: 'arthur', icon: 'icon.il_hood' },
+      { id: 'canals', bit: 2, when: 'day', name: '물길을 익힌다', desc: '소엔과 저수칸에서 갈라지는 물길을 하나씩 짚어 본다.', gain: '소엔 · 다음 싸움에서 소엔이 한 걸음 더', with: 'soen', icon: 'icon.il_canal' },
+      { id: 'axe', bit: 4, when: 'day', name: '도끼 손질을 듣는다', desc: '드위크가 「대장간의 분노」를 숫돌에 간다. 그 이름의 내력.', gain: '드위크', with: 'dwik', icon: 'icon.il_whetstone' },
+      { id: 'scrap', bit: 8, when: 'day', name: '바닥의 쇠붙이', desc: '바닥에 녹슨 쇠막대가 굴러다닌다. 장갑으로 쓸 만하게 펴 본다.', gain: '손 · 다음 싸움에 쇠지레', icon: 'icon.il_crowbar' },
+      { id: 'stars', bit: 16, when: 'night', name: '지붕 틈의 별', desc: '에이리스와 천장 틈으로 보이는 별 몇 개를 센다.', gain: '에이리스', with: 'eiris', icon: 'icon.il_stars' },
+      { id: 'ring', bit: 32, when: 'night', name: '반지 이야기', desc: '샘이 손가락의 반지를 만지작거린다. 주인집 아들의 이야기.', gain: '샘', with: 'sam', icon: 'icon.il_ring' },
+      { id: 'bounty', bit: 64, when: 'night', name: '현상금 이야기', desc: '아서에게, 목에 걸린 값에 대해 묻는다.', gain: '아서', with: 'arthur', icon: 'icon.il_poster' },
+    ],
+  },
 };
 
 /** 할 일이 이 칸에 들어갈 수 있나 */

@@ -441,7 +441,7 @@ describe('차일 3막 후반 · 외전 그르 · 용사 2 · 3막 전투판(M5)'
       ['B12', {}],
     ] as const) {
       const b = botPlay(new Battle(BATTLES[id], { difficulty: 'normal', seed: 1, extra }), 9);
-      expect(b.s.result, `${id}\n${renderAscii(b.s)}`).toMatchObject({ win: true, code: 1 });
+      expect(b.s.result?.win, `${id}\n${renderAscii(b.s)}`).toBe(true);
     }
     expect(new Battle(BATTLES.B10, { difficulty: 'normal', seed: 1, extra: { alarm: 1, sluice: 1, bar: 1 } }).unit('soen').move).toBe(3);
     expect(new Battle(BATTLES.B10, { difficulty: 'normal', seed: 1, extra: { bar: 1 } }).unit('chail').item).toBe('crowbar');

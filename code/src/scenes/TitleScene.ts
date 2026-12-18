@@ -221,6 +221,17 @@ export class TitleScene extends Phaser.Scene {
       [`B08 「${BATTLES.B08.name}」`, `만약 · 버티기(4턴)  ${record('B08')}`, [['시작', 'Battle', { id: 'B08', from: 'practice', extra: { skill: 1 } }]]],
       [`S01 「${BATTLES.S01.name}」`, `소엔 외전 · 돌파전(잿빛 칼)  ${record('S01')}`, [['시작', 'Battle', { id: 'S01', from: 'practice' }]]],
       [`K01 「${BATTLES.K01.name}」`, `카르단 외전 · 빼내기(피난민)  ${record('K01')}`, [['시작', 'Battle', { id: 'K01', from: 'practice' }]]],
+      [`B09 「${BATTLES.B09.name}」`, `만약 · 업고 빠져나가기  ${record('B09')}`, [['시작', 'Battle', { id: 'B09', from: 'practice', extra: { skill: 1 } }]]],
+      [
+        `B10 「${BATTLES.B10.name}」`,
+        `38장 · 수문 퍼즐전(막간에서 물길을 익혔나)  ${record('B10')}`,
+        (['그냥', '물길'] as const).map((label, n): Go => [label, 'Battle', { id: 'B10', from: 'practice', extra: { skill: 1, sluice: n } }]),
+      ],
+      [`B11 「${BATTLES.B11.name}」`, `42장 · 붙잡고 꺾기  ${record('B11')}`, [['시작', 'Battle', { id: 'B11', from: 'practice', extra: { skill: 1 } }]]],
+      [`B12 「${BATTLES.B12.name}」`, `44장 · 지붕 받침돌  ${record('B12')}`, [['시작', 'Battle', { id: 'B12', from: 'practice', extra: { skill: 1 } }]]],
+      [`B13 「${BATTLES.B13.name}」`, `48장 · 큰 판 빼내기(짐수레)  ${record('B13')}`, [['시작', 'Battle', { id: 'B13', from: 'practice', extra: { skill: 1 } }]]],
+      [`B13w 「${BATTLES.B13w.name}」`, `만약 · 걸어서 넘는 스물  ${record('B13w')}`, [['시작', 'Battle', { id: 'B13w', from: 'practice', extra: { skill: 1 } }]]],
+      [`G01 「${BATTLES.G01.name}」`, `그르 외전 · 빼내기(가족들)  ${record('G01')}`, [['시작', 'Battle', { id: 'G01', from: 'practice' }]]],
     ];
     const PER = 9;
     const page = this.add.container(0, 0);

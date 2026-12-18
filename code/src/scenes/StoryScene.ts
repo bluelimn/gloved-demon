@@ -745,8 +745,9 @@ export class StoryScene extends Phaser.Scene {
     this.choiceTimer?.remove();
     this.choiceTimer = null;
     if (beat.timed && !getOptions().skipMinigames) {
-      // 말장난(MG02): 제한 시간 안에 받아친다. 시간이 다 되면 마지막 선택지(가장 싱거운 말)로 넘어간다.
-      root.add(addText(this, W / 2, startY - 34, `말장난 — ${beat.timed}초 안에 받아쳐라!`, { size: 'small', color: COLORS.quote, bold: true, originX: 0.5, originY: 1 }));
+      // 말장난(MG02): 제한 시간 안에 받아친다. 시간이 다 되면 마지막 선택지(가장 싱거운 말)로 넘어간다. 말이 붙으면(@timed 초 말) 그 말을 보인다
+      const label = beat.timedLabel ?? '말장난';
+      root.add(addText(this, W / 2, startY - 34, beat.timedLabel ? `${label} — ${beat.timed}초!` : `말장난 — ${beat.timed}초 안에 받아쳐라!`, { size: 'small', color: COLORS.quote, bold: true, originX: 0.5, originY: 1 }));
       const barW = 620;
       root.add(this.add.rectangle(W / 2, startY - 18, barW, 10, 0x2c241b).setStrokeStyle(1, COLORS.border));
       const bar = this.add.rectangle(W / 2 - barW / 2, startY - 18, barW, 10, COLORS.accentHex).setOrigin(0, 0.5);
@@ -755,7 +756,7 @@ export class StoryScene extends Phaser.Scene {
       this.tweens.add({ targets: bar, fillColor: 0xe8826f, delay: beat.timed * 700, duration: beat.timed * 300 });
       this.choiceTimer = this.time.delayedCall(beat.timed * 1000, () => {
         if (this.mode !== 'choices' || this.pending !== beat) return;
-        showToast(this, '말문이 막혔다…');
+        showToast(this, beat.timedLabel ? '한 박자 늦었다…' : '말문이 막혔다…');
         this.choose(beat, beat.choices[beat.choices.length - 1], root);
       });
     }

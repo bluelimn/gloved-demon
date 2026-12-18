@@ -69,6 +69,25 @@ const ART_LABELS: Record<string, string> = {
   'bg.spirit_grove': '배경 · 정령 마을',
   'bg.border_village': '배경 · 숲 너머 마족 마을',
   'cg.end_chain': '이른 엔딩 · 사슬의 광장',
+  // 3막 후반 · 그르 외전 · 용사 2~3막
+  'bg.west_valley': '배경 · 잿빛 구릉의 정제 마을',
+  'bg.refinery': '배경 · 정제소 안(도가니 · 화로)',
+  'bg.mill_inn': '배경 · 물레방아 주막',
+  'bg.belluen_canal': '배경 · 벨류엔의 물길',
+  'bg.cistern': '배경 · 마른 저수칸 은신처',
+  'bg.grey_canyon': '배경 · 두 돌산 사이 협곡',
+  'bg.dwarf_ruin': '배경 · 버려진 드워프 마을',
+  'bg.snow_pass': '배경 · 눈 고개와 얼음 균열',
+  'bg.rear_camp': '배경 · 자플랜 뒤란의 병영',
+  'bg.cage': '배경 · 통나무 목책의 포로 우리',
+  'bg.stone_mountain': '배경 · 돌산의 오크 마을',
+  'bg.clerk_hall': '배경 · 성역 서기실',
+  'bg.burnt_field': '배경 · 불탄 밭과 변경 마을',
+  'bg.ruined_tower': '배경 · 무너진 망루',
+  'bg.old_mine': '배경 · 돌산의 옛 갱도',
+  'cg.ch42b': '42장. 잿빛 칼날 · 사슬의 행렬',
+  'cg.ch44b': '44장. 쇠에 새긴 말 · 쇠갑의 집안 표식',
+  'cg.end_ledger': '이른 엔딩 · 장부의 한 줄',
 };
 
 function artLabel(key: string): string {

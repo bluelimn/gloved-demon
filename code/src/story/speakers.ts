@@ -63,12 +63,38 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   오크: { id: 'gr', color: '#8f9a63' },
   베른하르트: { id: 'bernhard', color: '#8a9ab8' },
   얀: { id: 'yan', color: '#d8b48a' },
+  // 3막 후반(막별/3막후반.md 8절 조연 묶음). 이름을 듣기 전의 베노는 「인부」, 바스크는 「도랑의 노인」 — 이름보다 뒤에 둔다
+  감독관: { id: 'overseer', color: '#7a6f62' },
+  '매 날개 용사': { id: 'wing_hero', color: '#9fb6c9' },
+  베노: { id: 'beno', color: '#b0a8a0' },
+  인부: { id: 'beno', color: '#b0a8a0' },
+  짐마차꾼: { id: 'wagoner', color: '#b89a6a' },
+  '사냥꾼 우두머리': { id: 'hunter', color: '#8a8878' },
+  '피난민 노인': { id: 'refugee_elder', color: '#a89a80', demon: true },
+  바스크: { id: 'bask', color: '#9a8a78', demon: true },
+  '도랑의 노인': { id: 'bask', color: '#9a8a78', demon: true },
+  '젊은 용사': { id: 'hero_lion', color: '#d9b45b' },
+  '창의 용사': { id: 'spear_hero', color: '#c9c2b0' },
+  장교: { id: 'officer', color: '#8a9ab8' },
+  '감독 병사': { id: 'foreman', color: '#9aa4b0' },
+  '우리의 노인': { id: 'cage_elder', color: '#9a8f86', demon: true },
+  // 그르 외전(막별/3막후반.md 6절)
+  카락: { id: 'karak', color: '#9a8d62' },
+  우르가: { id: 'urga', color: '#9fb07a' },
+  '호빗 도련님': { id: 'young_master', color: '#c0c8b0' },
+  // 용사 2 · 3막(막별/용사2-3막.md 2절)
+  이졸데: { id: 'isolde', color: '#dcb85c' },
+  마렌: { id: 'maren', color: '#d8d0c0' },
+  '마족 아이': { id: 'gleaner', color: '#a08a6a', demon: true },
+  '망루 파수꾼': { id: 'tower_guard', color: '#9a8a6a', demon: true },
+  '카르소 상인': { id: 'karso_dealer', color: '#a88a6a' },
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */
 const EXTRAS = [
   '누군가', '사람들', '전사', '원로', '용사', '병사', '목소리', '일꾼', '사제', '궁수', '기록관', '전령', '시녀', '하샨', '경계의 정령',
   '땜장이', '아이', '빵집 노파', '농부', '순찰병', '술꾼', '대장장이', '호위',
+  '감시자', '사냥꾼', '피난민', '측량꾼', '민병', '오크 아이', '어미', '서기', '병영 서기', '촌장',
 ];
 
 export function speakerByName(name: string): Speaker | null {

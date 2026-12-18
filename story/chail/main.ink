@@ -38,6 +38,18 @@ INCLUDE act3/ch28b.ink
 INCLUDE act3/ch30.ink
 INCLUDE act3/tally_a.ink
 INCLUDE act3/endings.ink
+INCLUDE act3/ch32.ink
+INCLUDE act3/ch34.ink
+INCLUDE act3/ch34b.ink
+INCLUDE act3/ch36.ink
+INCLUDE act3/ch38.ink
+INCLUDE act3/ch40.ink
+INCLUDE act3/ch42.ink
+INCLUDE act3/ch44.ink
+INCLUDE act3/ch46.ink
+INCLUDE act3/ch48.ink
+INCLUDE act3/ch48b.ink
+INCLUDE act3/tally.ink
 
 VAR hand = 0
 VAR king = 0
@@ -171,6 +183,58 @@ VAR v24_ridge = false
 // 3막 전반 결산(act3/tally_a.ink): act3a_loose · act3a_grip · act3a_map · act3a_promise
 VAR act3a = ""
 
+// ───────── 3막 후반 「강해지는 길」(설계서 막별/3막후반.md) ─────────
+// 3막 결산(act3/tally.ink)은 3막 후반에서 움직인 양만 본다. 손 · 왕은 hand3b · king3b 로 고친다 — h3b · k3b 에도 함께 적힌다.
+// 3막 후반 대본은 hand · king · names 와 앞 막의 수치(h2 · k2 · h3 · k3)를 읽지 않는다. 인연 · 아서 신뢰도 더하기만 한다.
+VAR h3b = 0
+VAR k3b = 0
+// C4 에서 아서를 돌려보냈었나(28장에서 정한다). 3막 후반은 c4 대신 이것만 읽는다 — c4 의 1 · 3 은 이 막에서 같은 갈래다
+VAR arthur_away = false
+// 다른 눈을 본 뒤에만 보이는 줄: 그르 외전(gr_g2) · 용사 8장 「돌아오지 않는 골짜기」(h08) · 용사 11장 「부러진 칼」(h11)
+VAR seen_gr = false
+VAR seen_h08 = false
+VAR seen_h11 = false
+// 32장: 소엔에게 무엇을 짊어졌는지 물었나 · 여정 지도 J32(오갈 수 있으므로 노드마다 한 번만 보는 장면)
+VAR asked_soen = false
+VAR j32 = "road"
+VAR v32_hills = false
+VAR v32_tower = false
+VAR v32_ridge = false
+VAR v32_stake = false
+// 34장: 가루를 제때 날렸나(제한 시간, 1 = 제때) · 큰 선택 C4a(1 = 도가니만 · 2 = 인부를 업고 → ch34b) · B09 · 「사람까지 업어 갔다」는 소문(B10 사냥꾼 +1)
+VAR dust = 0
+VAR c4_kiln = 0
+VAR b09 = 0
+VAR kiln_alarm = false
+// 36장 막간 I02 「저수칸의 하루」: 고른 할 일의 비트 합(36장 안에서만 읽는다). 남는 것: 물길을 익힘(B10 소엔 이동 +1) · 쇠지레(B10)
+VAR il_belluen = 0
+VAR knew_sluice = false
+VAR pried_bar = false
+VAR b10 = 0
+// 38장 장갑 이름: 0 = 그냥 장갑 · 1 = 지혜의 손 · 2 = 물길을 여는 손(결산에서 한 줄)
+VAR glove_name = 0
+// 여정 지도 J40 · 사건 카드(묶음 east). 지도는 오갈 수 있으므로 노드마다 한 번만 보는 장면(v40_…)
+VAR j40 = "drain"
+VAR v40_edge = false
+VAR v40_hunt = false
+VAR v40_highway = false
+VAR v40_pass = false
+VAR v40_empty = false
+VAR card40_edge = -1
+VAR b11 = 0
+VAR asked_bask = false
+VAR b12 = 0
+// 46장 MG05 바퀴 들기(병영의 진창): 결과(읽고 나면 -1) · 다시 하는 중인가 · 남는 것(0 = 안쪽 우리에 못 붙음 · 1 = 얼굴을 보임 · 2 = 아무도 모르게). B13 에 porter=porter
+VAR mg_porter = -1
+VAR porter_again = false
+VAR porter = 1
+// 48장 큰 선택 C4b(1 = 열둘을 싣는다 · 2 = 여덟도 걸어서 → ch48b) · 두 번째 물음(1 = 흩어 보낸다 · 2 = 수레를 돌린다 → 이른 엔딩) · B13 · B13w 결과
+VAR c4_cage = 0
+VAR c4_cage2 = 0
+VAR b13 = 0
+// 3막 결산(act3/tally.ink): act3_water · act3_break · act3_ledger · act3_burden
+VAR act3 = ""
+
 -> ch01
 
 === function hand_up(n)
@@ -188,6 +252,14 @@ VAR act3a = ""
 === function king3(n)
 ~ king += n
 ~ k3 += n
+
+=== function hand3b(n)
+~ hand += n
+~ h3b += n
+
+=== function king3b(n)
+~ king += n
+~ k3b += n
 
 // 비트 합 m 에 b 가 들어 있나(막간의 고른 할 일)
 === function has_bit(m, b)

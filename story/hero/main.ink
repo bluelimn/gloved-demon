@@ -8,6 +8,16 @@ INCLUDE act1/h02.ink
 INCLUDE act1/h03.ink
 INCLUDE act1/h04.ink
 INCLUDE act1/tally.ink
+INCLUDE act2/h05.ink
+INCLUDE act2/h06.ink
+INCLUDE act2/h07.ink
+INCLUDE act2/h08.ink
+INCLUDE act2/tally.ink
+INCLUDE act3/h09.ink
+INCLUDE act3/h10.ink
+INCLUDE act3/h11.ink
+INCLUDE act3/h12.ink
+INCLUDE act3/tally.ink
 
 VAR hand = 0
 VAR king = 0
@@ -55,4 +65,71 @@ VAR cardh_hut = -1
 // 1막 결산(act1/tally.ink): hact1_blood · hact1_unclimbed · hact1_lookback · hact1_first
 VAR hact1 = ""
 
+// ── 2막 「증표의 값」 · 3막 「세 나라의 저울」(막별/용사2-3막.md) ──
+// 그르 외전을 봤으면(책장) 10장에서 그르의 팔뚝 화상이 보인다
+VAR seen_gr = false
+// 막 결산은 그 막에서 움직인 손 · 왕만 본다(hand_a2 · king_a2 · hand_a3 · king_a3 가 hand · king 과 함께 움직인다)
+VAR ha2 = 0
+VAR ka2 = 0
+VAR ha3 = 0
+VAR ka3 = 0
+// 큰 선택 HC2 「첫 신고」: 1 = 자플랜 · 2 = 카르소 · 3 = 벨류엔 · 4 = 올리지 않음(1막 CH1에서 막아섰을 때만)
+VAR h_patron = 0
+// 황금 표식(9장): 증표 6 이상 + 신고한 나라가 있으면. tok6 = 2막부터 센 증표(6에서 멈춘다 — 탐색이 증표 수마다 갈라지지 않게).
+// 어느 나라에도 올리지 않았으면(HC2 = 4) tok6 을 크게 빼 두어 표식 조건에서 뺀다(뒤 장은 h_patron 대신 tok6 < 0 을 본다)
+VAR h_badge = false
+VAR tok6 = 0
+// 손님 용사 이졸데(6 ~ 12장). 11장 저울에서 떠나면 isolde_in = false(전투 인자 guest)
+// 저울(벨류엔 평판 2 이상이면 남는다)은 2막 결산에서 미리 잰다(isolde_stays) — 9 ~ 11장 대본은 rep_b 를 바꾸지 않으므로 같다
+VAR isolde_in = true
+VAR isolde_stays = false
+VAR isolde_left = false
+VAR bond_isolde = 0
+// 큰 선택 HC3 「갱도 끝의 카락」: 1 = 벤다 · 2 = 검을 거둔다 · 3 = 묻는다 / HC4 「수레의 천」: 1 = 소리친다 · 2 = 다시 덮는다 · 3 = 칼을 겨눈다
+VAR hc3 = 0
+VAR hc4 = 0
+// 7장 의뢰: 1 = 무너진 망루(자플랜) · 2 = 봉인된 수레(카르소) · 3 = 빚 장부(벨류엔)
+VAR quest2 = 0
+// 전투 결과(battle/maps.ts H05 ~ H09). H05 ~ H08 은 1 + 벤 수, H09 는 2 = 수레 곁에 닿음 · 1 = 놓침
+VAR hb05 = 0
+VAR hb06 = 0
+VAR hb07 = 0
+VAR hb08 = 0
+VAR hb09 = 0
+// 6장 이삭 자루: 1 = 마을에 돌려준다 · 2 = 아이들 몫을 남긴다 · 3 = 이졸데에게 판다
+VAR sack = 0
+// 여정 지도 JH06 · 사건 카드(묶음 border, 한 장)
+VAR jh06 = "gate"
+VAR vh6_bridge = false
+VAR vh6_outpost = false
+VAR vh6_field = false
+VAR vh6_village = false
+VAR cardh6 = -1
+// 2막 결산(act2/tally.ink): hact2_priced · hact2_stepdown · hact2_shaken · hact2_second
+VAR hact2 = ""
+// 3막 결산(act3/tally.ink): hact3_gold · hact3_turned · hact3_scale · hact3_last
+VAR hact3 = ""
+
 -> h01
+
+=== function hand_a2(n) ===
+~ hand += n
+~ ha2 += n
+
+=== function king_a2(n) ===
+// 왕은 2막 · 3막 모두 더하기만 한다 — 결산은 2 이상인지만 보므로 2에서 멈춰도 같다(탐색이 덜 갈라진다)
+~ king += n
+~ ka2 = MIN(ka2 + n, 2)
+
+=== function hand_a3(n) ===
+~ hand += n
+~ ha3 += n
+
+=== function king_a3(n) ===
+~ king += n
+~ ka3 = MIN(ka3 + n, 2)
+
+// 2막부터 증표를 더하거나 뺀다(h_tokens 는 막사가 레벨로 정산한다)
+=== function token(n) ===
+~ h_tokens += n
+~ tok6 = MIN(tok6 + n, 6)

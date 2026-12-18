@@ -314,7 +314,110 @@ const J24: JourneyMap = {
   streams: [],
 };
 
-export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17, JH02, J24 };
+/** 32장 「서쪽 골짜기」: 카르소 우회 길에서 정제소 담까지(막별/3막후반.md 5절). 능선에서 소엔 · 샘과 갈라진다. 사건 카드 없음 */
+const J32: JourneyMap = {
+  id: 'J32',
+  name: '잿빛 구릉',
+  chapter: 'ch32',
+  bgm: 'journey',
+  start: 'road',
+  party: [
+    { token: 'dwik', name: '드위크', color: '#b8643f' },
+    { token: 'eiris', name: '에이리스', color: '#c9d8a8' },
+    { token: 'arthur', name: '아서', color: '#a9b7c9' },
+    { token: 'chail', name: '차일', color: '#e0b26a' },
+  ],
+  nodes: link({
+    road: { name: '카르소 우회 길', x: 90, y: 300, type: 'start', desc: '큰길과 능선 하나를 사이에 두고 나란히 걷는다. 흙빛이 점점 잿빛으로 바뀐다.', links: ['hills'] },
+    hills: { name: '병든 구릉', x: 300, y: 330, type: 'story', desc: '나뭇가지 끝이 갈색으로 말라 있다. 소엔의 빛이 흐려진다.', links: ['ridge'] },
+    ridge: { name: '능선', x: 520, y: 220, type: 'talk', desc: '골짜기가 내려다보이는 능선. 여기서부터는 넷만 내려간다.', links: ['tower', 'stake'], requires: ['hills'], lockText: '아직 골짜기가 보이지 않는다.' },
+    tower: { name: '감시탑 그림자', x: 720, y: 110, type: 'explore', desc: '목책 모퉁이의 망루. 그늘에 엎드려 감시자를 셀 수 있다.', links: ['stake'] },
+    stake: { name: '썩은 말뚝', x: 800, y: 330, type: 'path', desc: '목책 아래쪽, 물기에 썩은 말뚝 하나. 장갑이면 틈을 낼 수 있다.', links: ['kiln'], requires: ['ridge'], lockText: '능선에서 길을 정해야 한다.' },
+    kiln: { name: '정제소 담', x: 1010, y: 280, type: 'end', desc: '그림자만 밟아 닿은 정제소의 담. 탁한 잿빛 연기가 쏟아진다.', links: [], requires: ['stake'], lockText: '목책을 먼저 넘어야 한다.' },
+  }),
+  forest: [
+    [150, 120, 80],
+    [420, 470, 70],
+    [640, 470, 60],
+    [1100, 110, 70],
+  ],
+  streams: [],
+};
+
+/** 40장 「돌아가는 길」: 벨류엔 성벽 밖에서 옛 전장 골짜기까지(막별/3막후반.md 5절). 사건 카드 묶음 east */
+const J40: JourneyMap = {
+  id: 'J40',
+  name: '동쪽으로',
+  chapter: 'ch40',
+  bgm: 'journey',
+  start: 'drain',
+  party: [
+    { token: 'dwik', name: '드위크', color: '#b8643f' },
+    { token: 'eiris', name: '에이리스', color: '#c9d8a8' },
+    { token: 'sam', name: '샘', color: '#d8b27a' },
+    { token: 'arthur', name: '아서', color: '#a9b7c9' },
+    { token: 'soen', name: '소엔', color: '#8ec8ea' },
+    { token: 'chail', name: '차일', color: '#e0b26a' },
+  ],
+  nodes: link({
+    drain: { name: '성벽 밖 배수구', x: 80, y: 320, type: 'start', desc: '물 빠진 옛 물길의 끝. 등 뒤로 빛의 도시가 멀어진다.', links: ['edge'] },
+    edge: { name: '숲 가장자리', x: 250, y: 200, type: 'path', desc: '새벽과 저녁 어스름에만 걷는다. 길가에 무언가가 있다.', links: ['highway', 'hunt'] },
+    hunt: { name: '사냥터', x: 380, y: 450, type: 'explore', desc: '에이리스가 활을 고쳐 멘다. 들러도 되고 안 들러도 된다.', links: ['highway'] },
+    highway: { name: '큰길', x: 520, y: 260, type: 'story', desc: '용사 둘과 병사들이 순찰을 돈다. 길 밑으로 돌 물길이 지난다.', links: ['pass'] },
+    pass: { name: '고갯길', x: 710, y: 140, type: 'talk', desc: '여드레째의 고갯길. 아이들을 업은 피난민들이 내려온다.', links: ['empty'], requires: ['highway'], lockText: '큰길을 먼저 건너야 한다.' },
+    empty: { name: '빈 마을', x: 880, y: 330, type: 'camp', desc: '떠난 게 아니라 떠나야 했던 마을. 화덕에 재가 식어 있다.', links: ['field'], requires: ['pass'], lockText: '고갯길을 먼저 넘어야 한다.' },
+    field: { name: '옛 전장 골짜기', x: 1060, y: 220, type: 'end', desc: '전투가 지나간 자리. 소엔의 빛이 다시 잿빛으로 흐려진다.', links: [], requires: ['empty'], lockText: '빈 마을에서 하룻밤을 나야 한다.' },
+  }),
+  forest: [
+    [180, 90, 80],
+    [300, 330, 60],
+    [620, 460, 80],
+    [960, 90, 70],
+  ],
+  streams: [
+    [
+      [440, 520],
+      [500, 300],
+      [560, 80],
+    ],
+  ],
+};
+
+/** 용사 6장 「손님 용사」: 동쪽 변경 순찰(막별/용사2-3막.md 7절). 사건 카드 묶음 border */
+const JH06: JourneyMap = {
+  id: 'JH06',
+  name: '변경 순찰',
+  chapter: 'h06',
+  bgm: 'journey',
+  start: 'gate',
+  party: [
+    { token: 'hero_lion', name: '레온', color: '#d9b45b' },
+    { token: 'isolde', name: '이졸데', color: '#dcb85c' },
+    { token: 'luka', name: '루카', color: '#9fb8d0' },
+  ],
+  nodes: link({
+    gate: { name: '요새 문', x: 90, y: 300, type: 'start', desc: '동쪽 변경 요새. 순찰 명령서에는 「마족 습격대」라고 적혀 있다.', links: ['bridge'] },
+    bridge: { name: '개울 다리', x: 290, y: 230, type: 'path', desc: '낡은 나무다리. 개울 건너로 그을린 냄새가 난다.', links: ['outpost', 'field'] },
+    outpost: { name: '버려진 초소', x: 470, y: 90, type: 'explore', desc: '지붕이 내려앉은 초소. 들러도 되고 안 들러도 된다.', links: ['field'] },
+    field: { name: '불탄 밭', x: 600, y: 330, type: 'story', desc: '그을린 밀 그루터기. 그 사이에서 무언가가 이삭을 줍는다.', links: ['village'] },
+    village: { name: '변경 마을', x: 830, y: 210, type: 'talk', desc: '밭 주인들이 사는 작은 마을. 누군가 자루를 기다린다.', links: ['camp'], requires: ['field'], lockText: '밭을 먼저 살펴야 한다.' },
+    camp: { name: '야영지', x: 1030, y: 320, type: 'end', desc: '순찰의 끝. 불을 피우고 장부를 편다.', links: [], requires: ['village'], lockText: '마을에 들러야 한다.' },
+  }),
+  forest: [
+    [160, 110, 70],
+    [420, 460, 70],
+    [960, 100, 80],
+  ],
+  streams: [
+    [
+      [260, 40],
+      [300, 260],
+      [250, 520],
+    ],
+  ],
+};
+
+export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17, JH02, J24, J32, J40, JH06 };
 
 /** 지금 노드에서 갈 수 있는 곳(들른 곳에 따라 잠긴 곳은 locked) */
 export function neighbors(map: JourneyMap, at: string, visited: string[]): Array<{ id: string; locked: boolean }> {

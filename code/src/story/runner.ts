@@ -43,6 +43,8 @@ export interface ChoiceBeat {
   major: boolean;
   /** 제한 시간(초) — 말장난(MG02). 시간이 다 되면 마지막 선택지 */
   timed: number | null;
+  /** 제한 시간 선택지 위의 말(`@timed 초 말…`). 없으면 「말장난」 */
+  timedLabel?: string;
 }
 
 export interface EndBeat {
@@ -77,6 +79,7 @@ export class StoryRunner {
   readonly story: Story;
   private pendingMajor = false;
   private pendingTimed: number | null = null;
+  private pendingTimedLabel: string | undefined = undefined;
   /** 대본에서 「이름: 」꼴인데 모르는 이름(테스트가 확인) */
   readonly unknownNames: string[] = [];
 
@@ -106,6 +109,7 @@ export class StoryRunner {
           }
           if (name === 'timed') {
             this.pendingTimed = Number(args[0]) || null;
+            this.pendingTimedLabel = args.slice(1).join(' ') || undefined;
             continue;
           }
           return { type: 'command', name, args, tags };
@@ -121,6 +125,7 @@ export class StoryRunner {
           choices: choices.map((c) => ({ index: c.index, text: c.text })),
           major: this.pendingMajor,
           timed: this.pendingTimed,
+          ...(this.pendingTimedLabel ? { timedLabel: this.pendingTimedLabel } : {}),
         };
       }
       return { type: 'end' };
@@ -131,6 +136,7 @@ export class StoryRunner {
     this.story.ChooseChoiceIndex(index);
     this.pendingMajor = false;
     this.pendingTimed = null;
+    this.pendingTimedLabel = undefined;
   }
 
   saveState(): string {
@@ -142,6 +148,7 @@ export class StoryRunner {
     this.story.state.LoadJson(state);
     this.pendingMajor = false;
     this.pendingTimed = null;
+    this.pendingTimedLabel = undefined;
   }
 
   getVar(name: string): unknown {

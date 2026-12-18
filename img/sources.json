@@ -269,5 +269,101 @@
     "art": "prop.set_misc",
     "grid": [3, 3],
     "keys": ["prop.beam", "prop.firecart", "prop.blaze", "prop.ditch_mark", "prop.crack_mark", "prop.slot_ring", "prop.banner", "prop.torch", "prop.fence_broken"]
+  },
+
+  "cg.ch34": { "kind": "cg", "novel": "34.png" },
+  "cg.ch36": { "kind": "cg", "novel": "36.png" },
+  "cg.ch38": { "kind": "cg", "novel": "38.png" },
+  "cg.ch40": { "kind": "cg", "novel": "41.png" },
+  "cg.ch42": { "kind": "cg", "novel": "42.png" },
+  "cg.ch42b": { "kind": "cg", "novel": "43.png" },
+  "cg.ch44": { "kind": "cg", "novel": "45.png" },
+  "cg.ch48": { "kind": "cg", "novel": "48.png" },
+  "cg.ch32": { "kind": "cg", "art": "cg.ch32" },
+  "cg.ch34b": { "kind": "cg", "art": "cg.ch34b" },
+  "cg.ch44b": { "kind": "cg", "art": "cg.ch44b" },
+  "cg.ch46": { "kind": "cg", "art": "cg.ch46" },
+  "cg.ch48b": { "kind": "cg", "art": "cg.ch48b" },
+  "cg.end_ledger": { "kind": "cg", "art": "cg.end_ledger" },
+  "cg.gr_g1": { "kind": "cg", "art": "cg.gr_g1" },
+  "cg.gr_g2": { "kind": "cg", "art": "cg.gr_g2" },
+  "cg.h05": { "kind": "cg", "art": "cg.h05" },
+  "cg.h08": { "kind": "cg", "art": "cg.h08" },
+  "cg.h09": { "kind": "cg", "art": "cg.h09" },
+  "cg.h10": { "kind": "cg", "art": "cg.h10" },
+  "cg.h11": { "kind": "cg", "art": "cg.h11" },
+  "cg.h12": { "kind": "cg", "art": "cg.h12" },
+  "bg.west_valley": { "kind": "bg", "art": "bg.west_valley" },
+  "bg.refinery": { "kind": "bg", "art": "bg.refinery" },
+  "bg.mill_inn": { "kind": "bg", "art": "bg.mill_inn" },
+  "bg.belluen_canal": { "kind": "bg", "art": "bg.belluen_canal" },
+  "bg.cistern": { "kind": "bg", "art": "bg.cistern" },
+  "bg.grey_canyon": { "kind": "bg", "art": "bg.grey_canyon" },
+  "bg.dwarf_ruin": { "kind": "bg", "art": "bg.dwarf_ruin" },
+  "bg.snow_pass": { "kind": "bg", "art": "bg.snow_pass" },
+  "bg.rear_camp": { "kind": "bg", "art": "bg.rear_camp" },
+  "bg.cage": { "kind": "bg", "art": "bg.cage" },
+  "bg.stone_mountain": { "kind": "bg", "art": "bg.stone_mountain" },
+  "bg.clerk_hall": { "kind": "bg", "art": "bg.clerk_hall" },
+  "bg.burnt_field": { "kind": "bg", "art": "bg.burnt_field" },
+  "bg.ruined_tower": { "kind": "bg", "art": "bg.ruined_tower" },
+  "bg.old_mine": { "kind": "bg", "art": "bg.old_mine" },
+  "portrait.arthur.borrowed": { "kind": "portrait", "art": "portrait.arthur.borrowed", "alphaFrom": "portrait.arthur.base" },
+  "portrait.luka.badge": { "kind": "portrait", "art": "portrait.luka.badge", "alphaFrom": "portrait.luka.base" },
+  "portrait.isolde.base": { "kind": "portrait", "art": "portrait.isolde.base" },
+  "portrait.set_valley": {
+    "kind": "sheet",
+    "art": "portrait.set_valley",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.overseer.base", "portrait.wing_hero.base", "portrait.beno.base", "portrait.wagoner.base"]
+  },
+  "portrait.set_belluen": {
+    "kind": "sheet",
+    "art": "portrait.set_belluen",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.hunter.base", "portrait.refugee_elder.base", "portrait.bask.base", "portrait.spear_hero.base"]
+  },
+  "portrait.set_rear": {
+    "kind": "sheet",
+    "art": "portrait.set_rear",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.officer.base", "portrait.foreman.base", "portrait.cage_elder.base", "portrait.captive.base"]
+  },
+  "portrait.set_orc": {
+    "kind": "sheet",
+    "art": "portrait.set_orc",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.karak.base", "portrait.urga.base", "portrait.gr_young.base", "portrait.young_master.base"]
+  },
+  "portrait.set_tokens": {
+    "kind": "sheet",
+    "art": "portrait.set_tokens",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.maren.base", "portrait.gleaner.base", "portrait.tower_guard.base", "portrait.karso_dealer.base"]
+  },
+  "prop.set_evidence": {
+    "kind": "sheet",
+    "art": "prop.set_evidence",
+    "grid": [3, 2],
+    "keys": ["prop.crucible", "prop.ledger_paper", "prop.sluice", "prop.minecart", "prop.stack", "prop.iron_case"]
+  },
+  "ui.set_interlude2": {
+    "kind": "sheet",
+    "art": "ui.set_interlude2",
+    "grid": [3, 3],
+    "size": 160,
+    "keys": ["icon.il_hood", "icon.il_canal", "icon.il_whetstone", "icon.il_crowbar", "icon.il_stars", "icon.il_ring", "icon.il_poster", "icon.sk_sluice", "icon.sk_ring"]
+  },
+  "ui.set_m5skills": {
+    "kind": "sheet",
+    "art": "ui.set_m5skills",
+    "grid": [3, 3],
+    "size": 160,
+    "keys": ["icon.sk_cleave", "icon.sk_shove", "icon.sk_chain", "icon.sk_temper", "icon.sk_snare", "icon.sk_armor", "icon.badge", "icon.sk_catch", "icon.sk_pry"]
   }
 }
