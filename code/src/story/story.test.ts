@@ -44,11 +44,14 @@ function collectReads(node: Json, out: Set<string>): void {
       if (isObj(it) && typeof it['VAR?'] === 'string') {
         if (!isSelfUpdate(node, i, it['VAR?'])) out.add(it['VAR?']);
       } else if (typeof it === 'string' && it.startsWith('^@')) {
-        // 명령이 읽는 변수: 이름=변수(전투에 넘기는 값), @journey 지도 변수
+        // 명령이 읽는 변수: 이름=변수(미니게임에 넘기는 값), @journey 지도 변수.
+        // 전투 · 디펜스전에 넘기는 값(skill=glove_skill 등)은 판의 모양만 바꾸고 대본을 가르지 않는다 — 읽기로 치지 않는다
         const [cmd, ...args] = it.slice(2).trim().split(/\s+/);
-        for (const a of args) {
-          const m = /^\w+=(\w+)$/.exec(a);
-          if (m) out.add(m[1]);
+        if (cmd !== 'battle' && cmd !== 'defense') {
+          for (const a of args) {
+            const m = /^\w+=(\w+)$/.exec(a);
+            if (m) out.add(m[1]);
+          }
         }
         if (cmd === 'journey' && args[1]) out.add(args[1]);
       } else collectReads(it, out);
@@ -59,14 +62,13 @@ function collectReads(node: Json, out: Set<string>): void {
 }
 
 /**
- * 장마다 「아직 읽힐 변수」. 이미 다 쓴 변수(1장의 할당량 결과 등)는 같은 상태를 합칠 때 무시한다.
- * 장이 아닌 매듭(엔딩 등)에서 읽는 변수는 언제나 살아 있다고 본다.
+ * 매듭마다 읽는 변수를 장 순서로 모은다. 막 결산 매듭(act1_tally …)은 그 막의 마지막 장에서만 닿는다 —
+ * 다음 막에서는 그 변수들이 이미 다 쓰였다. 장이 아닌 매듭(엔딩 등)에서 읽는 변수는 always.
  */
-function liveness(json: string, route: RouteId): (chapter: string) => string[] {
+function chapterReads(json: string, route: RouteId): { order: string[]; perChapter: Array<Set<string>>; always: Set<string> } {
   const root = (JSON.parse(json) as { root: Json[] }).root;
   const named = root[root.length - 1] as Record<string, Json>;
   const order = routeChapters(route);
-  // 막 결산 매듭(act1_tally …)은 그 막의 마지막 장에서만 닿는다 — 다음 막에서는 그 변수들이 이미 다 쓰였다
   const tallyAt = new Map<string, number>(
     Object.values(ACTS)
       .filter((a) => a.route === route)
@@ -81,18 +83,47 @@ function liveness(json: string, route: RouteId): (chapter: string) => string[] {
     const at = tallyAt.get(knot) ?? order.indexOf(knot);
     for (const v of reads) (at >= 0 ? perChapter[at] : always).add(v);
   }
+  return { order, perChapter, always };
+}
+
+/**
+ * 장마다 「아직 읽힐 변수」. 이미 다 쓴 변수(1장의 할당량 결과 등)는 같은 상태를 합칠 때 무시한다.
+ * 장이 아닌 매듭(엔딩 등)에서 읽는 변수는 언제나 살아 있다고 본다.
+ * 책장 변수(SHELF_VARS)는 게임이 이야기를 열 때마다 다시 넣으므로 장 사이에 바뀔 수 있다 — 그 변수를 읽는 장에서만 센다.
+ */
+function liveness(json: string, route: RouteId): (chapter: string) => string[] {
+  const { order, perChapter, always } = chapterReads(json, route);
+  const shelf = new Set(SHELF_VARS[route].filter((v) => !always.has(v.name)).map((v) => v.name));
   const cache = new Map<string, string[]>();
   return (chapter) => {
     let live = cache.get(chapter);
     if (!live) {
       const from = Math.max(0, order.indexOf(chapter));
       const set = new Set(always);
-      for (let i = from; i < order.length; i++) for (const v of perChapter[i]) set.add(v);
+      for (let i = from; i < order.length; i++) for (const v of perChapter[i]) if (!shelf.has(v) || i === from) set.add(v);
       live = [...set].sort();
       cache.set(chapter, live);
     }
     return live;
   };
+}
+
+/**
+ * 책장 변수(SHELF_VARS)를 읽는 장들. 탐색은 그 장이 시작될 때마다 켜짐 · 꺼짐 둘로 갈라 본다(다른 루트를 그 사이에 끝냈을 수 있다).
+ * 장이 아닌 매듭(엔딩 등)에서도 읽으면 처음부터 모든 짝으로 시작한다(start).
+ */
+function shelfForks(json: string, route: RouteId): { start: string[]; at: Map<string, string[]> } {
+  const { order, perChapter, always } = chapterReads(json, route);
+  const start: string[] = [];
+  const at = new Map<string, string[]>();
+  for (const { name } of SHELF_VARS[route]) {
+    if (always.has(name)) start.push(name);
+    else
+      order.forEach((ch, i) => {
+        if (perChapter[i].has(name)) at.set(ch, [...(at.get(ch) ?? []), name]);
+      });
+  }
+  return { start, at };
 }
 
 interface Exploration {
@@ -129,12 +160,12 @@ function exploreRoute(route: RouteId): Exploration {
   const fail = (msg: string) => out.errors.push(msg);
   const seen = new Set<string>();
   // q = 지금 장의 명대사 수(-1 = 장이 이미 닫힘)
-  // 책장에서 넣는 변수(다른 눈을 본 뒤의 줄, SHELF_VARS)는 모든 짝에서 시작한다
+  // 책장에서 넣는 변수(다른 눈을 본 뒤의 줄, SHELF_VARS)는 그 변수를 읽는 장이 시작될 때마다 갈라진다
   const stack: Array<{ state: string; ch: string; q: number }> = [];
-  const shelfVars = SHELF_VARS[route];
-  for (let mask = 0; mask < 1 << shelfVars.length; mask++) {
+  const forks = shelfForks(json, route);
+  for (let mask = 0; mask < 1 << forks.start.length; mask++) {
     const start = new StoryRunner(json);
-    shelfVars.forEach((v, i) => start.setVar(v.name, ((mask >> i) & 1) === 1));
+    forks.start.forEach((v, i) => start.setVar(v, ((mask >> i) & 1) === 1));
     stack.push({ state: start.saveState(), ch: '', q: -1 });
   }
 
@@ -182,7 +213,7 @@ function exploreRoute(route: RouteId): Exploration {
         break;
       case 'act_end':
       case 'end_trial':
-        if (id && (ENDINGS[id]?.route !== route || !ENDINGS[id].kind.endsWith('막 결산'))) fail(`막 결산 없음: ${id}`);
+        if (id && (ENDINGS[id]?.route !== route || !ENDINGS[id].kind.endsWith('결산'))) fail(`막 결산 없음: ${id}`);
         break;
       case 'name':
         if (!id || !isNameId(id)) fail(`이름 수첩에 없는 이름: ${id}`);
@@ -251,6 +282,13 @@ function exploreRoute(route: RouteId): Exploration {
       if (b.type === 'command' && b.name === 'chapter') {
         ch = b.args[0];
         q = 0;
+        // 이 장에서 읽는 책장 변수: 반대 값의 갈래를 따로 쌓는다
+        for (const v of forks.at.get(ch) ?? []) {
+          const snap = r.saveState();
+          r.setVar(v, r.getVar(v) !== true);
+          stack.push({ state: r.saveState(), ch, q });
+          r.loadState(snap);
+        }
       }
       if (b.type === 'command' && b.name === 'chapter_end') {
         out.quoteCounts.push([ch, q]);
@@ -309,6 +347,49 @@ function explore(route: RouteId): Exploration {
   return ex;
 }
 
+/**
+ * 차일 루트: from 매듭에서 until 장이 시작될 때까지 모든 선택을 따라가, 큰 선택 변수 값마다 인연의 최댓값과 지나간 장을 모은다
+ * (놀이 · 전투 결과는 1). 우회 갈래가 합류하는지, 거기서 얻는 것이 원작 길보다 높지 않은지 본다.
+ */
+function detourSpan(from: string, until: string, choice: string, bonds: string[]): Map<number, { bond: number[]; chapters: Set<string> }> {
+  const best = new Map<number, { bond: number[]; chapters: Set<string> }>();
+  const r = new StoryRunner(ROUTES.chail.json);
+  r.story.ChoosePathString(from);
+  const stack = [{ state: r.saveState(), chapters: [] as string[] }];
+  while (stack.length) {
+    const node = stack.pop()!;
+    r.loadState(node.state);
+    const chapters = [...node.chapters];
+    for (let guard = 0; guard < 2000; guard++) {
+      const b = r.next();
+      if (b.type === 'command' && b.name === 'chapter') {
+        if (b.args[0] === until) {
+          const k = Number(r.getVar(choice));
+          const got = best.get(k) ?? { bond: bonds.map(() => -99), chapters: new Set<string>() };
+          bonds.forEach((v, i) => (got.bond[i] = Math.max(got.bond[i], Number(r.getVar(v)))));
+          chapters.forEach((c) => got.chapters.add(c));
+          best.set(k, got);
+          break;
+        }
+        chapters.push(b.args[0]);
+      }
+      if (b.type === 'command' && (b.name === 'battle' || b.name === 'minigame') && b.args[1]) r.setVar(b.args[1], 1);
+      if (b.type === 'command' && b.name === 'interlude' && b.args[1]) r.setVar(b.args[1], 0);
+      if (b.type === 'choices') {
+        const snap = r.saveState();
+        for (const c of b.choices) {
+          r.loadState(snap);
+          r.choose(c.index);
+          stack.push({ state: r.saveState(), chapters });
+        }
+        break;
+      }
+      if (b.type === 'end') break;
+    }
+  }
+  return best;
+}
+
 describe('대본 형식', () => {
   it('「이름: 대사」를 말하는 사람과 대사로 나눈다', () => {
     expect(parseSpeaker('차일: 차일입니다.').speaker?.id).toBe('chail');
@@ -328,6 +409,8 @@ describe.each([
   ['arthur', 'prologue'],
   ['maou', 'prologue'],
   ['hero', null],
+  ['soen', 'prologue'],
+  ['kardan', 'prologue'],
 ] as const)('%s 루트 대본', (route, finish) => {
   const ex = explore(route);
 
@@ -347,12 +430,14 @@ describe.each([
   it('대본이 이름 수첩에 새기는 이름(설계서 16.2)', () => {
     const expected: Record<RouteId, string[]> = {
       chail: [
-        'berk', 'dorin', 'dwik', 'eiris', 'grab', 'hag', 'hashan', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai', 'skal', 'soen',
-        'tobi', 'tun', 'twins',
+        'arthur', 'berk', 'dorin', 'dwik', 'eiris', 'gr', 'grab', 'hag', 'hashan', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai',
+        'skal', 'soen', 'tobi', 'tun', 'twins', 'yan',
       ],
       arthur: ['kruk'],
       maou: ['linden', 'valen'],
       hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern'].sort(),
+      soen: [],
+      kardan: ['bernhard'],
     };
     expect([...ex.names].sort()).toEqual(expected[route]);
   });
@@ -396,50 +481,35 @@ describe('차일 루트 대본', () => {
   });
 
   it('2막 우회 갈래는 다음 장에서 합류하고, 거기서 얻는 인연은 원작 길보다 높지 않다(2막 문서 3절)', () => {
-    /** from 매듭에서 until 장이 시작될 때까지 모든 선택을 따라가, 큰 선택 변수 값마다 인연의 최댓값과 지나간 장을 모은다 */
-    const span = (from: string, until: string, choice: string, bonds: string[]) => {
-      const best = new Map<number, { bond: number[]; chapters: Set<string> }>();
-      const r = new StoryRunner(ROUTES.chail.json);
-      r.story.ChoosePathString(from);
-      const stack = [{ state: r.saveState(), chapters: [] as string[] }];
-      while (stack.length) {
-        const node = stack.pop()!;
-        r.loadState(node.state);
-        const chapters = [...node.chapters];
-        for (let guard = 0; guard < 2000; guard++) {
-          const b = r.next();
-          if (b.type === 'command' && b.name === 'chapter') {
-            if (b.args[0] === until) {
-              const k = Number(r.getVar(choice));
-              const got = best.get(k) ?? { bond: bonds.map(() => -99), chapters: new Set<string>() };
-              bonds.forEach((v, i) => (got.bond[i] = Math.max(got.bond[i], Number(r.getVar(v)))));
-              chapters.forEach((c) => got.chapters.add(c));
-              best.set(k, got);
-              break;
-            }
-            chapters.push(b.args[0]);
-          }
-          if (b.type === 'command' && (b.name === 'battle' || b.name === 'minigame') && b.args[1]) r.setVar(b.args[1], 1);
-          if (b.type === 'choices') {
-            const snap = r.saveState();
-            for (const c of b.choices) {
-              r.loadState(snap);
-              r.choose(c.index);
-              stack.push({ state: r.saveState(), chapters });
-            }
-            break;
-          }
-          if (b.type === 'end') break;
-        }
-      }
-      return best;
-    };
-    const dwik = span('ch14', 'ch15', 'c2_dwik', ['bond_dwik']);
+    const dwik = detourSpan('ch14', 'ch15', 'c2_dwik', ['bond_dwik']);
     expect([...dwik.get(2)!.chapters]).toContain('ch14b');
     expect(dwik.get(2)!.bond[0]).toBeLessThan(dwik.get(1)!.bond[0]);
-    const elf = span('ch16', 'ch17', 'c2_elf', ['bond_eiris', 'bond_sam']);
+    const elf = detourSpan('ch16', 'ch17', 'c2_elf', ['bond_eiris', 'bond_sam']);
     expect([...elf.get(2)!.chapters]).toContain('ch16b');
     elf.get(2)!.bond.forEach((v, i) => expect(v).toBeLessThan(elf.get(1)!.bond[i]));
+  });
+
+  it('3막 전반: 우회 갈래는 합류하고(C4 의 에이리스 인연은 원작 길보다 낮다), 카르단 외전을 봐야 마지막 말을 듣는다(막별/3막전반.md 3절)', () => {
+    const arthur = detourSpan('ch28', 'ch30', 'c4', ['bond_eiris', 'arthur_trust']);
+    expect([...arthur.get(2)!.chapters]).toContain('ch28b');
+    expect(arthur.get(2)!.bond[0]).toBeLessThan(arthur.get(1)!.bond[0]);
+    expect(arthur.get(2)!.bond[1]).toBeLessThan(arthur.get(1)!.bond[1]);
+    expect([...detourSpan('ch20', 'ch22', 'c3', []).get(2)!.chapters]).toContain('ch20b');
+    /** 20장에서 뛰어들고, 두 번째 물음에서 빠져나가 B07 에 닿을 때까지 */
+    const leap = (seenKardan: boolean) => {
+      const r = new StoryRunner(ROUTES.chail.json);
+      r.setVar('seen_kardan', seenKardan);
+      r.story.ChoosePathString('ch20');
+      let majors = 0;
+      for (let i = 0; i < 400; i++) {
+        const b = r.next();
+        if (b.type === 'choices') r.choose(b.choices[b.major && majors++ === 0 ? 1 : 0].index);
+        else if (b.type === 'command' && b.name === 'battle') return { words: r.getVar('kardan_words'), args: b.args };
+      }
+      return null;
+    };
+    expect(leap(true)).toEqual({ words: true, args: ['B07', 'b07', 'key=seen_kardan', 'skill=glove_skill'] });
+    expect(leap(false)?.words).toBe(false);
   });
 
   it('카르단에게 원작대로 받아치면 「이름」이 오른다', () => {

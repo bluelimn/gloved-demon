@@ -1,11 +1,13 @@
 import arthurJson from '../../../story/arthur/main.ink';
 import chailJson from '../../../story/chail/main.ink';
 import heroJson from '../../../story/hero/main.ink';
+import kardanJson from '../../../story/kardan/main.ink';
 import maouJson from '../../../story/maou/main.ink';
+import soenJson from '../../../story/soen/main.ink';
 import { HEEDED_VALUES } from '../minigame/camp';
 
 /** 루트(주인공)와 장 목록. 대본은 story/<루트>/main.ink 하나에 장 파일들이 INCLUDE 로 이어진다. */
-export type RouteId = 'chail' | 'arthur' | 'maou' | 'hero';
+export type RouteId = 'chail' | 'arthur' | 'maou' | 'hero' | 'soen' | 'kardan';
 
 export interface RouteDef {
   id: RouteId;
@@ -22,12 +24,15 @@ export interface RouteDef {
 }
 
 export const ROUTES: Record<RouteId, RouteDef> = {
-  chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」 · 2막 「다섯의 그림자」' },
+  chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」 · 2막 「다섯의 그림자」 · 3막 전반 「강해지는 길」' },
   // 아서는 외전(결정 2026-12-12): 차일 일행과 만나기 전의 이야기. 인간 본편 주인공은 새 용사(설계서 3.2)
   arthur: { id: 'arthur', name: '아서', protagonist: 'arthur', json: arthurJson, first: 'arthur_p', span: '아서 외전 「첫 증표」', side: true },
   maou: { id: 'maou', name: '마왕', protagonist: 'maou', json: maouJson, first: 'maou_p1', span: '프롤로그 「왕이 홀로 선 밤」' },
   // 인간 본편(설계서 3.2 ②, 막별/용사1막.md): 1막 습격 파티의 막내. 이야기 위에 얹는 전술 RPG(6.14)
   hero: { id: 'hero', name: '루카', protagonist: 'luka', json: heroJson, first: 'h01', span: '용사 1막 「막내」' },
+  // 외전 둘(막별/3막전반.md 6 · 7절): 소엔은 차일 1막을 끝내면, 카르단은 본편 20장을 끝내면 이름의 벽 아래 줄에 새겨진다
+  soen: { id: 'soen', name: '소엔', protagonist: 'soen', json: soenJson, first: 'soen_s1', span: '소엔 외전 「흐름을 거스르는 것」', side: true },
+  kardan: { id: 'kardan', name: '카르단', protagonist: 'kardan', json: kardanJson, first: 'kardan_k1', span: '카르단 외전 「사슬」', side: true },
 };
 
 export function isRouteId(v: unknown): v is RouteId {
@@ -42,11 +47,15 @@ export const SHELF_VARS: Record<RouteId, Array<{ name: string; cleared: string }
   chail: [
     { name: 'seen_maou', cleared: 'maou_p2' },
     { name: 'seen_arthur', cleared: 'arthur_p' },
+    { name: 'seen_soen', cleared: 'soen_s2' },
+    { name: 'seen_kardan', cleared: 'kardan_k2' },
   ],
   arthur: [],
   maou: [],
   // 아서 외전을 본 사람만: 우두머리가 그 「우두머리」라는 것을 알아본다(막별/용사1막.md 3절)
   hero: [{ name: 'seen_arthur', cleared: 'arthur_p' }],
+  soen: [],
+  kardan: [],
 };
 
 export interface ChapterDef {
@@ -74,7 +83,7 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   ch09: { route: 'chail', act: '1막 · 장갑', title: '9장. 셋째와 넷째', original: true },
   ch10: { route: 'chail', act: '1막 · 장갑', title: '10장. 남은 둘이 할 수 있는 일', original: true },
   ch10b: { route: 'chail', act: '1막 · 장갑 · 만약', title: '만약. 정령 마을의 경계', detour: { from: 'ch10', to: 'ch11' } },
-  ch11: { route: 'chail', act: '1막 · 장갑', title: '11장. 숲의 끝에서', original: true, unlocks: ['arthur', 'maou', 'hero'] },
+  ch11: { route: 'chail', act: '1막 · 장갑', title: '11장. 숲의 끝에서', original: true, unlocks: ['arthur', 'maou', 'hero', 'soen'] },
   ch12: { route: 'chail', act: '2막 · 다섯의 그림자', title: '12장. 채석장의 소리', original: true },
   ch13: { route: 'chail', act: '2막 · 다섯의 그림자', title: '13장. 세 갈래의 틈', original: true },
   ch14: { route: 'chail', act: '2막 · 다섯의 그림자', title: '14장. 다섯 중 하나', original: true },
@@ -83,6 +92,16 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   ch16: { route: 'chail', act: '2막 · 다섯의 그림자', title: '16장. 길 위의 둘', original: true },
   ch16b: { route: 'chail', act: '2막 · 다섯의 그림자 · 만약', title: '만약. 습지의 밤', detour: { from: 'ch16', to: 'ch17' } },
   ch17: { route: 'chail', act: '2막 · 다섯의 그림자', title: '17장. 다섯이 걷는 길', original: true },
+  // 3막 전반(막별/3막전반.md): 원작 두 장을 게임 한 장으로, 번호는 앞 원작 장의 번호
+  ch18: { route: 'chail', act: '3막 · 강해지는 길', title: '18장. 쇠와 향의 도시', original: true },
+  ch20: { route: 'chail', act: '3막 · 강해지는 길', title: '20장. 증표', original: true, unlocks: ['kardan'] },
+  ch20b: { route: 'chail', act: '3막 · 강해지는 길 · 만약', title: '만약. 단상 위로', detour: { from: 'ch20', to: 'ch22' } },
+  ch22: { route: 'chail', act: '3막 · 강해지는 길', title: '22장. 남겨진 것들', original: true },
+  ch24: { route: 'chail', act: '3막 · 강해지는 길', title: '24장. 오크의 숲', original: true },
+  ch26: { route: 'chail', act: '3막 · 강해지는 길', title: '26장. 수레바퀴 자국', original: true },
+  ch28: { route: 'chail', act: '3막 · 강해지는 길', title: '28장. 같은 갑옷', original: true },
+  ch28b: { route: 'chail', act: '3막 · 강해지는 길 · 만약', title: '만약. 홀로 걷는 갑옷', detour: { from: 'ch28', to: 'ch30' } },
+  ch30: { route: 'chail', act: '3막 · 강해지는 길', title: '30장. 연기의 나라', original: true },
   arthur_p: { route: 'arthur', act: '아서 외전 · 몇 년 전, 자플랜', title: '외전. 첫 증표' },
   maou_p1: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 1. 성벽 위의 밤' },
   maou_p2: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 2. 왕이 홀로 선 밤' },
@@ -91,6 +110,10 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   // 원작 3 · 4 · 5장을 인간 쪽에서(원작 장면의 명대사를 원문 그대로 쓴다)
   h03: { route: 'hero', act: '용사 1막 · 막내', title: '용사 3장. 두 번째 종', original: true },
   h04: { route: 'hero', act: '용사 1막 · 막내', title: '용사 4장. 장갑 낀 꼬마', original: true },
+  soen_s1: { route: 'soen', act: '소엔 외전 · 정령 마을', title: '외전. 내려온 빛' },
+  soen_s2: { route: 'soen', act: '소엔 외전 · 숲길', title: '외전. 흐름을 거스르는 것' },
+  kardan_k1: { route: 'kardan', act: '카르단 외전 · 개선식', title: '외전. 개선식 다음 날' },
+  kardan_k2: { route: 'kardan', act: '카르단 외전 · 숲 너머 마을', title: '외전. 사슬' },
 };
 
 export function chapterTitle(id: string): string {
@@ -129,7 +152,7 @@ export const ACTS: Record<string, ActDef> = {
     chapters: ['ch01', 'ch02', 'ch03', 'ch04', 'ch05', 'ch06', 'ch06b', 'ch07', 'ch08', 'ch09', 'ch10', 'ch10b', 'ch11'],
     result: 'act1',
     next: 'ch12',
-    note: '이름의 벽에 마왕과 용사 루카의 이름, 외전 「아서」가 새겨졌다. 「새로 시작」에서 할 수 있다.',
+    note: '이름의 벽에 마왕과 용사 루카의 이름, 외전 「아서」 · 「소엔」이 새겨졌다. 「새로 시작」에서 할 수 있다.',
   },
   chail2: {
     route: 'chail',
@@ -137,6 +160,16 @@ export const ACTS: Record<string, ActDef> = {
     kind: '2막 결산',
     chapters: ['ch12', 'ch13', 'ch14', 'ch14b', 'ch15', 'ch16', 'ch16b', 'ch17'],
     result: 'act2',
+    next: 'ch18',
+  },
+  // 3막은 둘로 나눠 붙인다(M4 전반 · M5 후반). 전반 끝에도 결산이 하나 있다(막별/3막전반.md 4절)
+  chail3a: {
+    route: 'chail',
+    name: '3막 전반 「강해지는 길」',
+    kind: '3막 전반 결산',
+    chapters: ['ch18', 'ch20', 'ch20b', 'ch22', 'ch24', 'ch26', 'ch28', 'ch28b', 'ch30'],
+    result: 'act3a',
+    note: '3막 후반 「서쪽 골짜기」는 다음 업데이트에서 이어진다. 이름의 벽에 외전 「카르단」이 새겨졌다.',
   },
   hero1: {
     route: 'hero',
@@ -204,7 +237,7 @@ export const MINIGAMES: Record<string, MinigameDef> = {
  *  - 이른 엔딩: 우회 갈래에서 돌아갈 기회를 한 번 더 거절했을 때만(@ending).
  * chapter = 돌아가기용 분기점(그 장의 큰 선택 직전). hint = 아직 못 본 결말의 한 줄 힌트. cg = 엔딩 화면 뒤 그림.
  */
-export type EndingKind = `${number}막 결산` | '이른 엔딩';
+export type EndingKind = `${number}막 결산` | `${number}막 전반 결산` | '이른 엔딩';
 
 export interface EndingDef {
   name: string;
@@ -281,6 +314,48 @@ export const ENDINGS: Record<string, EndingDef> = {
     chapter: 'ch17',
     hint: '2막에서, 어느 쪽으로도 크게 기울지 않는다면.',
     about: '어디로 가는지보다, 같이 걷는 법을 먼저 배웠다.',
+  },
+  // 3막 전반 결산(act3/tally_a.ink)
+  act3a_loose: {
+    name: '풀어 준 손',
+    kind: '3막 전반 결산',
+    route: 'chail',
+    chapter: 'ch30',
+    hint: '3막에서, 상처와 매듭을 먼저 풀어 준다면.',
+    about: '묶는 것보다 푸는 걸 더 잘하는 손. 샘이 그걸 먼저 알아봤다.',
+  },
+  act3a_grip: {
+    name: '움켜쥔 손',
+    kind: '3막 전반 결산',
+    route: 'chail',
+    chapter: 'ch30',
+    hint: '3막에서, 적의를 품고 매듭을 풀지 않는다면.',
+    about: '광장 이후로, 쥐면 잘 펴지지 않았다. 드위크는 쥔 채로는 아무것도 받을 수 없다고 했다.',
+  },
+  act3a_map: {
+    name: '지도를 그리는 손',
+    kind: '3막 전반 결산',
+    route: 'chail',
+    chapter: 'ch30',
+    hint: '3막에서, 본 것을 하나도 놓치지 않고 이어 본다면.',
+    about: '자플랜, 광석, 카르소, 서쪽 골짜기. 흙바닥 위의 선이 하나로 이어졌다.',
+  },
+  act3a_promise: {
+    name: '약속을 쥔 손',
+    kind: '3막 전반 결산',
+    route: 'chail',
+    chapter: 'ch30',
+    hint: '3막에서, 어느 쪽으로도 크게 기울지 않는다면.',
+    about: '그르, 토비, 카르단. 약속이 늘어날수록 쥐고 있는 것이 분명해졌다.',
+  },
+  chain: {
+    name: '사슬의 광장',
+    kind: '이른 엔딩',
+    route: 'chail',
+    chapter: 'ch20b',
+    cg: 'cg.end_chain',
+    hint: '20장에서 뛰어들고, 물러나라는 외침에도 한 번 더 단상으로 간다면.',
+    about: '다음 해 인정식, 포획 다섯 건. 아이들은 쓰러지는 연습을 했다.',
   },
   quota: {
     name: '할당량',

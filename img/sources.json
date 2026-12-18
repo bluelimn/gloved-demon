@@ -35,6 +35,20 @@
   "cg.h04": { "kind": "cg", "art": "cg.h04" },
   "cg.h04b": { "kind": "cg", "art": "cg.h04b" },
   "cg.h04c": { "kind": "cg", "art": "cg.h04c" },
+  "cg.ch18": { "kind": "cg", "art": "cg.ch18" },
+  "cg.ch20": { "kind": "cg", "novel": "20.png" },
+  "cg.ch20b": { "kind": "cg", "art": "cg.ch20b" },
+  "cg.ch22": { "kind": "cg", "novel": "23.png", "focus": [0.5, 0.45] },
+  "cg.ch24": { "kind": "cg", "novel": "26.png" },
+  "cg.ch26": { "kind": "cg", "art": "cg.ch26" },
+  "cg.ch28": { "kind": "cg", "novel": "28.png", "focus": [0.5, 0.45] },
+  "cg.ch28b": { "kind": "cg", "art": "cg.ch28b" },
+  "cg.ch30": { "kind": "cg", "novel": "30.png" },
+  "cg.end_chain": { "kind": "cg", "art": "cg.end_chain" },
+  "cg.soen_s1": { "kind": "cg", "art": "cg.soen_s1" },
+  "cg.soen_s2": { "kind": "cg", "art": "cg.soen_s2" },
+  "cg.kardan_k1": { "kind": "cg", "art": "cg.kardan_k1" },
+  "cg.kardan_k2": { "kind": "cg", "art": "cg.kardan_k2" },
 
   "bg.village_ditch": { "kind": "bg", "art": "bg.village_ditch" },
   "bg.village_square": { "kind": "bg", "art": "bg.village_square" },
@@ -48,6 +62,15 @@
   "bg.zaflan_far": { "kind": "bg", "art": "bg.zaflan_far" },
   "bg.fort_barracks": { "kind": "bg", "art": "bg.fort_barracks" },
   "bg.liben_ash": { "kind": "bg", "art": "bg.liben_ash" },
+  "bg.zaflan_city": { "kind": "bg", "art": "bg.zaflan_city" },
+  "bg.zaflan_plaza": { "kind": "bg", "art": "bg.zaflan_plaza" },
+  "bg.old_temple": { "kind": "bg", "art": "bg.old_temple" },
+  "bg.ore_pit": { "kind": "bg", "art": "bg.ore_pit" },
+  "bg.cart_road": { "kind": "bg", "art": "bg.cart_road" },
+  "bg.mountain_path": { "kind": "bg", "art": "bg.mountain_path" },
+  "bg.karso_gate": { "kind": "bg", "art": "bg.karso_gate" },
+  "bg.spirit_grove": { "kind": "bg", "art": "bg.spirit_grove" },
+  "bg.border_village": { "kind": "bg", "art": "bg.border_village" },
   "ui.stone_wall": { "kind": "bg", "art": "ui.stone_wall" },
 
   "portrait.chail.base": { "kind": "portrait", "art": "portrait.chail.base" },
@@ -91,6 +114,9 @@
   "portrait.hess.base": { "kind": "portrait", "art": "portrait.hess.base" },
   "portrait.hess.cough": { "kind": "portrait", "art": "portrait.hess.cough", "alphaFrom": "portrait.hess.base" },
   "portrait.odel.base": { "kind": "portrait", "art": "portrait.odel.base" },
+  "portrait.gr.base": { "kind": "portrait", "art": "portrait.gr.base" },
+  "portrait.kardan.chained": { "kind": "portrait", "art": "portrait.kardan.chained", "alphaFrom": "portrait.kardan.base" },
+  "portrait.soen.fade": { "kind": "portrait", "art": "portrait.soen.fade", "alphaFrom": "portrait.soen.base" },
 
   "portrait.set_heroes": {
     "kind": "sheet",
@@ -121,6 +147,19 @@
     "grid": [2, 2],
     "as": "portrait",
     "keys": ["portrait.scout_a.base", "portrait.scout_b.base", "portrait.sern.base", "portrait.priest.base"]
+  },
+  "portrait.set_zaflan": {
+    "kind": "sheet",
+    "art": "portrait.set_zaflan",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.bernhard.base", "portrait.escort.base", "portrait.smith_old.base", "portrait.yan.base"]
+  },
+  "prop.set_ore": {
+    "kind": "sheet",
+    "art": "prop.set_ore",
+    "grid": [3, 2],
+    "keys": ["prop.orecart", "prop.camo", "prop.crowd", "prop.dais", "prop.grate", "prop.branch"]
   },
   "prop.set_quarry": {
     "kind": "sheet",
@@ -209,6 +248,14 @@
     "grid": [3, 3],
     "size": 160,
     "keys": ["icon.sk_blade", "icon.sk_combo", "icon.sk_taunt", "icon.sk_honed", "icon.sk_trap", "icon.sk_firstaid", "icon.sk_appraise", "icon.sk_locked", "icon.sk_unknown"]
+  },
+  "ui.interlude_board": { "kind": "map", "art": "ui.interlude_board" },
+  "ui.set_interlude": {
+    "kind": "sheet",
+    "art": "ui.set_interlude",
+    "grid": [3, 3],
+    "size": 160,
+    "keys": ["icon.act_forge", "icon.act_market", "icon.act_alley", "icon.act_help", "icon.act_clues", "icon.act_drill", "icon.act_listen", "icon.day", "icon.night"]
   },
   "ui.set_hero": {
     "kind": "sheet",

@@ -208,6 +208,19 @@ export class TitleScene extends Phaser.Scene {
       [`T03 「${BATTLES.T03.name}」`, `만약 · 퍼즐(차오르는 물)  ${record('T03')}`, [['시작', 'Battle', { id: 'T03', from: 'practice' }]]],
       ['MG04 「야영지 고르기」', '17장 · 미니게임(동료의 말)', [['시작', 'Camp', { from: 'practice' }]]],
       ['MG05 「바퀴 들기」', '15장 · 미니게임(힘 조절)', [['시작', 'Lift', { from: 'practice' }]]],
+      [
+        `B06 「${BATTLES.B06.name}」`,
+        `26장 · 큰 판 돌파전(막간의 장갑 연습)  ${record('B06')}`,
+        (['연습 없이', '연습함'] as const).map((label, n): Go => [label, 'Battle', { id: 'B06', from: 'practice', extra: { skill: 1, drill: n } }]),
+      ],
+      [
+        `B07 「${BATTLES.B07.name}」`,
+        `만약 · 큰 판 빠져나가기(카르단 외전의 수문)  ${record('B07')}`,
+        (['수문 없이', '수문'] as const).map((label, n): Go => [label, 'Battle', { id: 'B07', from: 'practice', extra: { skill: 1, key: n } }]),
+      ],
+      [`B08 「${BATTLES.B08.name}」`, `만약 · 버티기(4턴)  ${record('B08')}`, [['시작', 'Battle', { id: 'B08', from: 'practice', extra: { skill: 1 } }]]],
+      [`S01 「${BATTLES.S01.name}」`, `소엔 외전 · 돌파전(잿빛 칼)  ${record('S01')}`, [['시작', 'Battle', { id: 'S01', from: 'practice' }]]],
+      [`K01 「${BATTLES.K01.name}」`, `카르단 외전 · 빼내기(피난민)  ${record('K01')}`, [['시작', 'Battle', { id: 'K01', from: 'practice' }]]],
     ];
     const PER = 9;
     const page = this.add.container(0, 0);

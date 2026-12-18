@@ -27,7 +27,11 @@ const MAIN: Array<Slab | null> = [
   { id: 'maou', name: '마왕', role: '왕좌의 눈 · 마족의 왕', about: '마족이라면 누구나 아는 노래가 있다.\n이것은 그 노래가 생기기 전의 밤.' },
 ];
 /** 외전 주인공(설계서 3.3). 새겨진 외전만 이름이 보인다. 나머지 자리는 지워진 이름 */
-const SIDE: Array<{ id: string; name: string }> = [{ id: 'arthur', name: '아서' }];
+const SIDE: Array<{ id: string; name: string; when: string }> = [
+  { id: 'arthur', name: '아서', when: '차일의 1막을 끝내면 이 이름이 새겨진다.' },
+  { id: 'soen', name: '소엔', when: '차일의 1막을 끝내면 이 이름이 새겨진다.' },
+  { id: 'kardan', name: '카르단', when: '차일의 3막에서, 자플랜의 인정식을 보고 나면 이 이름이 새겨진다.' },
+];
 const SIDE_COUNT = 10;
 
 export class NameWallScene extends Phaser.Scene {
@@ -85,9 +89,9 @@ export class NameWallScene extends Phaser.Scene {
   }
 
   /** 외전 자리: 새겨지면 이름과 진행이 보이고, 누르면 그 외전을 시작한다 */
-  private sideSlab(s: { id: string; name: string }, x: number, y: number): void {
+  private sideSlab(s: { id: string; name: string; when: string }, x: number, y: number): void {
     if (!isUnlocked(s.id) && !DEV_MODE) {
-      this.erased(x, y, 100, 84, false, '차일의 1막을 끝내면 이 이름이 새겨진다.');
+      this.erased(x, y, 100, 84, false, s.when);
       return;
     }
     const slab = this.add.rectangle(x, y, 100, 84, 0x2a2621, 1).setStrokeStyle(2, COLORS.accentHex).setInteractive({ useHandCursor: true });

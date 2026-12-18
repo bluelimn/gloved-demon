@@ -58,6 +58,17 @@ const ART_LABELS: Record<string, string> = {
   'cg.h04': '용사 4장. 장갑 낀 꼬마',
   'cg.h04b': '용사 4장. 장갑 낀 꼬마 · 잿빛 칼날',
   'cg.h04c': '용사 4장. 장갑 낀 꼬마 · 퇴각로의 늙은 전사',
+  // 3막 전반 · 외전
+  'bg.zaflan_city': '배경 · 자플랜 대장간 거리',
+  'bg.zaflan_plaza': '배경 · 인정식 광장과 단상',
+  'bg.old_temple': '배경 · 오래된 신전의 부조',
+  'bg.ore_pit': '배경 · 베어진 숲과 채굴 구덩이',
+  'bg.cart_road': '배경 · 짐마차가 지나는 진창 숲길',
+  'bg.mountain_path': '배경 · 카르소 가는 산길',
+  'bg.karso_gate': '배경 · 연기의 하늘과 카르소 검문소',
+  'bg.spirit_grove': '배경 · 정령 마을',
+  'bg.border_village': '배경 · 숲 너머 마족 마을',
+  'cg.end_chain': '이른 엔딩 · 사슬의 광장',
 };
 
 function artLabel(key: string): string {

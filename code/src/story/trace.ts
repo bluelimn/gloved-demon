@@ -31,6 +31,16 @@ const TEXT: Record<RouteId, { hand: [string, string]; king: [string, string]; na
     king: ['칼과 명령을 묻기 시작했다', '시키는 대로 따르는 마음이 굳었다'],
     names: '쓰러뜨린 이의 이름을 알았다',
   },
+  soen: {
+    hand: ['빛을 아끼지 않고 나눴다', '빛을 아껴 두었다'],
+    king: ['원로들의 말을 의심했다', '원로들의 말을 따랐다'],
+    names: '부를 이름이 늘었다',
+  },
+  kardan: {
+    hand: ['지키는 손이 무거워졌다', '베는 손이 무거워졌다'],
+    king: ['명령을 묻기 시작했다', '명령을 따르는 마음이 굳었다'],
+    names: '이름을 하나 더 기억했다',
+  },
 };
 
 export function statDelta(now: Stats, before: Stats | null | undefined): Stats {

@@ -501,6 +501,8 @@ export class StoryScene extends Phaser.Scene {
         this.runner.setVar(varName, mask);
         const names = def.activities.filter((a) => mask & a.bit).map((a) => a.name);
         this.pushLog('', `— 막간 「${def.name}」: ${names.join(' · ')} —`);
+        // 장 끝 「선택의 흔적」에 고른 할 일을 남긴다(갈림길 하나로)
+        this.save.choices.push({ chapter: this.save.chapter, options: [`막간 「${def.name}」: ${names.join(' · ')}`], chosen: 0, major: false });
         this.autosave();
         return false;
       }

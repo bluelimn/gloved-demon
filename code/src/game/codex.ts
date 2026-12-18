@@ -50,6 +50,11 @@ export const NAMES: NameEntry[] = [
   { id: 'hess', name: '헤스', about: '천으로 감싼 칼을 찬 늙은 사내. 카르소 말씨, 잿빛 기침.', where: '용사 1장' },
   { id: 'odel', name: '오델', about: '금빛 저울 브로치의 마법사. 쓰러뜨린 것을 하나하나 장부에 적는다.', where: '용사 1장' },
   { id: 'sern', name: '세른', about: '물러나는 용사들 앞을 부러진 낫 하나로 막아선 늙은 마족 전사.', where: '용사 4장 · 퇴각로' },
+  // 3막 전반 · 외전(막별/3막전반.md 9절)
+  { id: 'yan', name: '얀', about: '자플랜 대장간의 견습 아이. 제 몸통만 한 쇳덩이를 끌면서도, 용사가 되고 싶다고 했다.', where: '18장 · 사흘의 준비' },
+  { id: 'gr', name: '그르 무라크', about: '베어진 숲의 오크. 흩어진 마을의 마지막 하나. 다리를 절면서도 길을 잃지 않는다.', where: '24장' },
+  { id: 'arthur', name: '아서 발렌', about: '발렌 가문의 아들. 표식 없는 낡은 갑옷, 부러진 걸 다시 벼린 검. 「인간이 먼저 시작했다.」', where: '28장' },
+  { id: 'bernhard', name: '베른하르트', about: '쌍두 매 깃발 아래의 기사. 「포획, 한 건.」 그날 처음으로 표식을 받았다.', where: '카르단 외전' },
 ];
 
 export interface LoreEntry {
@@ -85,6 +90,15 @@ export const LORE: LoreEntry[] = [
   { id: 'barracks', title: '막사', text: '증표를 셈하고, 계단을 세고, 다음에 무엇을 배울지 정하는 곳. 숫자는 막사에서, 뜻은 이야기에서.', chapter: 'h01' },
   { id: 'wrapped_blade', title: '천에 감긴 칼', text: '헤스가 한 번도 풀지 않던 칼. 정령의 빛이 그 칼날에 닿자 잿빛으로 흐려졌다. 무엇으로 벼린 것인지 아무도 말하지 않는다.', chapter: 'h04' },
   { id: 'sanctuary_priest', title: '성역의 사제', text: '증표를 내어 주는 사람. 「정의가 지나간 자리에 남는 발자국이다.」 이름 대신 숫자를 부른다.', chapter: 'h04' },
+  // 3막 전반(막별/3막전반.md 9절)
+  { id: 'zaflan', title: '자플랜 도성', text: '쌍두 매가 양각된 철판의 성문. 같은 모양의 건물, 땅땅 울리는 대장간 거리. 효율을 아름다움보다 앞에 두는 군사 도시.', chapter: 'ch18' },
+  { id: 'temple_relief', title: '오래된 신전의 부조', text: '자플랜이 세워지기 전부터 있었다는 신전. 둥글게 이어진 사람들의 형상 한가운데, 장갑 문양과 닮았지만 같지 않은 표식.', chapter: 'ch18' },
+  { id: 'ceremony', title: '인정식', text: '해마다 광장에서 용사의 전공을 읽고 황금 표식을 달아 준다. 표식이 달리면 기운이 달라진다. 그해의 마지막 순서는 마족의 영웅 카르단 그라이드였다.', chapter: 'ch20' },
+  { id: 'ore_pit', title: '회색 광석과 채굴 구덩이', text: '베어진 숲 한가운데의 거대한 구덩이. 끌려온 인부들이 짙은 회색 돌을 캔다. 그 돌 곁에서는 풀이 시들고, 정령의 빛이 흐려진다.', chapter: 'ch24' },
+  { id: 'forge_fury', title: '대장간의 분노', text: '드위크의 도끼 이름. 막 나온 쇠가 아직 뜨거웠고, 그 뜨거움이 분노 같았다고 한다. 엘프는 웃었다.', chapter: 'ch26' },
+  { id: 'karso', title: '카르소', text: '제련의 나라. 서쪽 하늘을 덮은 잿빛 연기는 밤낮으로 멈추지 않는다. 도시 안에서는 아무도 회색 돌 얘기를 하지 않는다.', chapter: 'ch30' },
+  { id: 'west_valley', title: '서쪽 골짜기', text: '카르소를 지나쳐 서쪽 변방으로 빠지는 짐마차들. 그 골짜기에서 일하던 이들이 돌아오는 걸 본 사람은 거의 없다.', chapter: 'ch30' },
+  { id: 'reforged', title: '다시 벼린 검', text: '아서의 검. 한때 제법 이름이 있던 검이 부러졌고, 그 쇠를 녹여 새로 만들었다. 어지간한 철검은 정면으로 부딪치면 이쪽이 부러뜨린다.', chapter: 'ch30' },
 ];
 
 export const SONGS: Record<BgmKey, { title: string; where: string }> = {

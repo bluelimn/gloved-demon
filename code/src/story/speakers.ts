@@ -58,12 +58,17 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   '늙은 사제': { id: 'priest', color: '#e6dcb8' },
   // 용사 루트에서 이름을 모르는 차일(4장)
   '장갑 낀 꼬마': { id: 'chail', color: '#e0b26a', demon: true },
+  // 3막 전반(막별/3막전반.md 9절). 이름을 듣기 전(24장)의 그르는 「오크」 — 그르보다 뒤에 두어야 speakerNameOf('gr') 이 「그르」가 된다
+  그르: { id: 'gr', color: '#8f9a63' },
+  오크: { id: 'gr', color: '#8f9a63' },
+  베른하르트: { id: 'bernhard', color: '#8a9ab8' },
+  얀: { id: 'yan', color: '#d8b48a' },
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */
 const EXTRAS = [
   '누군가', '사람들', '전사', '원로', '용사', '병사', '목소리', '일꾼', '사제', '궁수', '기록관', '전령', '시녀', '하샨', '경계의 정령',
-  '땜장이', '아이', '빵집 노파', '농부', '순찰병', '술꾼', '대장장이',
+  '땜장이', '아이', '빵집 노파', '농부', '순찰병', '술꾼', '대장장이', '호위',
 ];
 
 export function speakerByName(name: string): Speaker | null {

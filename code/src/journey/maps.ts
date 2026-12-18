@@ -264,7 +264,57 @@ const JH02: JourneyMap = {
   ],
 };
 
-export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17, JH02 };
+/** 24장 「오크의 숲」: 깊은 숲길에서 비계가 보이는 능선까지(막별/3막전반.md 5절). 사건 카드 없음 — 무거운 장 */
+const J24: JourneyMap = {
+  id: 'J24',
+  name: '베어진 숲',
+  chapter: 'ch24',
+  bgm: 'journey',
+  start: 'woods',
+  party: [
+    { token: 'dwik', name: '드위크', color: '#b8643f' },
+    { token: 'eiris', name: '에이리스', color: '#c9d8a8' },
+    { token: 'sam', name: '샘', color: '#d8b27a' },
+    { token: 'soen', name: '소엔', color: '#8ec8ea' },
+    { token: 'chail', name: '차일', color: '#e0b26a' },
+  ],
+  nodes: link({
+    woods: { name: '깊은 숲길', x: 90, y: 290, type: 'start', desc: '나무가 점점 굵어지고 빛이 줄어든다. 샘의 걸음이 느려졌다.', links: ['stumps'] },
+    stumps: { name: '그루터기 들판', x: 330, y: 300, type: 'story', desc: '숲이었던 자리. 베어진 그루터기가 끝없이 늘어서 있다. 그 사이에서 무언가 움직였다.', links: ['hideout', 'ridge'] },
+    hideout: { name: '그르의 은신처', x: 540, y: 120, type: 'talk', desc: '쓰러진 나무 밑동을 파서 만든 굴. 벽에 작은 칼자국이 줄지어 있다.', links: ['ridge'] },
+    ridge: {
+      name: '비계가 보이는 능선',
+      x: 740,
+      y: 320,
+      type: 'explore',
+      desc: '나무 그늘 너머로 거대한 구덩이와 비계, 도르래가 보인다.',
+      links: ['camp'],
+      requires: ['stumps'],
+      lockText: '길을 아는 이 없이는 경비를 피해 다가갈 수 없다.',
+    },
+    camp: {
+      name: '불 없는 야영지',
+      x: 980,
+      y: 290,
+      type: 'end',
+      desc: '구덩이가 보이지 않는 곳까지 물러나 쉰다. 불은 피우지 않는다.',
+      links: [],
+      requires: ['ridge'],
+      lockText: '구덩이를 보지 않고는 돌아갈 수 없다.',
+    },
+  }),
+  forest: [
+    [120, 110, 100],
+    [140, 470, 90],
+    [430, 470, 70],
+    [700, 90, 80],
+    [1080, 120, 90],
+    [1080, 460, 80],
+  ],
+  streams: [],
+};
+
+export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17, JH02, J24 };
 
 /** 지금 노드에서 갈 수 있는 곳(들른 곳에 따라 잠긴 곳은 locked) */
 export function neighbors(map: JourneyMap, at: string, visited: string[]): Array<{ id: string; locked: boolean }> {

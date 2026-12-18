@@ -1171,7 +1171,7 @@ const S01: MapDef = {
     foe({ id: 'wolf', name: '늑대 문장', token: 'hero_wolf', color: '#a7a39b', pos: { x: 6, y: 2 }, hp: 5, move: 4, skills: [], maxMorale: 5, ai: { shape: 'lunge', dmg: 1 } }),
     foe({ id: 'bull', name: '황소 문장', token: 'hero_bull', color: '#b5714f', pos: { x: 4, y: 1 }, hp: 8, move: 2, skills: [], maxMorale: 6, ai: { shape: 'melee', dmg: 2 } }),
   ],
-  waves: [{ round: 2, units: [untouchable('blade', '천에 감긴 칼', 'luka', '#9fb8d0', { x: 4, y: 7 }, 'blade')] }],
+  waves: [{ round: 2, units: [untouchable('blade', '천에 감긴 칼', 'hess', '#a8a49a', { x: 4, y: 7 }, 'blade')] }],
   maxRounds: 6,
   results: { 1: '용사들이 물러남' },
   events: { kinds: ['fire'], chance: 0.3 },

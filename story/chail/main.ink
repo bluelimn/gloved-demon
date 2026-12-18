@@ -27,6 +27,17 @@ INCLUDE act2/ch16.ink
 INCLUDE act2/ch16b.ink
 INCLUDE act2/ch17.ink
 INCLUDE act2/tally.ink
+INCLUDE act3/ch18.ink
+INCLUDE act3/ch20.ink
+INCLUDE act3/ch20b.ink
+INCLUDE act3/ch22.ink
+INCLUDE act3/ch24.ink
+INCLUDE act3/ch26.ink
+INCLUDE act3/ch28.ink
+INCLUDE act3/ch28b.ink
+INCLUDE act3/ch30.ink
+INCLUDE act3/tally_a.ink
+INCLUDE act3/endings.ink
 
 VAR hand = 0
 VAR king = 0
@@ -42,6 +53,8 @@ VAR mg_saved = 0
 // 다른 눈을 본 뒤에만 보이는 줄(설계서 16.3): 이야기를 열 때 게임이 책장에서 넣는다(routes.ts SHELF_VARS)
 VAR seen_maou = false
 VAR seen_arthur = false
+VAR seen_soen = false
+VAR seen_kardan = false
 VAR spirit_pun = -1
 VAR end_dig = -1
 // 전투·디펜스전 결과(이기면 1 이상)
@@ -126,6 +139,38 @@ VAR mg_heeded = 0
 // 2막 결산(act2/tally.ink): act2_reach · act2_forge · act2_probe · act2_clasp
 VAR act2 = ""
 
+// ───────── 3막 전반 「강해지는 길」(설계서 막별/3막전반.md) ─────────
+// 3막 전반 결산(act3/tally_a.ink)은 3막에서 움직인 양만 본다. 손 · 왕은 hand3 · king3 으로 고친다 — h3 · k3 에도 함께 적힌다.
+// 3막 대본은 hand · king · names 와 앞 막의 수치(h2 · k2)를 읽지 않는다(탐색 테스트가 앞 막의 갈래를 합쳐 셀 수 있게).
+VAR h3 = 0
+VAR k3 = 0
+// 18장 막간 I01 「사흘의 준비」: 고른 할 일의 비트 합(story/interlude.ts). 18장 안에서만 읽는다
+VAR il_zaflan = 0
+// 막간에서 남는 것: 뒤뜰에서 장갑 연습(B06 에 drill=glove_drill) · 술집에서 들은 포로 소문(20장)
+VAR glove_drill = 0
+VAR heard_rumor = false
+VAR b06 = 0
+VAR b07 = 0
+VAR b08 = 0
+// 큰 선택 C3(20장) · C4(28장): 1 = 원작 길, 2 = 「만약」 우회 갈래. C4 의 3 = 아서 외전을 본 사람의 물음(원작 길 + 신뢰)
+VAR c3 = 0
+VAR c4 = 0
+// 우회 갈래 「단상 위로」 안의 두 번째 물음(1 = 빠져나가 합류, 2 = 한 번 더 단상으로 → 이른 엔딩)
+VAR c3b = 0
+// 쫓기는 몸(C3 우회 갈래): 3막 후반에서 자플랜 경비가 늘어난다
+VAR hunted = false
+// 카르단의 마지막 말 「가라, 일꾼」을 들었나(카르단 외전을 보고 C3 에서 뛰어들었을 때만)
+VAR kardan_words = false
+// 아서 신뢰(5막에서 진실이 오는 때를 정한다). 3막 전반은 정하기만 하고 읽지 않는다
+VAR arthur_trust = 0
+// 여정 지도 J24
+VAR j24 = "woods"
+VAR v24_stumps = false
+VAR v24_hideout = false
+VAR v24_ridge = false
+// 3막 전반 결산(act3/tally_a.ink): act3a_loose · act3a_grip · act3a_map · act3a_promise
+VAR act3a = ""
+
 -> ch01
 
 === function hand_up(n)
@@ -135,3 +180,15 @@ VAR act2 = ""
 === function king_up(n)
 ~ king += n
 ~ k2 += n
+
+=== function hand3(n)
+~ hand += n
+~ h3 += n
+
+=== function king3(n)
+~ king += n
+~ k3 += n
+
+// 비트 합 m 에 b 가 들어 있나(막간의 고른 할 일)
+=== function has_bit(m, b)
+~ return (m / b) % 2 == 1
