@@ -245,6 +245,18 @@ export class TitleScene extends Phaser.Scene {
       [`SM1 「${BATTLES.SM1.name}」`, `샘 외전 · 업고 돌아가기  ${record('SM1')}`, [['시작', 'Battle', { id: 'SM1', from: 'practice' }]]],
       [`DW1 「${BATTLES.DW1.name}」`, `드위크 외전 · 광맥 읽기  ${record('DW1')}`, [['시작', 'Battle', { id: 'DW1', from: 'practice' }]]],
       [`EI1 「${BATTLES.EI1.name}」`, `에이리스 외전 · 늪 빠져나가기  ${record('EI1')}`, [['시작', 'Battle', { id: 'EI1', from: 'practice' }]]],
+      // 마왕 루트(M7): 소환 지휘전 · 통치 결재
+      ['통치 결재 C1 ~ C4', '마왕 루트 · 청원 셋을 결재(나라의 저울)', (['C1', 'C2', 'C3', 'C4'] as const).map((id): Go => [id, 'Council', { id, from: 'practice' }])],
+      [`MB1 「${BATTLES.MB1.name}」`, `마왕 1막 · 첫 소환 지휘전  ${record('MB1')}`, [['시작', 'Battle', { id: 'MB1', from: 'practice' }]]],
+      [`MB2 「${BATTLES.MB2.name}」`, `마왕 2막 · 다리를 건네기  ${record('MB2')}`, [['시작', 'Battle', { id: 'MB2', from: 'practice' }]]],
+      [`MB3 「${BATTLES.MB3.name}」`, `마왕 3막 · 큰 판(사슬 풀기)  ${record('MB3')}`, [['시작', 'Battle', { id: 'MB3', from: 'practice' }]]],
+      [`MB4 「${BATTLES.MB4.name}」`, `마왕 4막 · 성문 지키기(눈 없는 것)  ${record('MB4')}`, [['시작', 'Battle', { id: 'MB4', from: 'practice' }]]],
+      [
+        `MB5 「${BATTLES.MB5.name}」`,
+        `마왕 4막 · 큰 판(행렬 · 잿빛 칼)  ${record('MB5')}`,
+        (['모두', '마족만'] as const).map((label, n): Go => [label, 'Battle', { id: 'MB5', from: 'practice', extra: { demons: n } }]),
+      ],
+      [`MB6 「${BATTLES.MB6.name}」`, `마왕 5막 · 큰 판(외성 · 공성 망치)  ${record('MB6')}`, [['시작', 'Battle', { id: 'MB6', from: 'practice' }]]],
     ];
     const PER = 9;
     const page = this.add.container(0, 0);

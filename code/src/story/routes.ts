@@ -31,7 +31,8 @@ export const ROUTES: Record<RouteId, RouteDef> = {
   chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」 · 2막 「다섯의 그림자」 · 3막 「강해지는 길」 · 4막 「더 큰 손」' },
   // 아서는 외전(결정 2026-12-12): 차일 일행과 만나기 전의 이야기. 인간 본편 주인공은 새 용사(설계서 3.2)
   arthur: { id: 'arthur', name: '아서', protagonist: 'arthur', json: arthurJson, first: 'arthur_p', span: '아서 외전 「첫 증표」', side: true },
-  maou: { id: 'maou', name: '마왕', protagonist: 'maou', json: maouJson, first: 'maou_p1', span: '프롤로그 「왕이 홀로 선 밤」' },
+  // 마왕 본편(설계/마왕루트_뼈대.md): 프롤로그는 결산이 붙은 막, 지금 시대 1 ~ 5막(M7). 6막은 M8
+  maou: { id: 'maou', name: '마왕', protagonist: 'maou', json: maouJson, first: 'maou_p1', span: '프롤로그 「왕이 홀로 선 밤」 · 1막 「변경의 노래」 · 2막 「북쪽 문」 · 3막 「사슬의 광장」 · 4막 「흩어진 이들」 · 5막 「거울」' },
   // 인간 본편(설계서 3.2 ②, 막별/용사1막.md): 1막 습격 파티의 막내. 이야기 위에 얹는 전술 RPG(6.14)
   hero: { id: 'hero', name: '루카', protagonist: 'luka', json: heroJson, first: 'h01', span: '용사 1막 「막내」 · 2막 「증표의 값」 · 3막 「세 나라의 저울」 · 4막 「톱니바퀴」' },
   // 외전 둘(막별/3막전반.md 6 · 7절): 소엔은 차일 1막을 끝내면, 카르단은 본편 20장을 끝내면 이름의 벽 아래 줄에 새겨진다
@@ -71,7 +72,8 @@ export const SHELF_VARS: Record<RouteId, Array<{ name: string; cleared: string }
     { name: 'seen_h16', cleared: 'h16' },
   ],
   arthur: [],
-  maou: [],
+  // 차일 77장을 본 사람만: 그 아이가 명부 앞에서 무엇을 중얼거렸는지(막별/5막.md 10절)
+  maou: [{ name: 'seen_ch77', cleared: 'ch77' }],
   // 아서 외전을 본 사람만: 우두머리가 그 「우두머리」라는 것을 알아본다(막별/용사1막.md 3절). 그르 외전을 본 사람만: 10장 그르의 화상
   hero: [
     { name: 'seen_arthur', cleared: 'arthur_p' },
@@ -163,6 +165,23 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   arthur_p: { route: 'arthur', act: '아서 외전 · 몇 년 전, 자플랜', title: '외전. 첫 증표' },
   maou_p1: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 1. 성벽 위의 밤' },
   maou_p2: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 2. 왕이 홀로 선 밤' },
+  // 마왕 1 ~ 4막(막별/마왕1-4막.md 3절): 모두 게임 오리지널. 5막(막별/5막.md 4절)은 원작 73 ~ 80장을 옥좌에서
+  mo01: { route: 'maou', act: '마왕 1막 · 변경의 노래', title: '마왕 1장. 백 년 뒤의 노래' },
+  mo02: { route: 'maou', act: '마왕 1막 · 변경의 노래', title: '마왕 2장. 불타는 변경' },
+  mo03: { route: 'maou', act: '마왕 1막 · 변경의 노래', title: '마왕 3장. 회색 상처' },
+  mo04: { route: 'maou', act: '마왕 2막 · 북쪽 문', title: '마왕 4장. 돌산의 연기' },
+  mo05: { route: 'maou', act: '마왕 2막 · 북쪽 문', title: '마왕 5장. 갈라진 다리' },
+  mo06: { route: 'maou', act: '마왕 2막 · 북쪽 문', title: '마왕 6장. 맹세의 돌' },
+  mo07: { route: 'maou', act: '마왕 3막 · 사슬의 광장', title: '마왕 7장. 인정식의 소식' },
+  mo08: { route: 'maou', act: '마왕 3막 · 사슬의 광장', title: '마왕 8장. 사슬의 행렬' },
+  mo09: { route: 'maou', act: '마왕 3막 · 사슬의 광장', title: '마왕 9장. 광장의 재' },
+  mo10: { route: 'maou', act: '마왕 4막 · 흩어진 이들', title: '마왕 10장. 흰 깃발' },
+  mo11: { route: 'maou', act: '마왕 4막 · 흩어진 이들', title: '마왕 11장. 눈 없는 것들의 국경' },
+  mo12: { route: 'maou', act: '마왕 4막 · 흩어진 이들', title: '마왕 12장. 문 앞의 행렬' },
+  mo13: { route: 'maou', act: '마왕 5막 · 거울', title: '마왕 13장. 외성의 아침' },
+  mo14: { route: 'maou', act: '마왕 5막 · 거울', title: '마왕 14장. 자애로운 얼굴', original: true },
+  mo15: { route: 'maou', act: '마왕 5막 · 거울', title: '마왕 15장. 봉인된 구석' },
+  mo16: { route: 'maou', act: '마왕 5막 · 거울', title: '마왕 16장. 닫힌 성문' },
   h01: { route: 'hero', act: '용사 1막 · 막내', title: '용사 1장. 막내' },
   h02: { route: 'hero', act: '용사 1막 · 막내', title: '용사 2장. 숲으로 가는 길' },
   // 원작 3 · 4 · 5장을 인간 쪽에서(원작 장면의 명대사를 원문 그대로 쓴다)
@@ -305,6 +324,28 @@ export const ACTS: Record<string, ActDef> = {
     result: 'hact4',
     note: '용사 5막은 다음 업데이트에서 이어진다.',
   },
+  // 마왕 루트(막별/마왕1-4막.md · 5막.md 4절): 프롤로그는 결산이 붙은 막. 프롤로그를 끝낸 옛 저장본은 결산 화면의 「다음 막으로」로 지금 시대에 들어간다
+  maou0: {
+    route: 'maou',
+    name: '프롤로그 「왕이 홀로 선 밤」',
+    kind: '프롤로그 결산',
+    chapters: ['maou_p1', 'maou_p2'],
+    result: 'mact0',
+    next: 'mo01',
+    note: '백 년 뒤, 지금의 모르한으로. 장 사이의 「통치 결재」와 소환 지휘전이 기다린다.',
+  },
+  maou1: { route: 'maou', name: '마왕 1막 「변경의 노래」', kind: '1막 결산', chapters: ['mo01', 'mo02', 'mo03'], result: 'mact1', next: 'mo04' },
+  maou2: { route: 'maou', name: '마왕 2막 「북쪽 문」', kind: '2막 결산', chapters: ['mo04', 'mo05', 'mo06'], result: 'mact2', next: 'mo07' },
+  maou3: { route: 'maou', name: '마왕 3막 「사슬의 광장」', kind: '3막 결산', chapters: ['mo07', 'mo08', 'mo09'], result: 'mact3', next: 'mo10' },
+  maou4: { route: 'maou', name: '마왕 4막 「흩어진 이들」', kind: '4막 결산', chapters: ['mo10', 'mo11', 'mo12'], result: 'mact4', next: 'mo13' },
+  maou5: {
+    route: 'maou',
+    name: '마왕 5막 「거울」',
+    kind: '5막 결산',
+    chapters: ['mo13', 'mo14', 'mo15', 'mo16'],
+    result: 'mact5',
+    note: '마왕 6막 「홀로 선 밤」은 다음 업데이트에서 이어진다.',
+  },
 };
 
 export function actOf(chapter: string): ActDef | null {
@@ -363,7 +404,7 @@ export const MINIGAMES: Record<string, MinigameDef> = {
  *  - 이른 엔딩: 우회 갈래에서 돌아갈 기회를 한 번 더 거절했을 때만(@ending).
  * chapter = 돌아가기용 분기점(그 장의 큰 선택 직전). hint = 아직 못 본 결말의 한 줄 힌트. cg = 엔딩 화면 뒤 그림.
  */
-export type EndingKind = `${number}막 결산` | `${number}막 전반 결산` | '이른 엔딩';
+export type EndingKind = `${number}막 결산` | `${number}막 전반 결산` | '프롤로그 결산' | '이른 엔딩';
 
 export interface EndingDef {
   name: string;
@@ -725,5 +766,190 @@ export const ENDINGS: Record<string, EndingDef> = {
     chapter: 'h16',
     hint: '4막에서, 어느 쪽으로도 크게 기울지 않는다면.',
     about: '전선엔 막내도 장부도 없다. 살아 있는 놈과 아닌 놈뿐이다.',
+  },
+  // 마왕 루트 결산(maou/main.ink mact0_tally · act*/tally.ink, 막별/마왕1-4막.md 4절 · 5막.md 4절)
+  mact0_two: {
+    name: '홀로 서지 않은 밤',
+    kind: '프롤로그 결산',
+    route: 'maou',
+    chapter: 'maou_p2',
+    hint: '그 밤의 승전가에, 왕 말고 다른 이름도 남긴다면.',
+    about: '노래는 조금 길어졌다. 그래도 사람들은, 결국 짧게 불렀다.',
+  },
+  mact0_alive: {
+    name: '살아 돌아온 그림자',
+    kind: '프롤로그 결산',
+    route: 'maou',
+    chapter: 'maou_p1',
+    hint: '그 밤, 린덴차인 부부를 선봉의 미끼로 세우지 않는다면.',
+    about: '린덴차인 부부는 살아서 성벽에 올라왔다. 노래에는 남지 않았다.',
+  },
+  mact0_alone: {
+    name: '왕이 홀로 선 밤',
+    kind: '프롤로그 결산',
+    route: 'maou',
+    chapter: 'maou_p2',
+    hint: '노래가 기억하는 대로.',
+    about: '흩어진 종족을 묶는 데에는 이름 하나면 되었다. 지워진 줄들을 세는 이는 없었다.',
+  },
+  mact1_share: {
+    name: '나눠 친 장막',
+    kind: '1막 결산',
+    route: 'maou',
+    chapter: 'mo03',
+    hint: '1막에서, 지키는 손을 변경에까지 나눈다면.',
+    about: '한 곳을 두껍게 지키던 장막을, 여럿에게 얇게 나누어 쳤다.',
+  },
+  mact1_press: {
+    name: '짓누르는 장막',
+    kind: '1막 결산',
+    route: 'maou',
+    chapter: 'mo03',
+    hint: '1막에서, 변경의 허리를 더 굽힌다면.',
+    about: '지키는 무게인지 누르는 무게인지, 그 아래 사는 이들은 구별하지 못했다.',
+  },
+  mact1_lift: {
+    name: '걷어 올린 장막',
+    kind: '1막 결산',
+    route: 'maou',
+    chapter: 'mo03',
+    hint: '1막에서, 봉해 둔 것을 꺼내고 일손의 몫을 묻는다면.',
+    about: '백 년 만에 처음으로, 장막 아래에서 올려다보는 눈들이 보였다.',
+  },
+  mact1_alone: {
+    name: '홀로 친 장막',
+    kind: '1막 결산',
+    route: 'maou',
+    chapter: 'mo03',
+    hint: '1막에서, 어느 쪽으로도 기울지 않는다면.',
+    about: '백 년 전 그 밤처럼, 왕 하나가 그 모든 무게를 받쳤다.',
+  },
+  mact2_door: {
+    name: '문을 단 장막',
+    kind: '2막 결산',
+    route: 'maou',
+    chapter: 'mo06',
+    hint: '2막에서, 쫓겨 온 이들에게 창고를 열고 맹세 없이 품는다면.',
+    about: '결계에 문을 다는 왕은 없었다. 이 왕이 처음이었다.',
+  },
+  mact2_oath: {
+    name: '맹세를 받는 장막',
+    kind: '2막 결산',
+    route: 'maou',
+    chapter: 'mo06',
+    hint: '2막에서, 날개 아래 서는 자에게 무릎을 요구한다면.',
+    about: '맹세한 자만이 장막 아래 섰다. 그 등이 조금씩 굽어 갔다.',
+  },
+  mact2_low: {
+    name: '낮게 친 장막',
+    kind: '2막 결산',
+    route: 'maou',
+    chapter: 'mo06',
+    hint: '2막에서, 셈을 넓히고 맹세 없이 품는다면.',
+    about: '장막이 천막의 지붕 높이로 내려왔다. 얼굴들이 보였다.',
+  },
+  mact2_thick: {
+    name: '두꺼운 장막',
+    kind: '2막 결산',
+    route: 'maou',
+    chapter: 'mo06',
+    hint: '2막에서, 어느 쪽으로도 기울지 않는다면.',
+    about: '화살도, 눈도, 바깥의 울음소리도 닿지 않았다.',
+  },
+  mact3_names: {
+    name: '이름을 덮지 않은 장막',
+    kind: '3막 결산',
+    route: 'maou',
+    chapter: 'mo09',
+    hint: '3막에서, 늦더라도 손을 보내고 풀려난 이를 먼저 돌본다면.',
+    about: '덮으면 잊힌다. 왕은 이름들을 덮지 않았다.',
+  },
+  mact3_example: {
+    name: '본보기의 장막',
+    kind: '3막 결산',
+    route: 'maou',
+    chapter: 'mo09',
+    hint: '3막에서, 카르단의 이름을 미움으로 외치게 한다면.',
+    about: '아이들은 그 이름 아래에서 칼 쥐는 법을 먼저 배웠다.',
+  },
+  mact3_gap: {
+    name: '틈을 본 장막',
+    kind: '3막 결산',
+    route: 'maou',
+    chapter: 'mo09',
+    hint: '3막에서, 셈을 넓히고 카르단을 승전가에 새긴다면.',
+    about: '잿빛 칼이 낸 틈으로, 왕이 처음 바깥을 보았다.',
+  },
+  mact3_sealed: {
+    name: '굳게 닫힌 장막',
+    kind: '3막 결산',
+    route: 'maou',
+    chapter: 'mo09',
+    hint: '3막에서, 어느 쪽으로도 기울지 않는다면.',
+    about: '봉해 둔 것은 봉해 둔 채로. 모르는 편이 지키기 쉬웠다.',
+  },
+  mact4_column: {
+    name: '행렬을 덮은 장막',
+    kind: '4막 결산',
+    route: 'maou',
+    chapter: 'mo12',
+    hint: '4막에서, 창고를 백성에게 열고 문 앞의 행렬을 모두 들인다면.',
+    about: '행렬도 성이다. 걷는 성.',
+  },
+  mact4_closed: {
+    name: '문을 닫은 장막',
+    kind: '4막 결산',
+    route: 'maou',
+    chapter: 'mo12',
+    hint: '4막에서, 문 앞의 행렬에게 문을 닫는다면.',
+    about: '두드리던 소리가 그친 뒤에도, 왕의 귀에는 그 소리가 남았다.',
+  },
+  mact4_thin: {
+    name: '얇아진 장막',
+    kind: '4막 결산',
+    route: 'maou',
+    chapter: 'mo12',
+    hint: '4막에서, 늙은 신하의 말을 듣고 어린 손까지 센다면.',
+    about: '얇은 장막은 많은 것을 튕기지 못한다. 대신 많은 것을 본다.',
+  },
+  mact4_castle: {
+    name: '성만 덮은 장막',
+    kind: '4막 결산',
+    route: 'maou',
+    chapter: 'mo12',
+    hint: '4막에서, 어느 쪽으로도 기울지 않는다면.',
+    about: '성 안은 따뜻했다. 성 밖의 일은, 성 밖의 일이었다.',
+  },
+  mact5_open: {
+    name: '문을 열어 둔 장막',
+    kind: '5막 결산',
+    route: 'maou',
+    chapter: 'mo15',
+    hint: '5막에서, 그 아이를 보내 주고 고개를 드는 일꾼을 그대로 둔다면.',
+    about: '열어 둔 문으로 나간 것은, 돌아올 수도 있다.',
+  },
+  mact5_water: {
+    name: '물을 가둔 장막',
+    kind: '5막 결산',
+    route: 'maou',
+    chapter: 'mo15',
+    hint: '5막에서, 그 아이에게 「영예로운 소임」을 내린다면.',
+    about: '장막은 물을 가두었다. 물은 빠져나갔다.',
+  },
+  mact5_mirror: {
+    name: '거울을 본 장막',
+    kind: '5막 결산',
+    route: 'maou',
+    chapter: 'mo15',
+    hint: '5막에서, 늙은 신하가 끝까지 말하게 두고 그 아이에게 직접 말한다면.',
+    about: '웃음을 벗은 얼굴. 백 년 전 성벽 위의 그 얼굴이었다.',
+  },
+  mact5_hidden: {
+    name: '얼굴을 감춘 장막',
+    kind: '5막 결산',
+    route: 'maou',
+    chapter: 'mo15',
+    hint: '5막에서, 어느 쪽으로도 기울지 않는다면.',
+    about: '왕은 그 웃음을 오래 보다가, 거울의 덮개를 다시 덮었다.',
   },
 };

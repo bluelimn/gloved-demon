@@ -1,4 +1,4 @@
-import { dist, getUnit, markAt, propAt, unitAt } from './board';
+import { counted, dist, getUnit, markAt, propAt, unitAt } from './board';
 import { Battle } from './battle';
 import { B16_WEDGE_SPOTS, B17_GATE, nearGrey } from './maps';
 import type { BattleState, Pos, SkillId } from './types';
@@ -211,7 +211,7 @@ export function evaluate(s: BattleState): number {
       v -= Math.min(...carts.map((k) => dist(u.pos, k.pos))) * 20;
     }
   }
-  return v + evaluateAct4(s);
+  return v + evaluateAct4(s) + evaluateMaou(s);
 }
 
 /** 빠져나가기(4막 판들): 빠져나간 사람은 크게, 남은 사람은 가장 가까운 출구까지의 거리만큼 뺀다 */
@@ -349,12 +349,82 @@ function evaluateAct4(s: BattleState): number {
   return v;
 }
 
+/** 지킬 이들(마왕 판마다) */
+const MAOU_KEPT: Record<string, string[]> = {
+  MB1: ['folk1', 'folk2', 'folk3', 'folk4'],
+  MB2: ['bron', 'gara', 'gara_kid', 'miner'],
+  MB3: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
+  MB5: ['d1', 'd2', 'd3', 'o1', 'o2', 'e1'],
+};
+
+/** 마왕 루트의 소환 지휘전: 마력 · 소환수 · 장막이 튕길 공격, 그리고 판마다 길잡이 */
+function evaluateMaou(s: BattleState): number {
+  const m = s.maou;
+  if (!m) return 0;
+  let v = m.mana * 2;
+  const king = s.units.find((u) => u.id === 'maou' && !u.gone);
+  for (const u of s.units) if (u.summoned && !u.gone) v += 12 + u.hp * 3;
+  // 장막이 튕길 센 적의 공격은 evaluate 가 뺀 만큼 되돌린다
+  if (king && m.veil > 0) {
+    let budget = m.veil;
+    for (const i of s.intents) {
+      const e = s.units.find((u) => u.id === i.by);
+      if (!e || e.gone || e.down || e.bound || !counted(s, e)) continue;
+      for (const p of i.tiles) {
+        const u = unitAt(s, p);
+        if (budget <= 0 || u?.side !== 'ally' || u.tied || dist(p, king.pos) > m.veilR) continue;
+        v += i.dmg * 12 * (u.vip ? 2 : 1);
+        budget -= i.dmg;
+      }
+    }
+  }
+  if (king) v += king.hp * 6;
+  const foes = s.units.filter((u) => u.side === 'enemy' && !u.gone && !u.untouchable);
+  const kept = MAOU_KEPT[s.mapId] ?? [];
+  if (kept.length) v += escapeScore(s, (id) => kept.includes(id));
+  // 소환수는 적에게 다가가 막아선다
+  for (const u of s.units) {
+    if (!u.summoned || u.gone || !foes.length) continue;
+    v -= Math.min(...foes.map((e) => dist(u.pos, e.pos))) * 2;
+  }
+  switch (s.mapId) {
+    case 'MB2': {
+      const g = s.units.find((u) => u.id === 'guide' && !u.gone);
+      if (g) v += dist(g.pos, { x: 4, y: 5 }) * 25 + (g.down ? 60 : 0) - 120;
+      break;
+    }
+    case 'MB3':
+      v -= kept.filter((id) => (getUnit(s, id).tied ?? 0) > 0).length * 80;
+      break;
+    case 'MB4': {
+      const th = s.units.find((u) => u.id === 'threader' && !u.gone);
+      if (th) for (const u of s.units) if (u.summoned && !u.gone) v -= dist(u.pos, th.pos) * 2;
+      const gate = getUnit(s, 'gate');
+      v += gate.hp * 30;
+      // 성문 어귀를 막아선다
+      if (unitAt(s, { x: 4, y: 1 })?.side === 'ally') v += 60;
+      break;
+    }
+    case 'MB6': {
+      const gate = getUnit(s, 'gate');
+      v += gate.hp * 30;
+      const ram = s.units.find((u) => u.id === 'ram' && !u.gone);
+      if (ram) v += dist(ram.pos, gate.pos) * 15 + (ram.down ? 40 : 0);
+      if (unitAt(s, { x: 5, y: 1 })?.side === 'ally') v += 60;
+      break;
+    }
+  }
+  return v;
+}
+
 export interface BotMove {
   id: string;
   to: Pos | null;
   skill: SkillId | null;
   at?: Pos;
   then?: Pos;
+  /** 그 수를 둔 뒤의 판 점수 */
+  v?: number;
 }
 
 function apply(b: Battle, m: BotMove): void {
@@ -375,7 +445,7 @@ export function bestMove(b: Battle, score: (s: BattleState) => number = evaluate
       return;
     }
     const v = score(c.s);
-    if (!best || v > best.v) best = { m, v };
+    if (!best || v > best.v) best = { m: { ...m, v }, v };
   };
   for (const u of b.ready()) {
     const dests: Array<Pos | null> = [null, ...[...b.moves(u.id).values()].map((path) => path[path.length - 1])];
@@ -396,14 +466,24 @@ export function bestMove(b: Battle, score: (s: BattleState) => number = evaluate
       }
     }
   }
+  // 이미 행동한 사람의 행동을 쓰지 않는 기술(마왕의 소환)
+  for (const u of b.s.units) {
+    if (u.side !== 'ally' || !u.acted || !b.hasFree(u.id)) continue;
+    for (const sv of b.skills(u.id)) {
+      if (!sv.check.ok || !sv.meta.free || sv.id === 'shout') continue;
+      for (const t of b.targets(u.id, sv.id)) consider({ id: u.id, to: null, skill: sv.id, at: t.at });
+    }
+  }
   return best ? (best as { m: BotMove }).m : null;
 }
 
-/** 아군 턴 하나를 봇이 둔다(턴 끝까지) */
+/** 아군 턴 하나를 봇이 둔다(턴 끝까지). 모두 행동한 뒤에도 판이 나아지는 소환이 남아 있으면 마저 부른다 */
 export function botRound(b: Battle, score: (s: BattleState) => number = evaluate): void {
-  for (let guard = 0; guard < 12 && !b.done && b.ready().length; guard++) {
+  for (let guard = 0; guard < 40 && !b.done; guard++) {
+    const ready = b.ready().length > 0;
     const m = bestMove(b, score);
     if (!m) break;
+    if (!ready && (m.v ?? -Infinity) <= score(b.s)) break;
     apply(b, m);
   }
   if (!b.done) b.endTurn();

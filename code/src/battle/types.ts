@@ -15,7 +15,7 @@ export type Terrain = 'ground' | 'grass' | 'stone' | 'water' | 'pit' | 'wall' | 
  * exit = 탈출 칸 · target = 할당 자리(T01) · roof = 지붕 아래(무너질 수 있는 칸) · tent = 불이 옮겨붙을 수 있는 칸 · hook = 도르래 갈고리가 휩쓰는 줄(B04)
  * mud = 진창(4막: 적이 여기서 걸음을 마치면 다음 턴 움직이지 못한다) · ward = 빛의 결계 칸(B15: 소엔이 결계 자리에 서 있으면 켜진다)
  */
-export type Mark = 'exit' | 'target' | 'roof' | 'tent' | 'hook' | 'mud' | 'ward';
+export type Mark = 'exit' | 'target' | 'roof' | 'tent' | 'hook' | 'mud' | 'ward' | 'circle';
 
 export type Difficulty = 'story' | 'normal' | 'hard';
 export type BattleKind = 'tutorial' | 'puzzle' | 'breakthrough';
@@ -155,6 +155,20 @@ export type SkillId =
   | 'bolt'
   | 'swing'
   | 'haul'
+  // 마왕 루트 소환 지휘전(막별/마왕1-4막.md 6절): 소환(행동을 쓰지 않음) · 마법 · 소환수의 손
+  | 'sm_guard'
+  | 'sm_hound'
+  | 'sm_gargoyle'
+  | 'sm_wyvern'
+  | 'gravity'
+  | 'veil'
+  | 'lance'
+  | 'wardwall'
+  | 'shadow'
+  | 'pike'
+  | 'bite'
+  | 'smash'
+  | 'swoop'
   | 'item.pickaxe'
   | 'item.rope'
   | 'item.shovel'
@@ -179,6 +193,8 @@ export interface EnemyAi {
   flank?: boolean;
   /** targets 에 든 사람만 노린다. 그들이 보이지 않으면 제자리에 있다(B17 언덕 발치의 경비) */
   only?: boolean;
+  /** 마법 공격(벨류엔의 마법사): 삼키는 장막이 튕기면 마력이 된다(마왕 루트) */
+  magic?: boolean;
 }
 
 /** rest = 잠듦(4막의 눈 없는 것: 잠재우기 · 결계 · 파묻힘) */
@@ -231,6 +247,16 @@ export interface Unit {
   gimmick?: GimmickKind;
   /** 뿌리에 묶인 동료(H04): 남은 뿌리. 0이 될 때까지 움직이지도 행동하지도 못한다 */
   tied?: number;
+  /** 셈 밖의 약한 손(마왕 루트): 1 징집병 · 2 짐꾼 · 길잡이 · 정찰병 · 3 소년병. 셈 목록(MaouState.sem)이 그 단계에 닿아야 마왕이 센다 */
+  weak?: number;
+  /** 마왕이 불러낸 소환수 */
+  summoned?: boolean;
+  /** 날개(와이번): 벽 · 물 · 구덩이 · 사람 위를 날아 넘는다(내려앉는 칸만 비어 있으면 된다) */
+  flier?: boolean;
+  /** 두꺼운 갑옷(기사 · 용사): 어둠의 창이 2 더 아프다 */
+  armored?: boolean;
+  /** 잿빛 칼을 쥔 소년병(MB5): 이 칼에 다친 마왕은 상처가 아물지 않는다 */
+  scarring?: boolean;
   /** 검 · 연속 베기의 피해 보정(용사의 「벼린 날」) */
   bonus?: number;
   /** 사멸정 합금 칼(B11): 장갑에 붙잡힌 채 도끼 자루에 맞으면 부러진다 */
@@ -353,9 +379,41 @@ export interface BattleState {
   hideIntentsUntil: number;
   /** 전투판이 따로 세는 것(B06 회색에 닿은 수 등). 엔진은 읽지 않는다 */
   flags?: Record<string, number>;
+  /** 소환 지휘전(마왕 루트)의 마왕: 마력 · 셈 · 장막 · 결계 벽 */
+  maou?: MaouState;
   stats: BattleStats;
   result: BattleResult | null;
   nextPropId: number;
+}
+
+/**
+ * 소환 지휘전(막별/마왕1-4막.md 5 · 6절). 마력은 턴마다 차고(income), 소환과 마법에 쓴다.
+ * 셈하는 결계: 장막 · 결계 벽 · 마법은 센 적에게만 닿는다. 셈 밖(Unit.weak)은 sem 단계가 닿아야 센다.
+ */
+export interface MaouState {
+  mana: number;
+  /** 마력 상한(아물지 않는 상처만큼 준다) */
+  max: number;
+  /** 턴마다 차는 마력 */
+  income: number;
+  /** 셈 목록 단계(0 ~ 3) */
+  sem: number;
+  /** 이번 적 차례에 남은 장막의 버팀(0 = 장막 없음) */
+  veil: number;
+  /** 장막을 칠 때의 버팀(6 − 셈 단계, 적어도 3) */
+  veilMax: number;
+  /** 장막이 둘레 몇 칸을 덮나 */
+  veilR: number;
+  /** 삼키는 장막: 튕긴 마법 공격 하나마다 마력 +1 */
+  devour: boolean;
+  /** 결계 벽 칸(until 턴이 끝날 때까지 센 적이 들어서지 못한다) */
+  walls: Array<{ x: number; y: number; until: number }>;
+  /** 아물지 않는 상처(잿빛 칼): 그만큼 마력 상한이 준다 */
+  scar: number;
+  /** 판 위 소환수의 수 상한 */
+  cap: number;
+  /** 지금까지 불러낸 수(이름 붙이기) */
+  summoned: number;
 }
 
 /** 한 행동이나 한 턴이 일으킨 일들. 화면은 이 순서대로 움직임을 그린다. */
@@ -394,6 +452,8 @@ export type Fx =
   | { t: 'ult'; id: string; tiles: Pos[]; name?: string }
   | { t: 'flee'; id: string }
   | { t: 'reinforce'; ids: string[] }
+  | { t: 'summon'; id: string }
+  | { t: 'veil'; id: string; at: Pos; magic: boolean }
   | { t: 'token'; id: string; total: number }
   | { t: 'shout'; id: string; ally: string }
   | { t: 'spawnProp'; prop: number; at: Pos }

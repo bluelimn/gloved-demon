@@ -371,6 +371,25 @@ export function boardTexture(scene: Phaser.Scene, s: BattleState, tw: number, th
               ctx.fill();
             }
           }
+          if (mark === 'circle') {
+            // 소환진(마왕 루트): 보랏빛 두 겹 원과 가운데 점
+            const cx = px + tw / 2;
+            const cy = py + th / 2;
+            ctx.strokeStyle = 'rgba(180,138,232,0.9)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.min(tw, th) * 0.38, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(180,138,232,0.55)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.min(tw, th) * 0.24, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(200,170,240,0.8)';
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.min(tw, th) * 0.05, 0, Math.PI * 2);
+            ctx.fill();
+          }
           if (mark === 'exit') {
             ctx.fillStyle = 'rgba(140,210,150,0.22)';
             ctx.fillRect(px + 2, py + 2, tw - 4, th - 4);

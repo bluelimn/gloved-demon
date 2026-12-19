@@ -22,6 +22,7 @@ import {
   unitAt,
 } from './board';
 import { Ctx, damage, damageProp, goAway, knockDown, LUCK, propIntoHole } from './rules';
+import { scarKing, veilDeflects } from './maou';
 import { PROPS, type AttackShape, type BattleState, type BoardEvent, type BoardEventKind, type Dir, type Intent, type ItemKind, type Pos, type Unit } from './types';
 
 /** 공격 모양이 덮는 칸(벽과 판 밖은 뺀다). line 은 가까운 칸부터. */
@@ -455,11 +456,17 @@ export function executeEnemies(c: Ctx): void {
       }
       const u = unitAt(s, p);
       if (!u || u.id === e.id) continue;
+      // 셈하는 결계(마왕 루트): 장막이 덮는 칸에 떨어진 센 적의 공격은 튕긴다
+      if (u.side === 'ally' && veilDeflects(c, e, p, intent.dmg)) {
+        if (intent.shape === 'line') break;
+        continue;
+      }
       if (roll(s.seed, s.round, e.id, 'miss', u.id) < missP) c.emit({ t: 'miss', id: u.id });
       else {
         const crit = roll(s.seed, s.round, e.id, 'crit', u.id) < LUCK.enemyCrit[s.difficulty];
-        damage(c, u, intent.dmg + (crit ? 1 : 0));
+        const dealt = damage(c, u, intent.dmg + (crit ? 1 : 0));
         if (crit) c.emit({ t: 'text', at: { ...p }, text: '강타!', color: '#e8826f' });
+        if (dealt > 0) scarKing(c, e, u);
       }
       if (intent.shape === 'line') break;
     }

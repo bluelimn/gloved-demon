@@ -13,6 +13,7 @@ import { fxOn, getOptions, TEXT_SIZES, TEXT_SPEEDS } from '../options';
 import { actOf, chapterTitle, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, SHELF_VARS, type ActDef } from '../story/routes';
 import { DECKS, drawCard, type DeckDef } from '../story/cards';
 import { defaultMask, INTERLUDES } from '../story/interlude';
+import { chosenOptions, COUNCILS, defaultCouncilMask } from '../story/council';
 import { StoryRunner, type Beat, type ChoiceBeat, type ChoiceOption, type CommandBeat, type LineBeat, type Tags } from '../story/runner';
 import { statDelta, type Stats } from '../story/trace';
 import { chapterPrint, hasKnot, restartChapter, snapVars } from '../story/version';
@@ -28,6 +29,7 @@ import { fitCamera } from '../viewport';
 import type { BarracksResult } from './BarracksScene';
 import type { BattleOutcome } from './BattleScene';
 import type { InterludeResult } from './InterludeScene';
+import type { CouncilResult } from './CouncilScene';
 import { SUB_DONE } from './sub';
 import { addBackdrop } from './TitleScene';
 
@@ -503,6 +505,21 @@ export class StoryScene extends Phaser.Scene {
         this.pushLog('', `— 막간 「${def.name}」: ${names.join(' · ')} —`);
         // 장 끝 「선택의 흔적」에 고른 할 일을 남긴다(갈림길 하나로)
         this.save.choices.push({ chapter: this.save.chapter, options: [`막간 「${def.name}」: ${names.join(' · ')}`], chosen: 0, major: false });
+        this.autosave();
+        return false;
+      }
+      case 'council': {
+        // 통치 결재(마왕 루트, 막별/마왕1-4막.md 7절): 고른 선택의 비트 합을 변수에. 뒤의 「이름=변수」는 저울을 그리는 데만 쓴다
+        const [id, varName, ...rest] = cmd.args;
+        const def = COUNCILS[id];
+        if (!def || !varName) return false;
+        const out = await this.runSub<CouncilResult>('Council', { id, extra: this.extraArgs(rest), from: 'story' }, cmd);
+        if (!this.alive) return true;
+        const mask = out?.mask ?? defaultCouncilMask(def);
+        this.runner.setVar(varName, mask);
+        const names = chosenOptions(def, mask).map((o) => o.label);
+        this.pushLog('', `— 통치 결재 「${def.name}」: ${names.join(' · ')} —`);
+        this.save.choices.push({ chapter: this.save.chapter, options: [`결재 「${def.name}」: ${names.join(' · ')}`], chosen: 0, major: false });
         this.autosave();
         return false;
       }

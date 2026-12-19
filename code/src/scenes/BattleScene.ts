@@ -2,8 +2,9 @@ import * as Phaser from 'phaser';
 import { hasAsset, loadAssets } from '../assets';
 import { isBgmKey, playBgm, playSfx, type SfxKey } from '../audio';
 import { Battle } from '../battle/battle';
-import { markAt, onBoard, posKey, propAt, same, unitAt } from '../battle/board';
+import { counted, markAt, onBoard, posKey, propAt, same, unitAt } from '../battle/board';
 import { BATTLES } from '../battle/maps';
+import { summonsOnBoard, veilTiles } from '../battle/maou';
 import { LUCK } from '../battle/rules';
 import { SKILLS, type Target } from '../battle/skills';
 import { ITEMS, PROPS, type AttackShape, type Fx, type Intent, type Pos, type PropKind, type SkillId, type Unit } from '../battle/types';
@@ -104,6 +105,20 @@ const SKILL_ICONS: Partial<Record<SkillId, string>> = {
   bolt: 'icon.sk_bolt',
   swing: 'icon.push',
   haul: 'icon.carry',
+  // 마왕 루트(화면 그림 U20)
+  sm_guard: 'icon.sm_guard',
+  sm_hound: 'icon.sm_hound',
+  sm_gargoyle: 'icon.sm_gargoyle',
+  sm_wyvern: 'icon.sm_wyvern',
+  gravity: 'icon.sp_gravity',
+  veil: 'icon.sp_veil',
+  lance: 'icon.sp_lance',
+  wardwall: 'icon.sp_wardwall',
+  shadow: 'icon.sp_chains',
+  pike: 'icon.sk_blade',
+  bite: 'icon.push',
+  smash: 'icon.push',
+  swoop: 'icon.sk_blade',
 };
 
 type Mode = 'busy' | 'idle' | 'unit' | 'target' | 'target2' | 'confirm' | 'done';
@@ -610,6 +625,20 @@ export class BattleScene extends Phaser.Scene {
         g.fillStyle(k % 2 ? 0xb8ac98 : 0xd8ccb4, 1).fillEllipse(rx, ry, this.tw * 0.13, this.th * 0.1);
       }
     }
+    // 마왕 루트: 어둠의 장막이 덮는 칸(옅은 보라) · 결계 벽(짙은 보라 테와 빗살)
+    for (const p of veilTiles(s)) {
+      const x = this.ox + p.x * this.tw;
+      const y = this.oy + p.y * this.th;
+      g.fillStyle(0x6a4aa8, 0.2).fillRect(x + 2, y + 2, this.tw - 4, this.th - 4);
+      g.lineStyle(1, 0xb48ae8, 0.5).strokeRect(x + 2, y + 2, this.tw - 4, this.th - 4);
+    }
+    for (const w of s.maou?.walls ?? []) {
+      const x = this.ox + w.x * this.tw;
+      const y = this.oy + w.y * this.th;
+      g.fillStyle(0x8a5ad8, 0.32).fillRect(x + 3, y + 3, this.tw - 6, this.th - 6);
+      g.lineStyle(3, 0xd8b8ff, 0.95).strokeRect(x + 3, y + 3, this.tw - 6, this.th - 6);
+      for (let k = 1; k < 4; k++) g.lineStyle(2, 0xd8b8ff, 0.6).lineBetween(x + (this.tw * k) / 4, y + 6, x + (this.tw * k) / 4, y + this.th - 6);
+    }
   }
 
   private syncUnit(u: Unit, v: UnitView): void {
@@ -633,17 +662,31 @@ export class BattleScene extends Phaser.Scene {
     const dim = u.side === 'ally' && u.acted && this.battle.s.phase === 'player';
     v.token.setTint(u.down ? 0x9a8f86 : dim ? 0x8a8480 : 0xffffff);
     v.token.setAlpha(u.hidden ? 0.72 : 1);
-    const enemyRing = u.untouchable ? 0xf0c56c : u.fleeing ? 0x9fd68a : u.undead ? 0xb8b8c4 : 0xe8826f;
-    v.ring.setStrokeStyle(u.id === this.selected ? 5 : 4, u.id === this.selected ? 0xffffff : u.side === 'ally' ? (dim ? 0x4f6a7a : 0x8ec8ea) : enemyRing);
+    const maouMap = !!this.battle.s.maou;
+    const enemyRing = u.untouchable
+      ? 0xf0c56c
+      : u.fleeing
+        ? 0x9fd68a
+        : u.undead
+          ? 0xb8b8c4
+          : maouMap && u.side === 'enemy'
+            ? counted(this.battle.s, u)
+              ? 0xb48ae8
+              : 0x9a9aa6
+            : 0xe8826f;
+    const allyRing = u.summoned ? 0xb48ae8 : 0x8ec8ea;
+    v.ring.setStrokeStyle(u.id === this.selected ? 5 : 4, u.id === this.selected ? 0xffffff : u.side === 'ally' ? (dim ? 0x4f6a7a : allyRing) : enemyRing);
     const tags: string[] = [];
     v.flee.setVisible(!!u.fleeing);
     if (u.hidden) tags.push('두건');
+    // 셈하는 결계(마왕 루트): 셈 밖의 약한 손은 회색 테와 표지로
+    if (maouMap && u.side === 'enemy' && u.weak && !counted(this.battle.s, u)) tags.push('셈 밖');
     // 눈 없는 것은 회색 테로 알아본다 — 무리 지어 서면 표지가 겹치므로 쓰러졌을 때만 적는다
     if (u.undead && u.down) tags.push('다시 일어난다');
     if (u.down && !u.undead) tags.push('넘어짐');
     if (u.bound) tags.push(u.bound >= 50 ? '옭아맴' : '묶임');
     if (u.lured) tags.push('소리를 좇는다');
-    if (u.tied) tags.push(`뿌리 ${u.tied}`);
+    if (u.tied) tags.push(u.tied >= 50 ? '사슬' : `뿌리 ${u.tied}`);
     if (u.rooted) tags.push(u.side === 'ally' ? '멈칫' : markAt(this.battle.s, u.pos) === 'mud' ? '진창' : '뿌리');
     if (u.blind) tags.push('눈가림');
     if (u.untouchable) tags.push('칠 수 없음');
@@ -836,7 +879,23 @@ export class BattleScene extends Phaser.Scene {
     p.add(addText(this, x + 14, y, roundText, { size: 'body', bold: true }));
     p.add(addText(this, x + RIGHT.w - 14, y + 6, `난이도 ${DIFFICULTY_NAMES[s.difficulty]}`, { size: 'tiny', color: COLORS.silver, originX: 1 }));
     y += 42;
-    if (s.kind === 'breakthrough') {
+    if (s.maou) {
+      // 소환 지휘전: 기세 대신 마력 · 장막
+      const m = s.maou;
+      p.add(addText(this, x + 14, y, '마력', { size: 'tiny', color: '#c8a8f0', bold: true }));
+      const seg = (RIGHT.w - 80) / m.max;
+      for (let i = 0; i < m.max; i++) p.add(this.add.rectangle(x + 60 + i * seg, y + 10, seg - 3, 14, i < m.mana ? 0xb48ae8 : 0x2e2638).setOrigin(0, 0.5));
+      y += 24;
+      const scar = m.scar ? ` · 상처로 최대 ${m.max}` : '';
+      const veil = m.veil > 0 ? ` · 장막 ${m.veil}` : '';
+      const t = addText(this, x + 14, y, `${m.mana} / ${m.max} · 턴마다 +${m.income}${veil}${scar}\n셈 ${['좁음', '징집병까지', '짐꾼까지', '어린 손까지'][m.sem] ?? m.sem} · 소환수 ${summonsOnBoard(s).length} / ${m.cap}`, {
+        size: 'tiny',
+        color: COLORS.silver,
+        wrap: RIGHT.w - 28,
+      });
+      p.add(t);
+      y += t.height + 8;
+    } else if (s.kind === 'breakthrough') {
       p.add(addText(this, x + 14, y, '기세', { size: 'tiny', color: COLORS.accent, bold: true }));
       const seg = (RIGHT.w - 80) / LUCK.momentumMax;
       for (let i = 0; i < LUCK.momentumMax; i++) {
@@ -993,6 +1052,17 @@ export class BattleScene extends Phaser.Scene {
       } else line(u.bound ? '묶여서 이번 턴은 아무것도 못 한다.' : '이번 턴에는 공격하지 않는다(다가오기만).', COLORS.silver);
       if (u.ai) line(`공격: ${SHAPE_NAMES[u.ai.shape]}`, COLORS.dim, 'tiny');
       if (u.undead) line('눈 없는 것 — 쓰러뜨려도 다음 턴에 다시 일어난다. 잠재우기 · 파묻기 · 수레 곁에 옭아매기 · 판 밖으로만 영영 멈춘다.', COLORS.quote, 'tiny');
+      if (this.battle.s.maou) {
+        const seen = counted(this.battle.s, u);
+        const steps = ['', '징집병', '짐꾼 · 길잡이 · 정찰병', '어린 손'];
+        line(
+          seen ? '센 적 — 장막이 이 손의 공격을 튕기고, 마법 · 결계 벽이 닿는다.' : `셈 밖(${steps[u.weak ?? 0] ?? ''}) — 장막도 마법도 결계 벽도 닿지 않는다. 소환수로 막는다.`,
+          seen ? '#c8a8f0' : COLORS.silver,
+          'tiny',
+        );
+        const traits = [u.armored ? '갑옷(어둠의 창 +2)' : '', u.ai?.magic ? '마법 공격' : '', u.scarring ? '잿빛 칼 — 다친 마왕은 상처가 아물지 않는다' : ''].filter(Boolean);
+        if (traits.length) line(traits.join(' · '), COLORS.quote, 'tiny');
+      }
       if (u.maxMorale) line(this.battle.s.flee ? '버팀이 0이 되면 달아난다. 맞거나 넘어지면 준다.' : '버팀이 0이 되면 물러난다. 맞거나 넘어지거나 묶이면 준다.', COLORS.dim, 'tiny');
       return;
     }
@@ -1004,7 +1074,7 @@ export class BattleScene extends Phaser.Scene {
       if (this.mode === 'confirm') line('미리보기는 운을 뺀 결과다. 「확정」을 누르거나 같은 칸을 한 번 더 탭.', COLORS.dim, 'tiny');
       return;
     }
-    if (u.acted) line('이번 턴에는 이미 행동했다.', COLORS.dim);
+    if (u.acted) line(this.battle.hasFree(u.id) ? '이미 행동했다. 소환은 마력이 남은 만큼 더 부를 수 있다.' : '이번 턴에는 이미 행동했다.', COLORS.dim);
     else if (u.tied) line(`뿌리에 묶여 있다(남은 뿌리 ${u.tied}). 곁에서 「뿌리 끊기」로 풀어 줘야 한다.`, COLORS.quote);
     else if (u.moved && u.rooted) line('멈칫했다 — 이번 턴에는 움직일 수 없다. 기술은 쓸 수 있다.', COLORS.quote);
     else if (u.moved) line('이동했다. 아래에서 기술을 고르거나 「대기」.', COLORS.silver);
@@ -1033,7 +1103,7 @@ export class BattleScene extends Phaser.Scene {
     const u = this.battle.unit(this.selected);
     const views = this.battle.skills(u.id);
     const items: Array<{ label: string; ok: boolean; why?: string; tap: () => void; hi?: boolean; icon?: string }> = views.map((v) => ({
-      label: v.meta.name,
+      label: v.meta.cost ? `${v.meta.name} ${v.meta.cost}` : v.meta.name,
       ok: v.check.ok,
       why: v.check.why,
       tap: () => this.pickSkill(v.id),
@@ -1079,7 +1149,7 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
     }
-    if (u && u.side === 'ally' && !u.acted) {
+    if (u && u.side === 'ally' && (!u.acted || this.battle.hasFree(u.id))) {
       this.select(u.id);
       return;
     }
@@ -1349,6 +1419,9 @@ export class BattleScene extends Phaser.Scene {
           break;
         case 'bind':
           label(at(f.id), '묶임', '#b9dcd2');
+          break;
+        case 'summon':
+          label(this.pickAt ?? last, '소환', '#d8b8ff');
           break;
         case 'root':
           label(at(f.id), '뿌리: 다음 턴 못 움직임', '#c9b07a');
@@ -1891,6 +1964,25 @@ export class BattleScene extends Phaser.Scene {
           this.sfx('warn');
           this.sync();
           await this.banner(`증원 ${f.ids.length}`, '#ffb0a0');
+          break;
+        case 'summon': {
+          this.sfx('whoosh', 0.8);
+          this.sync();
+          const v = this.unitViews.get(f.id);
+          if (v) {
+            const c = this.center(this.battle.unit(f.id).pos);
+            this.dust(c.x, c.y, 14);
+            v.root.setAlpha(0);
+            await this.tween(v.root, { alpha: 1 }, fast ? 120 : 320);
+          }
+          this.float(this.unitPos(f.id), '소환', '#d8b8ff', 'body');
+          break;
+        }
+        case 'veil':
+          this.sfx('crest', 1.3);
+          this.float(f.at, f.magic ? '장막이 삼켰다 · 마력 +1' : '장막에 튕김', '#d8b8ff', 'body');
+          if (enemy) result(`${this.battle.unit(f.id).name}의 공격이 장막에 튕김`);
+          await delay(this, fast ? 60 : 180);
           break;
         case 'heal':
           this.sfx('pickup', 0.8);

@@ -107,6 +107,17 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   미라: { id: 'mira', color: '#d8b090' },
   '엘프 원로': { id: 'elf_elder', color: '#b8c8a0' },
   '덫 사냥꾼': { id: 'trapper', color: '#8a7a5a' },
+  // 마왕 1 ~ 5막(막별/마왕1-4막.md 2절): 모르한의 사람들 · 피란민
+  하르겐: { id: 'hargen', color: '#a89ab0', demon: true },
+  볼크: { id: 'volk', color: '#8f7a9a', demon: true },
+  미르: { id: 'mir', color: '#7a7a9a', demon: true },
+  엘름: { id: 'elm', color: '#a8a090', demon: true },
+  테르: { id: 'ter', color: '#9a8a78', demon: true },
+  '성문 장교': { id: 'gate_officer', color: '#8a8aa0', demon: true },
+  '변경 장로': { id: 'frontier_elder', color: '#b0987a', demon: true },
+  브론: { id: 'bron', color: '#b8643f' },
+  가라: { id: 'gara', color: '#7d8f5a' },
+  요아: { id: 'joa', color: '#b0a080' },
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */
@@ -116,6 +127,8 @@ const EXTRAS = [
   '감시자', '사냥꾼', '피난민', '측량꾼', '민병', '오크 아이', '어미', '서기', '병영 서기', '촌장',
   // 4막 · 외전 셋 · 용사 4막
   '늙은 오크', '파수꾼', '초병', '창병', '기병', '감독', '아내', '전선 서기', '회수반', '숲을 잃은 엘프', '홀로 남은 정령', '호빗 하인',
+  // 마왕 루트
+  '아이들', '늙은 포로', '수비대장', '근위병', '징집병',
 ];
 
 export function speakerByName(name: string): Speaker | null {

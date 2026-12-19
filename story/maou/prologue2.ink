@@ -129,4 +129,4 @@
     }
 }
 @chapter_end maou_p2
--> prologue_end
+-> mact0_tally

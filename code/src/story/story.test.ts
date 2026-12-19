@@ -7,6 +7,7 @@ import { DEFENSES } from '../defense/maps';
 import { JOURNEYS, neighbors } from '../journey/maps';
 import { DECKS, deckOrder, drawCard } from './cards';
 import { allMasks, INTERLUDES } from './interlude';
+import { COUNCILS, councilMasks } from './council';
 import { actOf, ACTS, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, routeChapters, SHELF_VARS, type RouteId } from './routes';
 import { parseTags, StoryRunner, type Beat } from './runner';
 import { parseSpeaker } from './speakers';
@@ -45,9 +46,9 @@ function collectReads(node: Json, out: Set<string>): void {
         if (!isSelfUpdate(node, i, it['VAR?'])) out.add(it['VAR?']);
       } else if (typeof it === 'string' && it.startsWith('^@')) {
         // 명령이 읽는 변수: 이름=변수(미니게임에 넘기는 값), @journey 지도 변수.
-        // 전투 · 디펜스전에 넘기는 값(skill=glove_skill 등)은 판의 모양만 바꾸고 대본을 가르지 않는다 — 읽기로 치지 않는다
+        // 전투 · 디펜스전 · 통치 결재에 넘기는 값(skill=glove_skill · c1=mc1 등)은 판의 모양 · 저울 그림만 바꾸고 대본을 가르지 않는다 — 읽기로 치지 않는다
         const [cmd, ...args] = it.slice(2).trim().split(/\s+/);
-        if (cmd !== 'battle' && cmd !== 'defense') {
+        if (cmd !== 'battle' && cmd !== 'defense' && cmd !== 'council') {
           for (const a of args) {
             const m = /^\w+=(\w+)$/.exec(a);
             if (m) out.add(m[1]);
@@ -226,6 +227,11 @@ function exploreRoute(route: RouteId): Exploration {
         if (!INTERLUDES[id]) fail(`막간 없음: ${id}`);
         if (!varName || r.getVar(varName) === undefined) fail(`막간을 받을 변수 없음: ${varName}`);
         break;
+      case 'council':
+        if (route !== 'maou' || !COUNCILS[id]) fail(`통치 결재 없음: ${id}`);
+        if (!varName || r.getVar(varName) === undefined) fail(`결재를 받을 변수 없음: ${varName}`);
+        for (const kv of b.args.slice(2)) if (!/^\w+=\w+$/.test(kv)) fail(`넘기는 값은 이름=변수: ${kv}`);
+        break;
     }
   };
 
@@ -263,6 +269,7 @@ function exploreRoute(route: RouteId): Exploration {
       return setTo(all);
     }
     if (b.name === 'interlude' && varName && INTERLUDES[id]) return setTo(allMasks(INTERLUDES[id]));
+    if (b.name === 'council' && varName && COUNCILS[id]) return setTo(councilMasks(COUNCILS[id]));
     return null;
   };
 
@@ -407,7 +414,7 @@ describe('대본 형식', () => {
 describe.each([
   ['chail', null],
   ['arthur', 'prologue'],
-  ['maou', 'prologue'],
+  ['maou', null],
   ['hero', null],
   ['soen', 'prologue'],
   ['kardan', 'prologue'],
@@ -438,7 +445,7 @@ describe.each([
         'scattered', 'skal', 'soen', 'tobi', 'tun', 'twins', 'yan',
       ],
       arthur: ['kruk'],
-      maou: ['linden', 'valen'],
+      maou: ['bron', 'gara', 'joa', 'kardan', 'linden', 'ter', 'valen'],
       hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern', 'isolde', 'maren', 'beno', 'karak', 'baldric'].sort(),
       soen: [],
       kardan: ['bernhard'],

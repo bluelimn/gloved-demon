@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { enemies, isFloor, onBoard, terrainAt } from './board';
+import { dist, enemies, isFloor, onBoard, reach, terrainAt, wardAt } from './board';
 import { Battle, type MapDef, type UnitSpec } from './battle';
 import { botPlay, botRound, evaluate } from './bot';
 import { renderAscii } from './debug';
+import { maouState } from './maou';
 import { BATTLES } from './maps';
 import { canLearn, heroBattle, HERO_START } from '../game/hero';
-import type { BattleState, Fx, Pos } from './types';
+import { kitOf, maouStart, optionBit, realmEffects } from '../story/council';
+import type { BattleState, Fx, MaouState, Pos, SkillId } from './types';
 
 const P = (x: number, y: number): Pos => ({ x, y });
 
@@ -606,6 +608,128 @@ describe('차일 4막 · 외전 셋 · 용사 4막 전투판(M6)', () => {
     expect(idle.s.result).toMatchObject({ win: true, code: 1 });
     const h11 = botPlay(new Battle(BATTLES.H11, { difficulty: 'normal', seed: 1, extra: { lv: 1, sk: 0 } }), 4);
     expect(h11.s.result?.code).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('마왕 소환 지휘전(셈하는 결계)', () => {
+  const king = (pos: Pos, skills: SkillId[]) => ally('maou', pos, skills, { hp: 8, move: 1, vip: true });
+  const field = (rows: string[], units: UnitSpec[], init: Partial<MaouState> = {}): MapDef => mini(rows, units, { kind: 'breakthrough', maou: () => maouState(init) });
+  const ROWS = ['.....', '.....', '.....', '.....'];
+
+  it('소환은 행동을 쓰지 않고 마력만 든다 · 부른 차례에는 움직이지 못한다 · 판 위에 다섯까지', () => {
+    const b = new Battle(field(['O.....', '......', '......'], [king(P(3, 1), ['sm_hound', 'gravity'])], { mana: 12 }), { difficulty: 'normal', seed: 1 });
+    b.act('maou', 'sm_hound', P(0, 0));
+    expect(b.s.maou!.mana).toBe(10);
+    expect(b.unit('maou').acted).toBe(false);
+    const hound = b.s.units.find((u) => u.summoned)!;
+    expect(hound).toMatchObject({ side: 'ally', hp: 2, move: 5, acted: true, moved: true });
+    for (const at of [P(2, 1), P(4, 1), P(3, 0), P(3, 2)]) b.act('maou', 'sm_hound', at);
+    expect(b.skills('maou').find((v) => v.id === 'sm_hound')!.check.ok).toBe(false);
+    b.endTurn();
+    expect(b.s.maou!.mana).toBe(5);
+    expect(b.moves(hound.id).size).toBeGreaterThan(0);
+  });
+
+  it('장막은 센 적의 공격만 튕긴다 — 셈 밖의 징집병은 지나가고, 셈을 넓히면 그도 센다', () => {
+    const units = [king(P(2, 1), ['veil']), foe('soldier', P(2, 0)), foe('conscript', P(3, 1), { weak: 1 })];
+    const veiled = (sem: number): Fx[] => {
+      const b = new Battle(field(ROWS, units, { sem }), { difficulty: 'normal', seed: 1 });
+      b.act('maou', 'veil', P(2, 1));
+      return b.endTurn();
+    };
+    const narrow = veiled(0);
+    expect(narrow.some((f) => f.t === 'veil' && f.id === 'soldier')).toBe(true);
+    expect(narrow.some((f) => f.t === 'veil' && f.id === 'conscript')).toBe(false);
+    const wide = veiled(1);
+    expect(wide.some((f) => f.t === 'veil' && f.id === 'conscript')).toBe(true);
+    expect(maouState({ sem: 3 }).veilMax).toBe(3);
+  });
+
+  it('짓누르기 · 결계 벽은 센 적에게만: 셈 밖은 비껴가고 지나간다', () => {
+    const b = new Battle(field(ROWS, [king(P(0, 1), ['gravity', 'wardwall']), foe('soldier', P(3, 2)), foe('conscript', P(4, 2), { weak: 1 })], { mana: 12 }), {
+      difficulty: 'normal',
+      seed: 1,
+    });
+    b.act('maou', 'gravity', P(3, 2));
+    expect(b.unit('soldier').down).toBe(true);
+    expect(b.unit('conscript').down).toBe(false);
+    expect(b.unit('conscript').hp).toBe(5);
+    const w = new Battle(field(['.....', '.....', '.....'], [king(P(0, 1), ['wardwall']), foe('soldier', P(4, 1)), foe('conscript', P(4, 2), { weak: 1 })], { mana: 12 }), {
+      difficulty: 'normal',
+      seed: 1,
+    });
+    w.act('maou', 'wardwall', P(2, 1));
+    expect([0, 1, 2].every((y) => wardAt(w.s, P(2, y)))).toBe(true);
+    expect([...reach(w.s, w.unit('soldier'), 4).values()].some((path) => path.at(-1)!.x <= 2)).toBe(false);
+    expect([...reach(w.s, w.unit('conscript'), 4).values()].some((path) => path.at(-1)!.x <= 2)).toBe(true);
+  });
+
+  it('삼키는 장막: 튕긴 마법 공격 하나마다 마력 +1', () => {
+    const units = [king(P(2, 0), ['veil']), foe('mage', P(2, 2), { ai: { shape: 'line', dmg: 2, magic: true } })];
+    const after = (devour: boolean): number => {
+      const b = new Battle(field(ROWS, units, { mana: 4, devour }), { difficulty: 'normal', seed: 1 });
+      b.act('maou', 'veil', P(2, 0));
+      b.endTurn();
+      return b.s.maou!.mana;
+    };
+    expect(after(false)).toBe(5);
+    expect(after(true)).toBe(6);
+  });
+
+  it('잿빛 칼: 셈 밖의 소년병에게 다친 마왕은 상처가 아물지 않아 최대 마력이 준다', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const b = new Battle(field(ROWS, [king(P(2, 1), ['veil']), foe('boy', P(2, 2), { weak: 3, scarring: true, ai: { shape: 'melee', dmg: 1 } })], { mana: 4 }), { difficulty: 'normal', seed });
+      b.act('maou', 'veil', P(2, 1));
+      b.endTurn();
+      if (b.unit('maou').hp === 8) continue;
+      expect(b.s.maou).toMatchObject({ scar: 2, max: 10 });
+      return;
+    }
+    throw new Error('소년병이 한 번도 닿지 않았다');
+  });
+
+  it('결재: 먼저 익힌 것만 그 막에 열리고(나머지는 다음 막), 나라의 저울이 시작 마력 · 지킬 이들을 바꾼다', () => {
+    const gargoyle = optionBit(1, 1);
+    expect(kitOf({ c2: gargoyle }, 2).skills).toContain('sm_gargoyle');
+    expect(kitOf({ c2: gargoyle }, 2).skills).not.toContain('lance');
+    expect(kitOf({}, 2).skills).toContain('lance');
+    expect(kitOf({ c2: gargoyle }, 3).skills).toEqual(expect.arrayContaining(['sm_gargoyle', 'lance', 'wardwall']));
+    expect(kitOf({}, 1).skills).toEqual(['sm_guard', 'sm_hound', 'gravity', 'veil']);
+    expect(kitOf({}, 5)).toMatchObject({ devour: true });
+    expect(kitOf({}, 5).skills).toEqual(expect.arrayContaining(['sm_wyvern', 'shadow', 'wardwall']));
+    // 할당량을 올리고 전사에게 더: 군대 4 → 시작 마력 +2 · 변경은 내리고 창고를 연다: 창고 1 → 턴마다 −1
+    expect(maouStart({ c1: optionBit(0, 0) | optionBit(1, 0) }, 1).mana).toBe(6);
+    expect(maouStart({ c1: optionBit(0, 2) }, 1).income).toBe(2);
+    expect(realmEffects({ c1: optionBit(0, 2) }).protectHp).toBe(1);
+    expect(new Battle(BATTLES.MB1, { difficulty: 'normal', seed: 1, extra: { c1: optionBit(0, 2) } }).unit('folk1').maxHp).toBe(3);
+  });
+
+  it('MB2: 길잡이 소년이 다리 기둥에 선 채 턴이 끝나면 다리가 끊어진다 · MB3: 열쇠 찬 짐꾼이 넘어지면 가까운 포로 둘이 풀린다', () => {
+    const b = new Battle(BATTLES.MB2, { difficulty: 'normal', seed: 1 });
+    expect(dist(b.unit('guide').pos, P(4, 5))).toBeLessThan(8);
+    b.unit('guide').pos = P(4, 5);
+    b.endTurn();
+    expect(b.s.result).toMatchObject({ win: false, title: '다리가 끊어졌다' });
+    const m = new Battle(BATTLES.MB3, { difficulty: 'normal', seed: 1 });
+    m.unit('key1').down = true;
+    m.move('maou', [...m.moves('maou').values()][0].at(-1)!);
+    expect(['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((id) => m.unit(id).tied ?? 0)).toEqual([0, 0, 99, 99, 99, 99]);
+    expect(m.unit('key1').pos).toEqual(P(3, 5));
+  });
+
+  it('MB1 ~ MB6: 봇이 이긴다(MB5 는 「마족만」도)', { timeout: 300000 }, () => {
+    for (const [id, extra] of [
+      ['MB1', {}],
+      ['MB2', { c2: optionBit(1, 1) }],
+      ['MB3', {}],
+      ['MB4', {}],
+      ['MB5', {}],
+      ['MB5', { demons: 1 }],
+      ['MB6', {}],
+    ] as const) {
+      const b = botPlay(new Battle(BATTLES[id], { difficulty: 'normal', seed: 1, extra }), 10);
+      expect(b.s.result?.win, `${id}\n${renderAscii(b.s)}`).toBe(true);
+    }
   });
 });
 

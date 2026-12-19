@@ -75,15 +75,29 @@ export function isOpen(s: BattleState, p: Pos): boolean {
 export const allies = (s: BattleState): Unit[] => s.units.filter((u) => u.side === 'ally' && !u.gone);
 export const enemies = (s: BattleState): Unit[] => s.units.filter((u) => u.side === 'enemy' && !u.gone);
 
+/** 셈하는 결계(마왕 루트): 마왕이 위협으로 센 적인가. 셈 밖의 약한 손(weak)은 셈 목록 단계가 그 단계에 닿아야 센다 */
+export function counted(s: BattleState, u: Unit): boolean {
+  return u.side === 'enemy' && (!u.weak || (s.maou?.sem ?? 0) >= u.weak);
+}
+
+/** 결계 벽 칸(센 적이 들어서지 못한다) */
+export function wardAt(s: BattleState, p: Pos): boolean {
+  return !!s.maou?.walls.some((w) => w.x === p.x && w.y === p.y);
+}
+
 /**
  * from 에서 move 칸 안에 갈 수 있는 칸과 그 길(BFS). 다른 인물·사물·물은 지나가지 못한다.
  * 같은 편 인물은 지나갈 수 있지만 멈출 수는 없다(켈리game·전술 게임의 흔한 약속).
+ * 날개(flier)는 벽 · 물 · 구덩이 · 사물 · 사람 위를 날아 넘는다 — 내려앉는 칸만 비어 있으면 된다.
+ * 결계 벽(마왕 루트)은 센 적만 막는다.
  */
 export function reach(s: BattleState, who: Unit, move: number): Map<string, Pos[]> {
   const out = new Map<string, Pos[]>();
   const seen = new Set<string>([posKey(who.pos)]);
   out.set(posKey(who.pos), [who.pos]);
   let frontier: Pos[][] = [[who.pos]];
+  const fly = !!who.flier;
+  const warded = !!s.maou?.walls.length && counted(s, who);
   for (let k = 0; k < move; k++) {
     const next: Pos[][] = [];
     for (const path of frontier) {
@@ -91,13 +105,16 @@ export function reach(s: BattleState, who: Unit, move: number): Map<string, Pos[
       for (const d of ALL_DIRS) {
         const p = step(cur, d);
         const key = posKey(p);
-        if (seen.has(key) || !inBounds(s, p) || !isFloor(terrainAt(s, p)) || propAt(s, p)) continue;
+        if (seen.has(key) || !inBounds(s, p)) continue;
+        const land = isFloor(terrainAt(s, p)) && !propAt(s, p);
+        if (!land && !fly) continue;
+        if (warded && wardAt(s, p)) continue;
         const other = unitAt(s, p);
-        if (other && other.side !== who.side) continue;
+        if (other && other.side !== who.side && !fly) continue;
         seen.add(key);
         const np = [...path, p];
         next.push(np);
-        if (!other) out.set(key, np);
+        if (!other && land) out.set(key, np);
       }
     }
     frontier = next;

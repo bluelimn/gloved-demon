@@ -69,6 +69,11 @@ export const NAMES: NameEntry[] = [
   { id: 'scattered', name: '흩어진 이들', about: '바퀴와 축과 짐칸과 이음쇠를 내준 무리들. 오크 어미와 아이, 숲을 잃은 엘프, 광맥을 잃은 드워프. 한 칸에 함께 적었다.', where: '66장 · 피란 행렬' },
   { id: 'young_master', name: '로리', about: '샘의 주인집 도련님. 은신 반지를 끼고 토벌대에 끼었다. 돌아와서는, 반지를 빼지 못했다.', where: '샘 외전' },
   { id: 'mira', name: '미라', about: '드위크의 딸. 여섯이 떠나던 날, 문간에서 아버지의 도끼 자루를 끝까지 붙잡았다.', where: '드위크 외전' },
+  // 마왕 1 ~ 5막(막별/마왕1-4막.md 10절)
+  { id: 'joa', name: '요아', about: '북쪽 고개 망루 뒤 짚더미에 웅크리고 있던 인간의 징집병. 리벤 아래 개울 마을. 창자루가 아이 손에 맞게 짧게 잘려 있었다.', where: '마왕 2장' },
+  { id: 'bron', name: '브론', about: '드워프 광부. 산이 문을 닫는 바람에 들어가지 못했다. 남의 왕 앞에서도 팔짱을 풀지 않는다.', where: '마왕 5장' },
+  { id: 'gara', name: '가라', about: '돌산의 오크 어미. 등에 업은 아이는 아직 이름이 없다. 돌산에서는 첫 겨울을 나야 이름을 준다.', where: '마왕 5장' },
+  { id: 'ter', name: '테르', about: '모르한의 돌을 쉰 해 넘게 나른 늙은 일꾼. 「맹세는 돌에 하고, 배는 누가 채우나.」 문도, 도르래도, 쪽문도 그 손을 거쳤다.', where: '마왕 6장' },
 ];
 
 export interface LoreEntry {
@@ -144,6 +149,14 @@ export const LORE: LoreEntry[] = [
   { id: 'ford_village', title: '여울목 마을', text: '숲의 남쪽, 여러 종족이 물건을 바꾸며 살던 마을. 어느 날 검은 연기가 올랐다. 숲의 원로들은 중립을 지켰다.', chapter: 'eiris_e1' },
   { id: 'threader', title: '실잡이', text: '벨류엔의 마법사. 실이 끊긴 눈 없는 것들에게 실을 다시 꿴다. 그가 손가락을 튕기면, 걷던 것들이 일제히 멈춘다.', chapter: 'h14' },
   { id: 'ash_coat', title: '사멸정 바르기', text: '헤스의 잿빛 칼. 1막의 비밀 임무는 그 칼날이 정령에게 듣는지 시험하는 것이었다. 쥐는 손도 서서히 갉아먹는다.', chapter: 'h15' },
+  // 마왕 1 ~ 5막(막별/마왕1-4막.md 10절)
+  { id: 'counting_ward', title: '셈하는 결계', text: '왕의 장막은 왕이 위협으로 세는 것만 막는다. 칼을 든 병사는 센다. 끌려 나온 아이의 짧은 창은… 세지 않았다.', chapter: 'mo02' },
+  { id: 'summon_circle', title: '소환진', text: '돌바닥 위에 피어나는 보랏빛 원. 왕의 마력이 그 안에서 근위와 그림자 사냥개를 일으킨다. 부른 차례에는 아직 움직이지 못한다.', chapter: 'mo02' },
+  { id: 'shadow_gallery', title: '그림자 회랑', text: '모르한의 정찰 지도 방. 벽 한 면의 지도에 검은 핀이 꽂힌다. 오래전에는 린덴차인 가문이 맡던 자리라고 한다.', chapter: 'mo03' },
+  { id: 'realm_scale', title: '나라의 저울', text: '군대 · 민심 · 첩보 · 창고. 옥좌 앞의 결재가 저울을 움직이고, 저울이 다음 싸움의 첫 마력과 장막을 바꾼다.', chapter: 'mo01' },
+  { id: 'oath_stone', title: '맹세의 돌', text: '사람 키만 한 검은 돌. 성에 들어오는 자는 여기에 손을 얹고 무릎을 꿇었다. 백 년 전 그 밤 뒤로 쓰지 않았다.', chapter: 'mo06' },
+  { id: 'grey_gorge', title: '회색 협곡', text: '풀 한 포기 나지 않는 잿빛 절벽 사이의 길. 카르소 광산으로 가는 사슬의 행렬이 지난다.', chapter: 'mo08' },
+  { id: 'north_tower', title: '북쪽 고개 망루', text: '변경 마을들이 불을 피해 달아나는 마지막 돌담. 왕이 몸소 처음 소환진을 연 곳.', chapter: 'mo02' },
 ];
 
 export const SONGS: Record<BgmKey, { title: string; where: string }> = {

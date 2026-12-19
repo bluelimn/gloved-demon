@@ -456,5 +456,250 @@
     "grid": [3, 3],
     "size": 160,
     "keys": ["icon.sk_clang", "icon.sk_chainbind", "icon.sk_lull", "icon.cmd_advance", "icon.cmd_cavalry", "icon.cmd_summon", "icon.cmd_volley", "icon.sk_bolt", "icon.sk_ashblade"]
+  },
+  "cg.ch69": {
+    "kind": "cg",
+    "novel": "69.png"
+  },
+  "cg.ch69b": {
+    "kind": "cg",
+    "novel": "70.png"
+  },
+  "cg.ch73": {
+    "kind": "cg",
+    "novel": "73.png"
+  },
+  "cg.ch73b": {
+    "kind": "cg",
+    "novel": "74.png"
+  },
+  "cg.ch75": {
+    "kind": "cg",
+    "novel": "75.png"
+  },
+  "cg.ch77": {
+    "kind": "cg",
+    "novel": "78.png"
+  },
+  "cg.ch79": {
+    "kind": "cg",
+    "novel": "79.png"
+  },
+  "portrait.maou.grave": {
+    "kind": "portrait",
+    "art": "portrait.maou.grave",
+    "alphaFrom": "portrait.maou.base"
+  },
+  "portrait.maou.dark": {
+    "kind": "portrait",
+    "art": "portrait.maou.dark",
+    "alphaFrom": "portrait.maou.base"
+  },
+  "portrait.set_court": {
+    "kind": "sheet",
+    "art": "portrait.set_court",
+    "grid": [3, 2],
+    "as": "portrait",
+    "keys": ["portrait.hargen.base", "portrait.volk.base", "portrait.mir.base", "portrait.elm.base", "portrait.ter.base", "portrait.gate_officer.base"]
+  },
+  "portrait.set_refuge": {
+    "kind": "sheet",
+    "art": "portrait.set_refuge",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.bron.base", "portrait.gara.base", "portrait.joa.base", "portrait.frontier_elder.base"]
+  },
+  "portrait.set_summon": {
+    "kind": "sheet",
+    "art": "portrait.set_summon",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.royal_guard.base", "portrait.hound.base", "portrait.gargoyle.base", "portrait.wyvern.base"]
+  },
+  "portrait.set_host": {
+    "kind": "sheet",
+    "art": "portrait.set_host",
+    "grid": [3, 2],
+    "as": "portrait",
+    "keys": ["portrait.conscript.base", "portrait.knight.base", "portrait.war_mage.base", "portrait.rider.base", "portrait.boy_soldier.base", "portrait.porter.base"]
+  },
+  "bg.morhan_throne": {
+    "kind": "bg",
+    "art": "bg.morhan_throne"
+  },
+  "bg.morhan_hall": {
+    "kind": "bg",
+    "art": "bg.morhan_hall"
+  },
+  "bg.border_tower": {
+    "kind": "bg",
+    "art": "bg.border_tower"
+  },
+  "bg.rope_bridge": {
+    "kind": "bg",
+    "art": "bg.rope_bridge"
+  },
+  "bg.oath_stone": {
+    "kind": "bg",
+    "art": "bg.oath_stone"
+  },
+  "bg.grey_gorge": {
+    "kind": "bg",
+    "art": "bg.grey_gorge"
+  },
+  "bg.border_fort": {
+    "kind": "bg",
+    "art": "bg.border_fort"
+  },
+  "bg.morhan_outer": {
+    "kind": "bg",
+    "art": "bg.morhan_outer"
+  },
+  "bg.shadow_gallery": {
+    "kind": "bg",
+    "art": "bg.shadow_gallery"
+  },
+  "bg.morhan_archive": {
+    "kind": "bg",
+    "art": "bg.morhan_archive"
+  },
+  "cg.mo01": {
+    "kind": "cg",
+    "art": "cg.mo01"
+  },
+  "cg.mo03": {
+    "kind": "cg",
+    "art": "cg.mo03"
+  },
+  "cg.mo06": {
+    "kind": "cg",
+    "art": "cg.mo06"
+  },
+  "cg.mo09": {
+    "kind": "cg",
+    "art": "cg.mo09"
+  },
+  "cg.mo12": {
+    "kind": "cg",
+    "art": "cg.mo12"
+  },
+  "cg.mo13": {
+    "kind": "cg",
+    "art": "cg.mo13"
+  },
+  "cg.mo16": {
+    "kind": "cg",
+    "art": "cg.mo16"
+  },
+  "prop.set_m7": {
+    "kind": "sheet",
+    "art": "prop.set_m7",
+    "grid": [3, 2],
+    "keys": ["prop.summon_circle", "prop.ward_wall", "prop.oath_stone", "prop.bridge_post", "prop.ram", "prop.iron_door"]
+  },
+  "portrait.set_elders": {
+    "kind": "sheet",
+    "art": "portrait.set_elders",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.dwarf_chief.base", "portrait.oldest_spirit.base", "portrait.orc_elder.base", "portrait.cliff_child.base"]
+  },
+  "portrait.chail.hollow": {
+    "kind": "portrait",
+    "art": "portrait.chail.hollow",
+    "alphaFrom": "portrait.chail.base"
+  },
+  "bg.boundary_stone": {
+    "kind": "bg",
+    "art": "bg.boundary_stone"
+  },
+  "bg.cliff_village": {
+    "kind": "bg",
+    "art": "bg.cliff_village"
+  },
+  "bg.orc_wastes": {
+    "kind": "bg",
+    "art": "bg.orc_wastes"
+  },
+  "bg.morhan_gate": {
+    "kind": "bg",
+    "art": "bg.morhan_gate"
+  },
+  "bg.morhan_cistern": {
+    "kind": "bg",
+    "art": "bg.morhan_cistern"
+  },
+  "bg.ruins_dawn": {
+    "kind": "bg",
+    "art": "bg.ruins_dawn"
+  },
+  "cg.ch67": {
+    "kind": "cg",
+    "art": "cg.ch67"
+  },
+  "cg.ch69c": {
+    "kind": "cg",
+    "art": "cg.ch69c"
+  },
+  "cg.ch69d": {
+    "kind": "cg",
+    "art": "cg.ch69d"
+  },
+  "cg.ledger": {
+    "kind": "cg",
+    "art": "cg.ledger"
+  },
+  "cg.ch77b": {
+    "kind": "cg",
+    "art": "cg.ch77b"
+  },
+  "cg.end_kinghand": {
+    "kind": "cg",
+    "art": "cg.end_kinghand"
+  },
+  "cg.act5": {
+    "kind": "cg",
+    "art": "cg.act5"
+  },
+  "portrait.set_wall": {
+    "kind": "sheet",
+    "art": "portrait.set_wall",
+    "grid": [2, 2],
+    "as": "portrait",
+    "keys": ["portrait.teo.base", "portrait.fin.base", "portrait.wall_overseer.base", "portrait.recruit.base"]
+  },
+  "bg.wall_works": {
+    "kind": "bg",
+    "art": "bg.wall_works"
+  },
+  "bg.storm_wall": {
+    "kind": "bg",
+    "art": "bg.storm_wall"
+  },
+  "cg.h17": {
+    "kind": "cg",
+    "art": "cg.h17"
+  },
+  "cg.h18": {
+    "kind": "cg",
+    "art": "cg.h18"
+  },
+  "cg.h20": {
+    "kind": "cg",
+    "art": "cg.h20"
+  },
+  "ui.set_m7spell": {
+    "kind": "sheet",
+    "art": "ui.set_m7spell",
+    "grid": [3, 3],
+    "size": 160,
+    "keys": ["icon.sp_gravity", "icon.sp_veil", "icon.sp_lance", "icon.sp_wardwall", "icon.sp_chains", "icon.sm_guard", "icon.sm_hound", "icon.sm_gargoyle", "icon.sm_wyvern"]
+  },
+  "ui.set_council": {
+    "kind": "sheet",
+    "art": "ui.set_council",
+    "grid": [3, 3],
+    "size": 160,
+    "keys": ["icon.g_army", "icon.g_people", "icon.g_intel", "icon.g_granary", "icon.seal", "icon.sem", "icon.research", "icon.petition", "icon.throne"]
   }
 }

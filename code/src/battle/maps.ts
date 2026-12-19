@@ -4,13 +4,14 @@ import { registerCommander } from './enemy';
 import { damage, goAway, LUCK, type Ctx } from './rules';
 import type { BattleResult, BattleState, Intent, Pos, SkillId, Unit } from './types';
 import { hasSkill, heroBattle } from '../game/hero';
+import { kitOf, maouStart, realmEffects } from '../story/council';
 import { josa } from '../ui/josa';
 
 /**
  * 시험판 전투판(설계서 11.5). 칸 글자는 battle.ts 의 LEGEND:
  *  . 흙 · , 풀 · : 돌바닥 · # 벽 · ~ 물 · o 구덩이 · T 할당 자리 · E 탈출 칸 · r 지붕 아래 · n 천막 곁
  *  L 통나무 · C 손수레 · P 나무판 · W 바퀴 · F 장작 · B 통 · R 바위 · D 잔해 · H 덤불 · N 무너진 천막
- *  K 광석 짐마차 · M 군중 · A 단상(3막 전반)
+ *  K 광석 짐마차 · M 군중 · A 단상(3막 전반) · O 소환진(마왕 루트)
  */
 
 const chail = (pos: Pos, skills: SkillId[]): UnitSpec => ({
@@ -3026,6 +3027,527 @@ const H11: MapDef = {
   },
 };
 
+// ───────── 마왕 루트 소환 지휘전(막별/마왕1-4막.md 6절 · 5막.md MB6) ─────────
+
+/** 마왕: 판 뒤의 소환진 곁. 체력 8 · 한 걸음. 쓸 수 있는 소환 · 마법은 이 판의 막과 지난 결재(c1 ~ c4)로 정한다 */
+const maouKing = (pos: Pos, extra: Record<string, number>, act: number): UnitSpec => ({
+  id: 'maou',
+  name: '마왕',
+  side: 'ally',
+  token: 'maou',
+  color: '#6a4aa8',
+  pos,
+  hp: 8,
+  move: 1,
+  skills: kitOf(extra, act).skills,
+  vip: true,
+});
+/** 지킬 이들(피란민 · 포로 · 마을 사람): 싸우지 못하고 걷기만 한다. 민심이 높으면 체력 +1 */
+const kept = (extra: Record<string, number>, id: string, name: string, token: string, color: string, pos: Pos, hp: number, move = 2, more: Partial<UnitSpec> = {}): UnitSpec => ({
+  id,
+  name,
+  side: 'ally',
+  token,
+  color,
+  pos,
+  hp: hp + realmEffects(extra).protectHp,
+  move,
+  skills: [],
+  ...more,
+});
+/** 지켜야 할 문(성문 · 외성 문): 움직이지 않는다. 부서지면 진다 */
+const gateUnit = (pos: Pos, hp: number): UnitSpec => ({ id: 'gate', name: '성문', side: 'ally', token: 'gate', color: '#6a5a48', pos, hp, move: 0, skills: [] });
+
+type Shape = 'melee' | 'lunge' | 'sweep';
+const mSoldier = (id: string, pos: Pos, shape: Shape = 'melee', targets?: string[]): UnitSpec =>
+  foe({ id, name: '병사', token: 'soldier', color: '#8f9aa8', pos, hp: 4, move: 3, skills: [], maxMorale: 3, ai: { shape, dmg: 1, targets } });
+const mSpear = (id: string, pos: Pos, targets?: string[]): UnitSpec =>
+  foe({ id, name: '창병', token: 'soldier', color: '#8f9aa8', pos, hp: 5, move: 2, skills: [], maxMorale: 3, ai: { shape: 'lunge', dmg: 1, targets } });
+/** 셈 밖 1단계 */
+const mConscript = (id: string, pos: Pos, targets?: string[]): UnitSpec =>
+  foe({ id, name: '징집병', token: 'conscript', color: '#a89a80', pos, hp: 3, move: 3, skills: [], maxMorale: 2, weak: 1, ai: { shape: 'melee', dmg: 1, targets } });
+const mKnight = (id: string, pos: Pos, targets?: string[]): UnitSpec =>
+  foe({ id, name: '기사', token: 'knight', color: '#6f7f99', pos, hp: 6, move: 2, skills: [], maxMorale: 4, armored: true, ai: { shape: 'sweep', dmg: 2, targets } });
+/** 마법 공격(삼키는 장막이 튕기면 마력이 된다) */
+const mMage = (id: string, pos: Pos, targets?: string[]): UnitSpec =>
+  foe({ id, name: '벨류엔 마법사', token: 'war_mage', color: '#b89ad8', pos, hp: 3, move: 2, skills: [], maxMorale: 2, ai: { shape: 'line', dmg: 2, magic: true, targets } });
+const mRider = (id: string, pos: Pos, targets?: string[]): UnitSpec =>
+  foe({ id, name: '동맹 기병', token: 'rider', color: '#7a8aa8', pos, hp: 5, move: 4, skills: [], maxMorale: 3, ai: { shape: 'lunge', dmg: 1, targets } });
+/** 셈 밖 2단계(짐꾼 · 길잡이 · 정찰병) */
+const mPorter = (id: string, pos: Pos, name = '짐꾼', targets?: string[]): UnitSpec =>
+  foe({ id, name, token: 'porter', color: '#9a8a70', pos, hp: 3, move: 2, skills: [], maxMorale: 2, weak: 2, ai: { shape: 'melee', dmg: 1, targets } });
+const mHunter = (id: string, pos: Pos, targets?: string[]): UnitSpec =>
+  foe({ id, name: '현상금 사냥꾼', token: 'hunter', color: '#8a7a5a', pos, hp: 4, move: 3, skills: [], maxMorale: 3, ai: { shape: 'lunge', dmg: 1, targets } });
+
+/** 마왕 판의 공통: 시작 마력 · 셈 단계(결재) · 첩보가 낮으면 첫 턴 예고를 가린다 */
+const maouCommon = (act: number): Pick<MapDef, 'maou' | 'hideIntents'> => ({
+  maou: (extra) => maouStart(extra, act),
+  hideIntents: (extra) => realmEffects(extra).hideIntents,
+});
+
+const escapedOf = (s: BattleState, ids: string[]): number => ids.filter((id) => s.units.some((u) => u.id === id && u.gone === 'escaped')).length;
+const lostOf = (s: BattleState, ids: string[]): number => ids.filter((id) => s.units.some((u) => u.id === id && u.gone === 'ko')).length;
+const unhurt = (s: BattleState, ids: string[]): boolean => ids.every((id) => s.units.some((u) => u.id === id && u.hp === u.maxHp));
+
+/**
+ * 지킬 이들을 문(초록 칸)으로 빼내는 판의 승패: need 이상 빠져나가야 한다.
+ * 모두 판을 떠났거나 마지막 턴이 끝나면 정한다. 모두 빠져나가고 full 이면 결과 2
+ */
+function convoy(
+  s: BattleState,
+  c: Ctx,
+  when: 'action' | 'playerEnd' | 'roundEnd',
+  ids: string[],
+  need: number,
+  max: number,
+  full: boolean,
+  words: { title: string; one: string; two: string; lost: string; late: string },
+): BattleResult | null {
+  if (when === 'action') escapeOnExits(s, c, ids);
+  if (ids.length - lostOf(s, ids) < need) return lose(words.lost, '처음부터 다시 해 보자.');
+  const out = escapedOf(s, ids);
+  const win = (): BattleResult => {
+    const two = out === ids.length && full;
+    return { win: true, code: two ? 2 : 1, title: words.title, text: two ? words.two : words.one };
+  };
+  if (out >= need && ids.every((id) => getUnit(s, id).gone)) return win();
+  if (when === 'roundEnd' && s.round >= max) return out >= need ? win() : lose('시간이 다 됐다', words.late);
+  return null;
+}
+
+const MB1_FOLK = ['folk1', 'folk2', 'folk3', 'folk4'];
+
+/**
+ * MB1 「변경의 망루」(mo02, 첫 소환 지휘전): 북쪽 고개 망루 앞. 마을 사람 넷이 망루 문(초록 칸)으로 달아난다.
+ * 동서에서 병사 셋 · 셈 밖의 징집병 둘, 3턴째 남쪽에서 기사와 병사 둘. 처음 배우는 판(소환 · 짓누르기 · 장막 · 셈 밖).
+ */
+const MB1: MapDef = {
+  id: 'MB1',
+  name: '변경의 망루',
+  kind: 'breakthrough',
+  place: '마왕 1막 · 북쪽 고개 망루',
+  backdrop: 'bg.border_tower',
+  bgm: 'battle',
+  objective: '마을 사람 넷을 북쪽 망루 문(초록 칸)으로 — 7턴 안에 셋 이상. 둘을 잃거나 마왕이 쓰러지면 진다',
+  rows: [
+    '###EE#####', //
+    '#,,,::,,,#',
+    '#,O,::,O,#',
+    '.,,,,,,,,.',
+    '.,H,,,,H,.',
+    '.,,,,,,,,.',
+    ',,,,,,,,,,',
+    '##,,,,,,##',
+  ],
+  units: (extra) => [
+    maouKing({ x: 5, y: 1 }, extra, 1),
+    kept(extra, 'folk1', '변경의 늙은이', 'refugee_old', '#b0a08a', { x: 2, y: 6 }, 2),
+    kept(extra, 'folk2', '아이 엄마', 'refugee_mother', '#c09a8a', { x: 4, y: 6 }, 3),
+    kept(extra, 'folk3', '변경의 아이', 'refugee_child', '#d8c08a', { x: 5, y: 6 }, 2),
+    kept(extra, 'folk4', '젊은 일꾼', 'villager', '#a8906a', { x: 7, y: 6 }, 3),
+    mSoldier('s1', { x: 0, y: 3 }, 'melee', MB1_FOLK),
+    mSoldier('s2', { x: 9, y: 3 }, 'lunge', MB1_FOLK),
+    mSoldier('s3', { x: 9, y: 5 }, 'melee', MB1_FOLK),
+    mConscript('c1', { x: 0, y: 5 }, MB1_FOLK),
+    mConscript('c2', { x: 9, y: 6 }, MB1_FOLK),
+  ],
+  waves: [{ round: 3, units: [mKnight('knight', { x: 5, y: 7 }), mSoldier('s4', { x: 3, y: 7 }, 'melee', MB1_FOLK), mSoldier('s5', { x: 7, y: 7 }, 'lunge', MB1_FOLK)] }],
+  ...maouCommon(1),
+  maxRounds: 7,
+  results: { 1: '셋 이상 망루 문으로', 2: '넷 모두 다치지 않고' },
+  hints: [
+    {
+      text: '마왕을 탭하면 소환 · 마법 단추가 나온다. 소환은 행동을 쓰지 않는다 — 마력이 있는 만큼 보랏빛 원이나 마왕 곁 빈칸에 부른다. 부른 차례에는 움직이지 못한다.',
+      done: (s) => (s.maou?.summoned ?? 0) > 0,
+    },
+    {
+      text: '「중력 짓누르기」는 3×3 안의 센 적(보랏빛 테)을 모두 넘어뜨린다. 넘어진 적은 이번에 치지 못한다. 회색 테의 「셈 밖」 징집병은 마법이 비껴간다 — 사냥개로 물어 넘어뜨리자.',
+      done: (s) => s.units.some((u) => u.weak && (u.down || u.gone)),
+    },
+    { text: '「어둠의 장막」은 마왕 둘레 2칸에 떨어지는 센 적의 공격을 튕긴다. 문 가까이 온 사람들을 덮는다. 셈 밖의 손은 장막을 그냥 지나간다.', done: () => false },
+  ],
+  progress: (s) => `망루 문으로 ${escapedOf(s, MB1_FOLK)} / 4 · 마력 ${s.maou?.mana ?? 0} · ${turnsLeft(s, 7)}`,
+  challenges: [
+    { text: '5턴 안에', ok: (s) => s.round <= 5 },
+    { text: '마왕이 한 번도 상하지 않게', ok: (s) => getUnit(s, 'maou').hp === getUnit(s, 'maou').maxHp },
+  ],
+  check: (s, when, c) =>
+    convoy(s, c, when, MB1_FOLK, 3, 7, unhurt(s, MB1_FOLK), {
+      title: '망루 문이 닫혔다',
+      one: '마지막 사람이 문 안으로 굴러들었다. 문이 닫히고, 왕의 장막이 천천히 걷혔다.',
+      two: '넷이 모두, 생채기 하나 없이 문 안에 섰다. 늙은이가 무릎을 꿇으려 하자, 왕이 먼저 손을 내저었다.',
+      lost: '마을 사람 둘을 잃었다',
+      late: '7턴 안에 셋을 망루 문으로 들이지 못했다. 처음부터 다시 해 보자.',
+    }),
+};
+
+const MB2_FOLK = ['bron', 'gara', 'gara_kid', 'miner'];
+const MB2_POST = { x: 4, y: 5 };
+
+/**
+ * MB2 「갈라진 다리」(mo05): 협곡을 가로지르는 밧줄 다리. 피란민 넷(느린 브론 · 가라와 아이 · 젊은 광부)이 남쪽에서 북쪽 문으로.
+ * 현상금 사냥꾼 · 병사, 그리고 셈 밖의 길잡이 소년이 다리 기둥(금빛 칸)으로 달려간다 — 기둥에 선 채 아군 턴이 끝나면 다리가 끊어진다.
+ */
+const MB2: MapDef = {
+  id: 'MB2',
+  name: '갈라진 다리',
+  kind: 'breakthrough',
+  place: '마왕 2막 · 협곡의 밧줄 다리',
+  backdrop: 'bg.rope_bridge',
+  bgm: 'battle',
+  objective: '피란민 넷을 다리 건너 북쪽 문(초록 칸)으로 — 셋 이상. 길잡이 소년이 다리 기둥(금빛 칸)에 선 채 턴이 끝나면 다리가 끊어진다. 8턴',
+  rows: [
+    '####EEE#####', //
+    '#,,,,::,,,,#',
+    '#,O,,::,,O,#',
+    'ooooo==ooooo',
+    'ooooo==ooooo',
+    ',,,,T..,,,O,',
+    ',,H,,..,,H,,',
+    ',,,,,..,,,,,',
+  ],
+  units: (extra) => [
+    maouKing({ x: 7, y: 1 }, extra, 2),
+    kept(extra, 'bron', '브론', 'bron', '#b8643f', { x: 5, y: 5 }, 4, 1),
+    kept(extra, 'gara', '가라', 'gara', '#7d8f5a', { x: 6, y: 6 }, 4),
+    kept(extra, 'gara_kid', '가라의 아이', 'orc_young', '#8a9a5b', { x: 6, y: 7 }, 2),
+    kept(extra, 'miner', '젊은 광부', 'miner', '#a8704a', { x: 4, y: 6 }, 3),
+    mHunter('h1', { x: 0, y: 7 }, MB2_FOLK),
+    mHunter('h2', { x: 11, y: 5 }, MB2_FOLK),
+    mSoldier('s1', { x: 0, y: 5 }, 'melee', MB2_FOLK),
+    mSoldier('s2', { x: 11, y: 7 }, 'melee', MB2_FOLK),
+    foe({ id: 'guide', name: '길잡이 소년', token: 'boy_soldier', color: '#c8b088', pos: { x: 11, y: 6 }, hp: 2, move: 3, skills: [], maxMorale: 2, weak: 2, lured: true, ai: { shape: 'melee', dmg: 1, targets: [], only: true } }),
+  ],
+  waves: [{ round: 3, units: [mSoldier('s3', { x: 0, y: 6 }, 'lunge', MB2_FOLK), mHunter('h3', { x: 11, y: 7 }, MB2_FOLK)] }],
+  ...maouCommon(2),
+  flags: () => ({ noiseX: MB2_POST.x, noiseY: MB2_POST.y }),
+  maxRounds: 8,
+  results: { 1: '셋이 다리를 건넘', 2: '넷 모두 건넘' },
+  hints: [
+    { text: '길잡이 소년은 셈 밖이다 — 마법도 장막도 닿지 않는다. 사냥개로 물어 넘어뜨리거나, 다리 기둥 칸을 소환수로 먼저 차지하자.', done: (s) => !onBoard(getUnit(s, 'guide')) },
+    { text: '브론은 한 번에 한 칸밖에 못 걷는다. 다리 위에서 사냥꾼의 창에 닿지 않게, 소환수로 다리 어귀를 막자.', done: () => false },
+  ],
+  progress: (s) => {
+    const g = getUnit(s, 'guide');
+    const post = onBoard(g) ? ` · 소년 → 기둥 ${dist(g.pos, MB2_POST)}칸` : '';
+    return `건넌 피란민 ${escapedOf(s, MB2_FOLK)} / 4${post} · 마력 ${s.maou?.mana ?? 0} · ${turnsLeft(s, 8)}`;
+  },
+  challenges: [
+    { text: '넷 모두', ok: (s) => escapedOf(s, MB2_FOLK) === 4 },
+    { text: '길잡이 소년을 다치게 하지 않고', ok: (s) => getUnit(s, 'guide').hp === getUnit(s, 'guide').maxHp },
+  ],
+  check: (s, when, c) => {
+    const g = getUnit(s, 'guide');
+    if (when === 'playerEnd' && onBoard(g) && same(g.pos, MB2_POST) && !g.down && g.bound <= 0) {
+      s.flags = { ...s.flags, cut: 1 };
+      c.emit({ t: 'text', at: { ...MB2_POST }, text: '밧줄이 끊어졌다', color: '#e8826f' });
+      const out = escapedOf(s, MB2_FOLK);
+      if (out >= 3) return { win: true, code: 1, title: '다리가 끊어졌다', text: '셋이 건넌 뒤였다. 끊어진 밧줄이 협곡 아래로 길게 떨어졌다.' };
+      return lose('다리가 끊어졌다', '길잡이 소년이 다리 기둥의 밧줄을 끊었다. 처음부터 다시 해 보자.');
+    }
+    if (when === 'roundEnd' && onBoard(g)) g.lured = true;
+    return convoy(s, c, when, MB2_FOLK, 3, 8, true, {
+      title: '다리를 건넜다',
+      one: '셋이 북쪽 문 안에 섰다. 건너지 못한 하나의 이름을, 가라가 오래 불렀다.',
+      two: '마지막으로 브론이 문턱을 넘었다. 「…드워프가 마족의 문을 넘다니, 산이 들으면 웃겠구먼.」',
+      lost: '피란민 둘을 잃었다',
+      late: '8턴 안에 셋을 건네지 못했다. 처음부터 다시 해 보자.',
+    });
+  },
+};
+
+const MB3_CAPTIVES = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
+const MB3_KEYS = ['key1', 'key2', 'key3'];
+const captive = (extra: Record<string, number>, id: string, pos: Pos): UnitSpec => kept(extra, id, '사슬의 포로', 'captive', '#8a7a9a', pos, 3, 2, { tied: 99 });
+
+/**
+ * MB3 「사슬의 행렬」(mo08, 큰 판): 회색 협곡. 사슬에 묶인 마족 포로 여섯이 카르소 광산으로 끌려간다.
+ * 열쇠는 셈 밖의 짐꾼 셋이 찼다 — 짐꾼을 넘어뜨리거나 물리치면 가까운 포로 둘의 사슬이 풀린다. 벨류엔의 마법사(마법 공격).
+ */
+const MB3: MapDef = {
+  id: 'MB3',
+  name: '사슬의 행렬',
+  kind: 'breakthrough',
+  place: '마왕 3막 · 회색 협곡',
+  backdrop: 'bg.grey_gorge',
+  bgm: 'battle',
+  objective: '열쇠를 찬 짐꾼을 넘어뜨려 사슬을 풀고, 포로를 북쪽 출구(초록 칸)로 — 넷 이상. 셋을 잃거나 마왕이 쓰러지면 진다. 9턴',
+  rows: [
+    '###EEEE#####', //
+    '#,,,,::,,,,#',
+    '#,O,,::,,O,#',
+    '#..........#',
+    '#.R......R.#',
+    '#..........#',
+    '#..........#',
+    '#..........#',
+    '#.R......R.#',
+    '#..........#',
+  ],
+  units: (extra) => [
+    maouKing({ x: 7, y: 1 }, extra, 3),
+    captive(extra, 'p1', { x: 4, y: 5 }),
+    captive(extra, 'p2', { x: 5, y: 5 }),
+    captive(extra, 'p3', { x: 6, y: 5 }),
+    captive(extra, 'p4', { x: 7, y: 5 }),
+    captive(extra, 'p5', { x: 5, y: 6 }),
+    captive(extra, 'p6', { x: 6, y: 6 }),
+    { ...mPorter('key1', { x: 3, y: 5 }, '열쇠 찬 짐꾼'), ai: { shape: 'melee', dmg: 1, targets: MB3_CAPTIVES, only: true } },
+    { ...mPorter('key2', { x: 8, y: 5 }, '열쇠 찬 짐꾼'), ai: { shape: 'melee', dmg: 1, targets: MB3_CAPTIVES, only: true } },
+    { ...mPorter('key3', { x: 6, y: 7 }, '열쇠 찬 짐꾼'), ai: { shape: 'melee', dmg: 1, targets: MB3_CAPTIVES, only: true } },
+    mSoldier('g1', { x: 3, y: 7 }, 'melee', MB3_CAPTIVES),
+    mSoldier('g2', { x: 8, y: 7 }, 'lunge', MB3_CAPTIVES),
+    mSoldier('g3', { x: 5, y: 3 }, 'melee', MB3_CAPTIVES),
+    mMage('m1', { x: 4, y: 9 }),
+    mMage('m2', { x: 7, y: 9 }),
+  ],
+  waves: [{ round: 3, units: [mKnight('knight', { x: 6, y: 9 }, MB3_CAPTIVES), mSoldier('g4', { x: 2, y: 9 }, 'lunge', MB3_CAPTIVES)] }],
+  ...maouCommon(3),
+  maxRounds: 9,
+  results: { 1: '넷 이상 풀어 보냄', 2: '여섯 모두 풀어 보냄' },
+  hints: [
+    { text: '열쇠를 찬 짐꾼은 셈 밖이다(셈 목록 2단계부터 센다). 사냥개 · 근위로 넘어뜨리거나 물리치면, 가까운 포로 둘의 사슬이 풀린다.', done: (s) => MB3_KEYS.some((id) => !!s.flags?.[id]) },
+    { text: '벨류엔 마법사의 공격은 마법이다. 장막이 튕기고 — 삼키는 장막이면 마력이 된다.', done: () => false },
+  ],
+  progress: (s) => {
+    const free = MB3_CAPTIVES.filter((id) => !getUnit(s, id).tied).length;
+    return `풀린 포로 ${free} / 6 · 빠져나감 ${escapedOf(s, MB3_CAPTIVES)} · 마력 ${s.maou?.mana ?? 0} · ${turnsLeft(s, 9)}`;
+  },
+  challenges: [
+    { text: '여섯 모두', ok: (s) => escapedOf(s, MB3_CAPTIVES) === 6 },
+    { text: '7턴 안에', ok: (s) => s.round <= 7 },
+  ],
+  check: (s, when, c) => {
+    for (const k of MB3_KEYS.map((id) => getUnit(s, id))) {
+      if (s.flags?.[k.id] || !(k.down || k.gone)) continue;
+      s.flags = { ...s.flags, [k.id]: 1 };
+      const chained = MB3_CAPTIVES.map((id) => getUnit(s, id))
+        .filter((u) => onBoard(u) && u.tied)
+        .sort((a, b) => dist(a.pos, k.pos) - dist(b.pos, k.pos) || idx(s, a.pos) - idx(s, b.pos))
+        .slice(0, 2);
+      for (const p of chained) {
+        p.tied = 0;
+        c.emit({ t: 'text', at: { ...p.pos }, text: '사슬이 풀렸다', color: '#9fd68a' });
+      }
+    }
+    return convoy(s, c, when, MB3_CAPTIVES, 4, 9, true, {
+      title: '사슬이 끊겼다',
+      one: '풀려난 이들이 협곡을 빠져나갔다. 남은 사슬 소리가 오래 귀에 남았다.',
+      two: '여섯이 모두 협곡을 빠져나갔다. 맨 끝의 늙은 포로가 돌아서서, 왕이 선 쪽으로 오래 고개를 숙였다.',
+      lost: '포로 셋을 잃었다',
+      late: '9턴 안에 넷을 풀어 보내지 못했다. 처음부터 다시 해 보자.',
+    });
+  },
+};
+
+/**
+ * MB4 「눈 없는 것들의 국경」(mo11): 국경 요새의 마당. 눈 없는 것 여섯(베어도 일어선다)이 성문을 노린다.
+ * 뒤편의 실잡이를 물리치면 모두 잠든다. 8턴을 버텨도 이긴다. 성문(체력 6)이 부서지거나 마왕이 쓰러지면 진다.
+ */
+const MB4: MapDef = {
+  id: 'MB4',
+  name: '눈 없는 것들의 국경',
+  kind: 'breakthrough',
+  place: '마왕 4막 · 국경 요새',
+  backdrop: 'bg.border_fort',
+  bgm: 'battle',
+  objective: '실잡이를 물리치거나 8턴을 버틴다. 눈 없는 것은 쓰러져도 다시 일어난다. 성문(체력 6)이 부서지거나 마왕이 쓰러지면 진다',
+  rows: [
+    '####:#####', //
+    '#,,,::,,,#',
+    '#,O,::,O,#',
+    '#........#',
+    '#..#..#..#',
+    '#........#',
+    '#........#',
+    '##......##',
+    '###....###',
+  ],
+  units: (extra) => [
+    maouKing({ x: 6, y: 1 }, extra, 4),
+    gateUnit({ x: 4, y: 0 }, 6),
+    undeadFoe('u1', { x: 1, y: 5 }, { ai: { shape: 'melee', dmg: 1, targets: ['gate'] } }),
+    undeadFoe('u2', { x: 3, y: 5 }, { ai: { shape: 'melee', dmg: 1, targets: ['gate'] } }),
+    undeadFoe('u3', { x: 6, y: 5 }, { ai: { shape: 'melee', dmg: 1, targets: ['gate'] } }),
+    undeadFoe('u4', { x: 8, y: 5 }, { ai: { shape: 'melee', dmg: 1, targets: ['gate'] } }),
+    undeadFoe('u5', { x: 2, y: 6 }, { token: 'frost_spear', ai: { shape: 'lunge', dmg: 1, targets: ['gate'] } }),
+    undeadFoe('u6', { x: 7, y: 6 }, { ai: { shape: 'melee', dmg: 1, targets: ['gate'] } }),
+    // 실잡이: 버팀이 없다(꺾이지 않고, 체력으로만 쓰러진다). 뒤편에서 움직이지 않는다
+    foe({ id: 'threader', name: '실잡이', token: 'threader', color: '#b89ad8', pos: { x: 4, y: 8 }, hp: 6, move: 0, skills: [], ai: { shape: 'line', dmg: 1, magic: true } }),
+  ],
+  waves: [{ round: 3, units: [undeadFoe('u7', { x: 3, y: 8 }, { ai: { shape: 'melee', dmg: 1, targets: ['gate'] } }), undeadFoe('u8', { x: 6, y: 8 }, { ai: { shape: 'melee', dmg: 1, targets: ['gate'] } })] }],
+  ...maouCommon(4),
+  maxRounds: 8,
+  results: { 1: '8턴을 버팀', 2: '실잡이를 물리침' },
+  tokens: UNDEAD_TOKENS,
+  hints: [
+    { text: '눈 없는 것은 체력이 0이 되어도 다음 턴 다시 일어난다. 짓누르기로 넘어뜨려 성문 앞을 비우고, 소환수로 성문 어귀를 막자.', done: (s) => s.round >= 3 },
+    { text: '뒤편의 실잡이를 물리치면 눈 없는 것이 모두 잠든다. 와이번은 머리 위를 날아 넘는다. 어둠의 창은 5칸 안에 닿는다.', done: () => false },
+  ],
+  progress: (s) => `성문 ${getUnit(s, 'gate').hp} / ${getUnit(s, 'gate').maxHp} · 마력 ${s.maou?.mana ?? 0} · ${turnsLeft(s, 8)}`,
+  challenges: [
+    { text: '실잡이를 물리친다', ok: (s) => s.result?.code === 2 },
+    { text: '성문이 한 번도 상하지 않게', ok: (s) => getUnit(s, 'gate').hp === getUnit(s, 'gate').maxHp },
+  ],
+  check: (s, when, c) => {
+    if (getUnit(s, 'gate').gone) return lose('성문이 부서졌다', '눈 없는 것들이 요새 안으로 밀려들었다. 처음부터 다시 해 보자.');
+    const th = getUnit(s, 'threader');
+    if (th.gone) {
+      for (const e of s.units) if (isUndead(e) && onBoard(e)) goAway(c, e, 'rest');
+      return { win: true, code: 2, title: '실이 끊겼다', text: '실잡이가 쓰러지자, 마당의 것들이 한꺼번에 무릎을 꺾었다. 다시는 일어나지 않았다.' };
+    }
+    if (when === 'roundEnd' && s.round >= 8) return { win: true, code: 1, title: '날이 밝았다', text: '동이 트자 실잡이가 물러갔다. 눈 없는 것들이 그 뒤를 비틀비틀 따라갔다.' };
+    return null;
+  },
+};
+
+const MB5_ALL = ['d1', 'd2', 'd3', 'o1', 'o2', 'e1'];
+const mb5Folk = (extra: Record<string, number>): string[] => ((extra.demons ?? 0) === 1 ? MB5_ALL.slice(0, 3) : MB5_ALL);
+
+/**
+ * MB5 「문 앞의 행렬」(mo12, 큰 판): 모르한 외성 문 앞. 남쪽에서 온 피란 행렬을 문(초록 칸) 안으로.
+ * 동맹 기병 · 창병, 셈 밖의 회수반 짐꾼, 그리고 잿빛 칼을 쥔 소년병(셈 3단계 밖) — 그 칼에 다친 마왕은 최대 마력이 준다.
+ * extra.demons = 1 이면 「마족만 들여라」(마족 셋만, 둘 이상)
+ */
+const MB5: MapDef = {
+  id: 'MB5',
+  name: '문 앞의 행렬',
+  kind: 'breakthrough',
+  place: '마왕 4막 · 모르한 외성 문 앞',
+  backdrop: 'bg.morhan_gate',
+  bgm: 'battle',
+  objective: '행렬을 외성 문(초록 칸) 안으로 — 여섯이면 넷 이상, 마족만이면 둘 이상. 9턴. 마왕이 쓰러지면 진다',
+  rows: [
+    '####EEEE####', //
+    '#,,,,::,,,,#',
+    '#,O,,::,,O,#',
+    ',,,,,,,,,,,,',
+    ',,H,,,,,,H,,',
+    ',,,O,,,,O,,,',
+    ',,,,,,,,,,,,',
+    ',,,R,,,,R,,,',
+    ',,,,,,,,,,,,',
+    ',,,,,,,,,,,,',
+  ],
+  units: (extra) => {
+    const folk = mb5Folk(extra);
+    const all: UnitSpec[] = [
+      kept(extra, 'd1', '마족 변경민', 'refugee_elder', '#a08aa8', { x: 5, y: 7 }, 3),
+      kept(extra, 'd2', '마족 노인', 'refugee_old', '#b0a08a', { x: 6, y: 7 }, 2),
+      kept(extra, 'd3', '마족 아이', 'refugee_child', '#d8c08a', { x: 5, y: 8 }, 2),
+      kept(extra, 'o1', '오크 어미', 'orc_mother', '#988a6a', { x: 6, y: 8 }, 4),
+      kept(extra, 'o2', '오크 아이', 'orc_young', '#8a9a5b', { x: 4, y: 8 }, 2),
+      kept(extra, 'e1', '숲을 잃은 엘프', 'elf_elder', '#c9d8a8', { x: 7, y: 8 }, 3),
+    ];
+    return [
+      maouKing({ x: 8, y: 1 }, extra, 4),
+      ...all.filter((u) => folk.includes(u.id)),
+      mRider('r1', { x: 0, y: 6 }, folk),
+      mRider('r2', { x: 11, y: 6 }, folk),
+      mSpear('sp1', { x: 3, y: 9 }, folk),
+      mSpear('sp2', { x: 8, y: 9 }, folk),
+      mPorter('pt1', { x: 1, y: 9 }, '회수반 짐꾼', folk),
+      mPorter('pt2', { x: 10, y: 9 }, '회수반 짐꾼', folk),
+      foe({ id: 'ashboy', name: '잿빛 칼의 소년병', token: 'boy_soldier', color: '#9a9aa6', pos: { x: 6, y: 9 }, hp: 2, move: 3, skills: [], maxMorale: 2, weak: 3, scarring: true, ai: { shape: 'melee', dmg: 1, targets: ['maou'], only: true } }),
+    ];
+  },
+  waves: [{ round: 3, units: [mRider('r3', { x: 0, y: 3 }, MB5_ALL), mMage('m1', { x: 11, y: 8 })] }],
+  ...maouCommon(4),
+  maxRounds: 9,
+  results: { 1: '행렬이 문 안으로', 2: '행렬 모두 문 안으로' },
+  hints: [
+    { text: '기병은 빠르다(다섯 칸). 소환수로 행렬의 옆구리를 막자. 회수반 짐꾼은 셈 밖이다.', done: (s) => s.round >= 3 },
+    { text: '잿빛 칼을 쥔 소년병은 셈 밖(셈 3단계)이라 장막이 보지 못한다. 그 칼에 다치면 상처가 아물지 않고 최대 마력이 준다 — 소환수로 막아서자.', done: () => false },
+  ],
+  progress: (s) => {
+    const folk = MB5_ALL.filter((id) => s.units.some((u) => u.id === id));
+    const scar = s.maou?.scar ? ` · 아물지 않는 상처(최대 마력 ${s.maou.max})` : '';
+    return `문 안으로 ${escapedOf(s, folk)} / ${folk.length} · 마력 ${s.maou?.mana ?? 0}${scar} · ${turnsLeft(s, 9)}`;
+  },
+  challenges: [
+    { text: '행렬 모두', ok: (s) => s.result?.code === 2 },
+    { text: '잿빛 칼에 한 번도 다치지 않게', ok: (s) => !s.maou?.scar },
+  ],
+  check: (s, when, c) => {
+    const folk = MB5_ALL.filter((id) => s.units.some((u) => u.id === id));
+    const few = folk.length <= 3;
+    return convoy(s, c, when, folk, few ? 2 : 4, 9, true, {
+      title: '외성 문이 닫혔다',
+      one: '문 안으로 들어선 이들이 서로의 얼굴을 확인했다. 문 밖에 남은 이름들을, 성문 장교가 받아 적었다.',
+      two: '마지막 아이가 문턱을 넘자 성문이 내려앉았다. 문 밖에서는 말 울음소리만 오래 맴돌았다.',
+      lost: '행렬을 너무 많이 잃었다',
+      late: '9턴 안에 행렬을 문 안으로 들이지 못했다. 처음부터 다시 해 보자.',
+    });
+  },
+};
+
+/**
+ * MB6 「외성의 아침」(mo13, 5막, 큰 판): 모르한 외성. 동맹 선봉이 외성을 떠본다.
+ * 기사 둘 · 창병 · 벨류엔 마법사 셋 · 공성 망치(성문을 친다), 셈 밖의 짐꾼 · 징집병. 마법과 소환이 모두 열려 있다.
+ * 8턴을 버티거나 기사 둘과 망치를 꺾으면 이긴다. 성문(체력 6)이 부서지면 진다. 문이 상하지 않으면 결과 2.
+ */
+const MB6: MapDef = {
+  id: 'MB6',
+  name: '외성의 아침',
+  kind: 'breakthrough',
+  place: '마왕 5막 · 모르한 외성',
+  backdrop: 'bg.morhan_outer',
+  bgm: 'battle',
+  objective: '8턴을 버티거나 기사 둘과 공성 망치를 꺾는다. 성문(체력 6)이 부서지거나 마왕이 쓰러지면 진다',
+  rows: [
+    '#####:######', //
+    '#,,,,::,,,,#',
+    '#,O,,::,,O,#',
+    ',,,,,,,,,,,,',
+    ',,R,,,,,,R,,',
+    ',,,,,,,,,,,,',
+    ',,,,,,,,,,,,',
+    ',,,H,,,,H,,,',
+    ',,,,,,,,,,,,',
+    ',,,,,,,,,,,,',
+  ],
+  units: (extra) => [
+    maouKing({ x: 7, y: 1 }, extra, 5),
+    gateUnit({ x: 5, y: 0 }, 6),
+    foe({ id: 'ram', name: '공성 망치', token: 'ram', color: '#6a5040', pos: { x: 5, y: 8 }, hp: 8, move: 1, skills: [], armored: true, ai: { shape: 'melee', dmg: 2, targets: ['gate'], only: true } }),
+    mKnight('k1', { x: 3, y: 8 }),
+    mKnight('k2', { x: 8, y: 8 }),
+    mSpear('sp1', { x: 4, y: 7 }),
+    mSpear('sp2', { x: 7, y: 7 }),
+    mMage('m1', { x: 2, y: 9 }),
+    mMage('m2', { x: 6, y: 9 }),
+    mMage('m3', { x: 10, y: 9 }),
+    mPorter('pt1', { x: 5, y: 9 }, '망치를 끄는 짐꾼', ['gate']),
+    mConscript('c1', { x: 0, y: 6 }),
+    mConscript('c2', { x: 11, y: 6 }),
+  ],
+  waves: [{ round: 4, units: [mSoldier('s1', { x: 0, y: 4 }, 'lunge'), mSoldier('s2', { x: 11, y: 4 }, 'lunge')] }],
+  ...maouCommon(5),
+  maxRounds: 8,
+  results: { 1: '외성을 지킴', 2: '문이 상하지 않음' },
+  hints: [
+    { text: '공성 망치는 성문만 노린다. 성문 둘레가 장막 안이면 망치도 튕긴다. 갑옷 — 어둠의 창이 더 아프다.', done: (s) => !onBoard(getUnit(s, 'ram')) },
+    { text: '마법사의 공격은 마법이다. 삼키는 장막이면 튕긴 만큼 마력이 된다. 짐꾼 · 징집병은 셈 밖 — 소환수로.', done: () => false },
+  ],
+  progress: (s) => {
+    const k = ['k1', 'k2'].filter((id) => !onBoard(getUnit(s, id))).length;
+    return `성문 ${getUnit(s, 'gate').hp} / ${getUnit(s, 'gate').maxHp} · 꺾은 기사 ${k} / 2${onBoard(getUnit(s, 'ram')) ? '' : ' · 망치 꺾음'} · 마력 ${s.maou?.mana ?? 0} · ${turnsLeft(s, 8)}`;
+  },
+  challenges: [
+    { text: '기사 둘과 망치를 꺾는다', ok: (s) => ['k1', 'k2', 'ram'].every((id) => !onBoard(getUnit(s, id))) },
+    { text: '마왕이 한 번도 상하지 않게', ok: (s) => getUnit(s, 'maou').hp === getUnit(s, 'maou').maxHp },
+  ],
+  check: (s, when) => {
+    const gate = getUnit(s, 'gate');
+    if (gate.gone) return lose('성문이 부서졌다', '외성 문이 무너지고, 선봉의 깃발이 성 안으로 들어섰다. 처음부터 다시 해 보자.');
+    const whole = gate.hp === gate.maxHp;
+    const win = (title: string, text: string): BattleResult => ({ win: true, code: whole ? 2 : 1, title, text });
+    if (['k1', 'k2', 'ram'].every((id) => !onBoard(getUnit(s, id)))) return win('선봉이 물러났다', '기사들이 쓰러지고 망치가 멈추자, 선봉은 깃발을 거두었다. 외성 위로 검은 서리가 내려앉았다.');
+    if (when === 'roundEnd' && s.round >= 8) return win('아침이 왔다', '해가 오르자 선봉이 물러갔다. 외성의 문은 그대로 서 있었다.');
+    return null;
+  },
+};
+
 export const BATTLES: Record<string, MapDef> = {
   T01,
   B01,
@@ -3066,6 +3588,12 @@ export const BATTLES: Record<string, MapDef> = {
   EI1,
   H10,
   H11,
+  MB1,
+  MB2,
+  MB3,
+  MB4,
+  MB5,
+  MB6,
 };
 
 export function isBattleId(id: string): boolean {

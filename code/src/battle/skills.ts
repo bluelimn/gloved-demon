@@ -18,6 +18,7 @@ import {
   tokenBonus,
 } from './rules';
 import { PROPS, type BattleState, type Dir, type Pos, type Prop, type SkillId, type Unit } from './types';
+import { checkMaou, maouTargets, resolveMaou } from './maou';
 
 export interface SkillMeta {
   name: string;
@@ -32,6 +33,8 @@ export interface SkillMeta {
   second?: string;
   /** 필살기: 기세가 가득 찼을 때만 쓴다(컷인) */
   ult?: boolean;
+  /** 마력(소환 지휘전) */
+  cost?: number;
 }
 
 export const SKILLS: Record<SkillId, SkillMeta> = {
@@ -116,6 +119,20 @@ export const SKILLS: Record<SkillId, SkillMeta> = {
   bolt: { name: '빗장 비틀기', desc: '문 자리(금빛 칸)가 모두 막혔을 때, 2칸 안의 문에 붙어 수레와 짐 더미의 쇠 이음쇠를 맨손으로 비틀어 빗장을 건다. 문이 닫힌다.', glove: true },
   swing: { name: '문짝 돌려세우기', desc: '곁의 수레 · 통 · 헐거운 짐 더미의 무게중심을 들어, 3칸 안의 빈 문 자리(금빛 칸)로 돌려 앉힌다.', glove: true },
   haul: { name: '끌어내기', desc: '곁의, 진창에 빠진 동료를 잡아끈다. 다 끌어내면 다음 턴부터 움직인다.' },
+  // 마왕 루트 소환 지휘전(막별/마왕1-4막.md 6절). 소환은 행동을 쓰지 않는다(마력만큼 여러 번)
+  sm_guard: { name: '근위 정예', desc: '마력 3. 소환진이나 마왕 곁 빈칸에 근위 정예를 부른다(체력 4 · 이동 3 · 창 찌르기 2칸 피해 2). 부른 차례에는 움직이지 못한다.', free: true, cost: 3 },
+  sm_hound: { name: '그림자 사냥개', desc: '마력 2. 그림자 사냥개를 부른다(체력 2 · 이동 5 · 곁의 적을 물어 넘어뜨린다). 셈 밖의 약한 손을 쫓기 좋다.', free: true, cost: 2 },
+  sm_gargoyle: { name: '돌 가고일', desc: '마력 4. 돌 가고일을 부른다(체력 7 · 이동 2 · 곁의 적을 돌 주먹으로 1칸 밀쳐 넘어뜨린다). 길을 막아선다.', free: true, cost: 4 },
+  sm_wyvern: { name: '와이번', desc: '마력 5. 와이번을 부른다(체력 3 · 이동 5 · 벽 · 물 · 사람 위를 날아 넘는다 · 곁의 적에게 피해 2).', free: true, cost: 5 },
+  gravity: { name: '중력 짓누르기', desc: '마력 3. 4칸 안 3×3을 짓누른다. 그 안의 센 적은 모두 넘어지고 1 피해. 셈 밖의 약한 손은 비껴간다. 1턴 쉰다.', cooldown: 1, cost: 3 },
+  veil: { name: '어둠의 장막', desc: '마력 2. 이번 적 차례에 마왕 둘레 2칸에 떨어지는 센 적의 공격을 튕긴다(버팀이 다할 때까지). 셈 밖의 약한 손은 그냥 지나간다.', cost: 2 },
+  lance: { name: '어둠의 창', desc: '마력 2. 5칸 안의 센 적 하나에 피해 2(갑옷이면 4).', cost: 2 },
+  wardwall: { name: '결계 벽', desc: '마력 3. 4칸 안에 세 칸짜리 결계 벽을 세운다. 3턴 동안 센 적은 그 칸에 들어서지 못한다(약한 손은 지나간다).', cost: 3 },
+  shadow: { name: '그림자 사슬', desc: '마력 2. 4칸 안의 센 적 하나를 2턴 묶는다(이번 공격도 거둔다).', cost: 2 },
+  pike: { name: '창 찌르기', desc: '한 줄 2칸 안의 적에게 2 피해.' },
+  bite: { name: '물어 넘어뜨리기', desc: '곁의 적을 물어 넘어뜨린다. 1 피해.' },
+  smash: { name: '돌 주먹', desc: '곁의 적을 1칸 밀쳐 넘어뜨린다(부딪히면 1 피해).' },
+  swoop: { name: '내리꽂기', desc: '곁의 적에게 2 피해.' },
   'item.pickaxe': { name: '곡괭이', desc: '(주운 것, 한 번) 곁의 적을 걸어 넘어뜨리고 1 피해.' },
   'item.rope': { name: '밧줄', desc: '(주운 것, 한 번) 3칸 안 한 줄의 적을 1칸 끌어당기고 넘어뜨린다.' },
   'item.shovel': { name: '삽', desc: '(주운 것, 한 번) 곁의 적에게 흙을 끼얹어 이번 공격을 막는다.' },
@@ -263,6 +280,8 @@ export function checkSkill(s: BattleState, u: Unit, skill: SkillId): SkillCheck 
   if (skill === 'ring' && s.flags?.ring) return { ok: false, why: '반지는 판마다 한 번만' };
   if (skill === 'pry' && !s.flags?.seen) return { ok: false, why: '어느 돌인지 모른다 — 드위크가 돌담 곁에 서야 한다' };
   if (skill === 'bolt' && (s.flags?.phase ?? 1) < 2) return { ok: false, why: '아직 때가 아니다 — 창병 대오가 문 밖으로 나가야 한다' };
+  const maouWhy = checkMaou(s, skill);
+  if (maouWhy) return { ok: false, why: maouWhy };
   if (!targetsFor(s, u, skill).length) return { ok: false, why: '닿는 대상이 없다' };
   return { ok: true };
 }
@@ -475,6 +494,20 @@ export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
       }
       return T(out);
     }
+    case 'sm_guard':
+    case 'sm_hound':
+    case 'sm_gargoyle':
+    case 'sm_wyvern':
+    case 'gravity':
+    case 'veil':
+    case 'lance':
+    case 'wardwall':
+    case 'shadow':
+    case 'pike':
+    case 'bite':
+    case 'smash':
+    case 'swoop':
+      return T(maouTargets(s, u, skill));
   }
 }
 
@@ -968,10 +1001,26 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
       } else if (d !== null) pushUnit(c, foe, d, 1);
       break;
     }
+    case 'sm_guard':
+    case 'sm_hound':
+    case 'sm_gargoyle':
+    case 'sm_wyvern':
+    case 'gravity':
+    case 'veil':
+    case 'lance':
+    case 'wardwall':
+    case 'shadow':
+    case 'pike':
+    case 'bite':
+    case 'smash':
+    case 'swoop':
+      resolveMaou(c, u, skill, at);
+      break;
   }
 
-  if (meta.free) s.shoutUsed = true;
-  else {
+  if (meta.free) {
+    if (skill === 'shout') s.shoutUsed = true;
+  } else {
     u.acted = true;
     u.moved = true;
   }

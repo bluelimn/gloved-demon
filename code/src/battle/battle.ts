@@ -3,6 +3,7 @@ import { allies, dist, getUnit, isOpen, markAt, onBoard, posKey, reach, same } f
 import { applyEvent, executeEnemies, planEnemies, rollEvent, spawnItem, type EventRule, type ItemRule } from './enemy';
 import { Ctx, LUCK, pickUp, syncCarried, type Source } from './rules';
 import { checkSkill, isValidTarget, resolveSkill, SKILLS, skillsOf, targetsFor, type SkillCheck, type SkillMeta, type Target } from './skills';
+import { maouNewRound } from './maou';
 import {
   PROPS,
   type BattleKind,
@@ -11,6 +12,7 @@ import {
   type ChallengeCheck,
   type Difficulty,
   type Fx,
+  type MaouState,
   type Mark,
   type Pos,
   type PropKind,
@@ -64,10 +66,14 @@ export interface MapDef {
   hideIntents?: (extra: Record<string, number>) => number;
   /** 전공 증표 줄(오른쪽 판). 없으면 아서 외전의 「3개부터 일격 +1」 */
   tokenText?: string;
+  /** 소환 지휘전(마왕 루트): 처음 마력 · 셈 단계 · 장막 등. 대본에서 넘어온 값(결재 · 셈 목록)으로 정한다 */
+  maou?: (extra: Record<string, number>) => MaouState;
+  /** 판의 처음 표시값(예: 소리 난 칸 noiseX · noiseY — 처음부터 어딘가로 걷는 적) */
+  flags?: (extra: Record<string, number>) => Record<string, number>;
 }
 
 export type UnitSpec = Pick<Unit, 'id' | 'name' | 'side' | 'token' | 'color' | 'pos' | 'hp' | 'move' | 'skills'> &
-  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy' | 'moved' | 'acted' | 'fleeing' | 'untouchable' | 'gimmick' | 'tied' | 'bonus' | 'brittle' | 'undead' | 'hidden' | 'big'>> & {
+  Partial<Pick<Unit, 'ai' | 'maxMorale' | 'carryable' | 'vip' | 'item' | 'carriedBy' | 'moved' | 'acted' | 'fleeing' | 'untouchable' | 'gimmick' | 'tied' | 'bonus' | 'brittle' | 'undead' | 'hidden' | 'big' | 'weak' | 'summoned' | 'flier' | 'armored' | 'scarring' | 'lured'>> & {
     /** 처음 체력이 최대보다 낮다(다친 채로 시작) */
     maxHp?: number;
   };
@@ -124,6 +130,8 @@ export const LEGEND: Record<string, Cell> = {
   X: { terrain: 'ground', prop: 'frostcart' },
   Y: { terrain: 'ground', prop: 'crates' },
   g: { terrain: 'ground', prop: 'gravel' },
+  // 마왕 루트: O 소환진(보랏빛 원)
+  O: { terrain: 'stone', mark: 'circle' },
 };
 
 /** 이 판의 칸 글자들(대본 값에 따라 달라질 수 있다) */
@@ -161,7 +169,8 @@ export function createState(map: MapDef, opts: BattleOptions): BattleState {
     stones: [],
     downTurns: map.stayDown?.[opts.difficulty] ?? 1,
     hideIntentsUntil: map.hideIntents?.(opts.extra ?? {}) ?? 0,
-    flags: {},
+    flags: { ...(map.flags?.(opts.extra ?? {}) ?? {}) },
+    maou: map.maou?.(opts.extra ?? {}),
     stats: { maxChain: 0, allyDamage: 0, knockdowns: 0, fell: 0, slain: 0, spared: 0, cutFleeing: 0, undos: 0 },
     result: null,
     nextPropId: 1,
@@ -290,6 +299,12 @@ export class Battle {
     return allies(this.s).filter((u) => onBoard(u) && !u.acted && !u.tied && (u.move > 0 || u.skills.length > 0 || !!u.item));
   }
 
+  /** 행동을 쓰지 않는 기술(소환 등)을 지금 쓸 수 있나 — 행동한 뒤에도 고를 수 있다 */
+  hasFree(id: string): boolean {
+    const u = this.unit(id);
+    return u.side === 'ally' && onBoard(u) && skillsOf(u).some((sk) => SKILLS[sk].free && sk !== 'shout' && checkSkill(this.s, u, sk).ok);
+  }
+
   canMove(id: string): boolean {
     const u = this.unit(id);
     return this.s.phase === 'player' && u.side === 'ally' && onBoard(u) && !u.moved && !u.acted && !u.tied;
@@ -413,6 +428,7 @@ export class Battle {
       for (const k of Object.keys(u.cd) as SkillId[]) u.cd[k] = Math.max(0, (u.cd[k] ?? 0) - 1);
     }
     c.emit({ t: 'round', round: s.round });
+    maouNewRound(c);
     spawnItem(c, this.map.items);
     this.spawnWaves(c);
     planEnemies(c);
