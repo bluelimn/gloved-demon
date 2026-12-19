@@ -25,6 +25,8 @@ const PROP: Record<string, string> = {
   frostcart: '+X',
   crates: '+Y',
   gravel: '+g',
+  bar: '+I',
+  door: '+G',
 };
 
 /** 테스트 실패 메시지·조율용: 판을 글자로. 아군 = 이름 두 글자 대문자, 적 = 소문자(넘어지면 _), 예고 칸 = * */

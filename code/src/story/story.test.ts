@@ -442,11 +442,11 @@ describe.each([
     const expected: Record<RouteId, string[]> = {
       chail: [
         'arthur', 'baldric', 'bask', 'beno', 'berk', 'brandt', 'deserter', 'dorin', 'dwik', 'eiris', 'gr', 'grab', 'hag', 'hashan', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai',
-        'scattered', 'skal', 'soen', 'tobi', 'tun', 'twins', 'yan',
+        'scattered', 'skal', 'soen', 'ter', 'tobi', 'tun', 'twins', 'yan',
       ],
       arthur: ['kruk'],
       maou: ['bron', 'gara', 'joa', 'kardan', 'linden', 'ter', 'valen'],
-      hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern', 'isolde', 'maren', 'beno', 'karak', 'baldric'].sort(),
+      hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern', 'isolde', 'maren', 'beno', 'karak', 'baldric', 'teo', 'fin'].sort(),
       soen: [],
       kardan: ['bernhard'],
       gr: ['karak', 'urga'],
@@ -617,6 +617,32 @@ describe('차일 루트 대본', () => {
     expect(leftAfter({ push_dwik: 2, push_eiris: 2 })).toBe(2);
     expect(leftAfter({ push_dwik: 2, push_eiris: 2, push_sam: 2 })).toBe(3);
     expect(leftAfter({ push_sam: 2, seen_sam: true })).toBe(0);
+  });
+
+  it('5막: 아서를 두 번 밀어내면 77장에서 떠나고, 끝까지 따르면 소엔 곁에 두 번 있었어야 두 번째 물음이 온다(막별/5막.md 5절)', () => {
+    /** 67장부터 5막 끝까지. want 에 든 말이 있는 선택지를 고르고(없으면 첫째), 여정은 네 문을 차례로 */
+    const run = (want: string[]) => {
+      const r = new StoryRunner(ROUTES.chail.json);
+      r.story.ChoosePathString('ch67');
+      const road = ['elf', 'grove', 'dwarf', 'grove', 'water', 'grove', 'orc', 'north'];
+      for (let i = 0; i < 5000; i++) {
+        const b = r.next();
+        if (b.type === 'choices') {
+          const k = b.choices.findIndex((c) => want.some((w) => c.text.includes(w)));
+          r.choose(b.choices[Math.max(0, k)].index);
+        } else if (b.type === 'command' && b.name === 'journey') r.setVar(b.args[1], road.shift()!);
+        else if (b.type === 'command' && (b.name === 'minigame' || b.name === 'battle') && b.args[1]) r.setVar(b.args[1], 1);
+        else if (b.type === 'command' && (b.name === 'act_end' || b.name === 'ending')) return { end: String(b.args[0]), arthur: r.getVar('arthur_left') };
+        else if (b.type === 'end') break;
+      }
+      return null;
+    };
+    expect(run(['혼자 삼키죠', '왜 이제야'])?.arthur).toBe(true);
+    expect(run([])?.arthur).toBe(false);
+    expect(run(['아무것도 묻지', '먼저 잔다', '물러서 둔다'])?.end).toBe('king_hand');
+    expect(run(['곁에 앉는다', '아무것도 묻지', '놓는다'])?.end).toBe('king_hand');
+    const rescued = run(['곁에 앉는다', '아무것도 묻지', '손을 잡는다']);
+    expect(rescued?.end).not.toBe('king_hand');
   });
 });
 

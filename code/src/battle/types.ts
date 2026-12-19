@@ -43,7 +43,9 @@ export type PropKind =
   | 'wedge'
   | 'frostcart'
   | 'crates'
-  | 'gravel';
+  | 'gravel'
+  | 'bar'
+  | 'door';
 
 export interface PropDef {
   name: string;
@@ -84,6 +86,9 @@ export const PROPS: Record<PropKind, PropDef> = {
   frostcart: { name: '서리 낀 수레', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
   crates: { name: '궤짝 더미', hp: 99, lift: false, rolls: false, pushable: true, bridge: false },
   gravel: { name: '자갈 비탈', hp: 99, lift: false, rolls: false, pushable: true, bridge: false },
+  // 5막: 지하 수문의 굵은 빗장(B19, 장갑으로 비틀어 푼다) · 무쇠 문짝(B20, 들어서 방패로 세운다)
+  bar: { name: '굵은 빗장', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  door: { name: '무쇠 문짝', hp: 4, lift: true, rolls: false, pushable: true, bridge: true },
 };
 
 export interface Prop {
@@ -155,6 +160,9 @@ export type SkillId =
   | 'bolt'
   | 'swing'
   | 'haul'
+  // 5막: 빗장 풀기(B19) · 사슬 풀기(B20, 성문 도르래)
+  | 'unbar'
+  | 'winch'
   // 마왕 루트 소환 지휘전(막별/마왕1-4막.md 6절): 소환(행동을 쓰지 않음) · 마법 · 소환수의 손
   | 'sm_guard'
   | 'sm_hound'
@@ -414,6 +422,8 @@ export interface MaouState {
   cap: number;
   /** 지금까지 불러낸 수(이름 붙이기) */
   summoned: number;
+  /** 장막을 친 쪽. enemy 면 마왕이 적 쪽이다(용사 5막 H12 마족의 망루): 결계 벽이 아군을 막고, 셈 밖의 아군(신병)은 지나간다 */
+  owner?: 'ally' | 'enemy';
 }
 
 /** 한 행동이나 한 턴이 일으킨 일들. 화면은 이 순서대로 움직임을 그린다. */

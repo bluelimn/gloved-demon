@@ -485,7 +485,46 @@ const J66: JourneyMap = {
   ],
 };
 
-export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17, JH02, J24, J32, J40, JH06, J52, J66 };
+/** 차일 69장 「흩어진 문들」(막별/5막.md 3절): 검은 숲의 갈림길에서 네 종족의 문을 모두 두드린 뒤(순서는 마음대로) 북으로 꺾는 길. 사건 카드 없음 */
+const J69: JourneyMap = {
+  id: 'J69',
+  name: '흩어진 문들',
+  chapter: 'ch69',
+  bgm: 'journey',
+  start: 'grove',
+  party: SIX,
+  nodes: link({
+    grove: { name: '검은 숲의 갈림길', x: 560, y: 260, type: 'start', desc: '쓰러진 경계석이 하나 더. 길이 넷으로 갈라진다.', links: ['elf', 'dwarf', 'water', 'orc'] },
+    elf: { name: '엘프의 숲', x: 260, y: 110, type: 'talk', desc: '나무 위의 마을. 가지 사이에서 원로가 내려다본다.', links: [] },
+    dwarf: { name: '드워프의 산', x: 260, y: 420, type: 'talk', desc: '붉은 지하 도시. 모루 앞의 족장은 망치를 내려놓지 않는다.', links: [] },
+    water: { name: '가장 깊은 물', x: 860, y: 110, type: 'story', desc: '집도 길도 없는 물의 땅. 가장 오래된 정령이 산다.', links: ['north'] },
+    orc: { name: '야만이라 불린 이들의 돌산', x: 860, y: 420, type: 'story', desc: '불탄 마을과 갱도. 살아남은 이들이 모여 있다.', links: ['north'] },
+    north: {
+      name: '북으로 꺾는 길',
+      x: 1070,
+      y: 260,
+      type: 'end',
+      desc: '네 문을 지나온 뒤, 북으로. 그 아래 산 전체가 하나의 성이다.',
+      links: [],
+      requires: ['elf', 'dwarf', 'water', 'orc'],
+      lockText: '네 문을 모두 두드려야 한다.',
+    },
+  }),
+  forest: [
+    [400, 250, 80],
+    [140, 260, 60],
+    [700, 470, 60],
+  ],
+  streams: [
+    [
+      [700, 20],
+      [760, 260],
+      [700, 520],
+    ],
+  ],
+};
+
+export const JOURNEYS: Record<string, JourneyMap> = { J07, J11, J15, J17, JH02, J24, J32, J40, JH06, J52, J66, J69 };
 
 /** 지금 노드에서 갈 수 있는 곳(들른 곳에 따라 잠긴 곳은 locked) */
 export function neighbors(map: JourneyMap, at: string, visited: string[]): Array<{ id: string; locked: boolean }> {

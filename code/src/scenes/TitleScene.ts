@@ -245,6 +245,11 @@ export class TitleScene extends Phaser.Scene {
       [`SM1 「${BATTLES.SM1.name}」`, `샘 외전 · 업고 돌아가기  ${record('SM1')}`, [['시작', 'Battle', { id: 'SM1', from: 'practice' }]]],
       [`DW1 「${BATTLES.DW1.name}」`, `드위크 외전 · 광맥 읽기  ${record('DW1')}`, [['시작', 'Battle', { id: 'DW1', from: 'practice' }]]],
       [`EI1 「${BATTLES.EI1.name}」`, `에이리스 외전 · 늪 빠져나가기  ${record('EI1')}`, [['시작', 'Battle', { id: 'EI1', from: 'practice' }]]],
+      // 5막(M7): 차일 · 용사
+      [`B19 「${BATTLES.B19.name}」`, `77장 · 퍼즐(차오르는 물 · 빗장 셋)  ${record('B19')}`, (['샘과', '혼자'] as const).map((label, n): Go => [label, 'Battle', { id: 'B19', from: 'practice', extra: { sam: 1 - n } }])],
+      [`B20 「${BATTLES.B20.name}」`, `79장 · 큰 판(죽이지 않는 탈출)  ${record('B20')}`, [['시작', 'Battle', { id: 'B20', from: 'practice', extra: { skill: 1 } }]]],
+      [`H12 「${BATTLES.H12.name}」`, `용사 18장 · 마족의 장막  ${record('H12')}`, [['시작', 'Battle', { id: 'H12', from: 'practice', extra: { lv: 6, sk: 0 } }]]],
+      [`H13 「${BATTLES.H13.name}」`, `용사 20장 · 신병을 계단으로  ${record('H13')}`, [['시작', 'Battle', { id: 'H13', from: 'practice', extra: { lv: 6, sk: 0 } }]]],
       // 마왕 루트(M7): 소환 지휘전 · 통치 결재
       ['통치 결재 C1 ~ C4', '마왕 루트 · 청원 셋을 결재(나라의 저울)', (['C1', 'C2', 'C3', 'C4'] as const).map((id): Go => [id, 'Council', { id, from: 'practice' }])],
       [`MB1 「${BATTLES.MB1.name}」`, `마왕 1막 · 첫 소환 지휘전  ${record('MB1')}`, [['시작', 'Battle', { id: 'MB1', from: 'practice' }]]],

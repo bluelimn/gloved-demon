@@ -62,6 +62,8 @@ export const PROP_ART: Partial<Record<PropKind, { key: string; scale: number }>>
   // 4막(소품 묶음 PR06)
   wedge: { key: 'prop.wedge', scale: 0.9 },
   frostcart: { key: 'prop.frostcart', scale: 1.1 },
+  // 5막(소품 묶음 PR07)
+  door: { key: 'prop.iron_door', scale: 1 },
 };
 
 export const ITEM_ART: Partial<Record<ItemKind, string>> = { pickaxe: 'prop.pickaxe', rope: 'prop.rope' };
@@ -184,6 +186,47 @@ export function propPlaceholder(scene: Phaser.Scene, kind: PropKind): string {
         ctx.strokeStyle = '#5e5648';
         ctx.lineWidth = 4;
         ctx.strokeRect(8, 30, 112, 80);
+        break;
+      case 'bar':
+        // 굵은 빗장(5막): 돌 받침 둘 사이를 가로지른 무쇠 막대
+        ctx.fillStyle = '#7a746c';
+        ctx.fillRect(6, 40, 26, 56);
+        ctx.fillRect(96, 40, 26, 56);
+        ctx.fillStyle = '#3a3d42';
+        ctx.fillRect(12, 54, 104, 26);
+        ctx.fillStyle = '#6f757d';
+        ctx.fillRect(12, 54, 104, 6);
+        ctx.fillStyle = '#7a4a2a';
+        for (let i = 0; i < 5; i++) ctx.fillRect(30 + rnd() * 64, 62 + rnd() * 12, 5, 4);
+        ctx.fillStyle = '#a7adb5';
+        for (const x of [19, 109]) {
+          ctx.beginPath();
+          ctx.arc(x, 67, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      case 'door':
+        // 무쇠 문짝(5막): 쇠 띠를 두른 두꺼운 널문과 고리
+        ctx.fillStyle = '#4e3b29';
+        ctx.fillRect(22, 10, 84, 108);
+        ctx.strokeStyle = '#2f2318';
+        ctx.lineWidth = 4;
+        for (const x of [43, 64, 85]) {
+          ctx.beginPath();
+          ctx.moveTo(x, 12);
+          ctx.lineTo(x, 116);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#55595f';
+        ctx.fillRect(18, 24, 92, 12);
+        ctx.fillRect(18, 92, 92, 12);
+        ctx.fillStyle = '#a7adb5';
+        for (const y of [30, 98]) for (const x of [26, 50, 78, 102]) ctx.fillRect(x - 2, y - 2, 5, 5);
+        ctx.strokeStyle = '#a7adb5';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(90, 64, 8, 0, Math.PI * 2);
+        ctx.stroke();
         break;
       default:
         blob(64, 64, 44, 34, '#6b5440');

@@ -63,6 +63,16 @@ INCLUDE act4/ch66.ink
 INCLUDE act4/ch66b.ink
 INCLUDE act4/tally.ink
 INCLUDE act4/endings.ink
+INCLUDE act5/ch67.ink
+INCLUDE act5/ch69.ink
+INCLUDE act5/ch73.ink
+INCLUDE act5/ch75.ink
+INCLUDE act5/ch77.ink
+INCLUDE act5/ch77b.ink
+INCLUDE act5/ch77c.ink
+INCLUDE act5/ch79.ink
+INCLUDE act5/tally.ink
+INCLUDE act5/endings.ink
 
 VAR hand = 0
 VAR king = 0
@@ -305,6 +315,37 @@ VAR glove4 = 0
 // 4막 결산(act4/tally.ink): act4_gather · act4_pour · act4_count · act4_work
 VAR act4 = ""
 
+// ───────── 5막 「왕이 아닌 손」(설계서 막별/5막.md) ─────────
+// 5막 결산(act5/tally.ink)은 5막에서 움직인 손 · 왕만 본다(hand5 · king5 → h5 · k5, k5 는 2에서 멈춘다). 5막 대본은 앞 막의 변수 중 left · arthur_away 만 읽는다.
+VAR h5 = 0
+VAR k5 = 0
+// 5막에서 소엔 곁에 있은 수(2에서 멈춘다) — ch77c 의 두 번째 물음(소엔의 물빛이 닿는가)
+VAR soen5 = 0
+// 아서를 밀어낸 수(67 · 75장, 2에서 멈춘다). 두 번이면 77장에서 아서가 떠난다(arthur_left, 6막 83장에서 부를 수 있다)
+VAR push_arthur = 0
+VAR arthur_left = false
+// 다른 눈: 마왕 13장(seen_mo13 → 73장 도르래의 검은 서리) · 마왕 6장(seen_mo06 → 79장 쪽문의 늙은 마족)
+VAR seen_mo13 = false
+VAR seen_mo06 = false
+// 73장 얼어붙은 도르래(제한 시간): 1 = 결대로 바로잡음 · 0 = 사슬째 잡아당김
+VAR pulley = 0
+// 여정 지도 J69 · 들른 문(0 · 1)
+VAR j69 = "grove"
+VAR v69_elf = 0
+VAR v69_dwarf = 0
+VAR v69_water = 0
+VAR v69_orc = 0
+// 큰 선택 C6(77장: 1 = 혼자는 아니에요 · 2 = 옥좌 앞에서 → ch77b · 3 = 아무것도 묻지 않겠어요 → ch77c) · ch77c 두 번째 물음(1 = 손을 잡는다 · 2 = 놓는다 → 이른 엔딩)
+VAR c6 = 0
+VAR c6b = 0
+// B19 에 샘이 함께 있나(4막에서 떠났거나 홀로 갔으면 0) · B20 을 옥좌 앞에서 시작하나(ch77b)
+VAR sam_here = 1
+VAR throne77 = 0
+// 전투 결과
+VAR b19 = 0
+VAR b20 = 0
+// 5막 결산(act5/tally.ink): act5_link · act5_close · act5_back · act5_name
+VAR act5 = ""
 -> ch01
 
 === function hand_up(n)
@@ -352,6 +393,15 @@ VAR act4 = ""
 === function push_eiris_away()
 ~ push_eiris = MIN(push_eiris + 1, 2)
 ~ bond_eiris -= 1
+
+
+=== function hand5(n)
+~ hand += n
+~ h5 += n
+
+=== function king5(n)
+~ king += n
+~ k5 = MIN(k5 + n, 2)
 
 // 비트 합 m 에 b 가 들어 있나(막간의 고른 할 일)
 === function has_bit(m, b)

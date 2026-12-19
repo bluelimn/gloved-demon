@@ -77,7 +77,8 @@ export const enemies = (s: BattleState): Unit[] => s.units.filter((u) => u.side 
 
 /** 셈하는 결계(마왕 루트): 마왕이 위협으로 센 적인가. 셈 밖의 약한 손(weak)은 셈 목록 단계가 그 단계에 닿아야 센다 */
 export function counted(s: BattleState, u: Unit): boolean {
-  return u.side === 'enemy' && (!u.weak || (s.maou?.sem ?? 0) >= u.weak);
+  const foe = s.maou?.owner === 'enemy' ? 'ally' : 'enemy';
+  return u.side === foe && (!u.weak || (s.maou?.sem ?? 0) >= u.weak);
 }
 
 /** 결계 벽 칸(센 적이 들어서지 못한다) */

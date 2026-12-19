@@ -44,6 +44,11 @@
     "sha": "6ae1b7e924291bfe",
     "since": "2026-12-17"
   },
+  "bg.zaflan_far": {
+    "file": "bg.zaflan_far.png",
+    "sha": "18f734a5d0853fab",
+    "since": "2026-12-19"
+  },
   "cg.arthur_p1": {
     "file": "cg.arthur_p1.png",
     "sha": "b124f3890b4712f6",
@@ -104,10 +109,20 @@
     "sha": "55f5cd8598ee0bd3",
     "since": "2026-12-18"
   },
+  "cg.ch14b": {
+    "file": "cg.ch14b.png",
+    "sha": "afe37c3168655e1e",
+    "since": "2026-12-19"
+  },
   "cg.ch16": {
     "file": "cg.ch16.png",
     "sha": "b537f1e59013b78b",
     "since": "2026-12-18"
+  },
+  "cg.ch16b": {
+    "file": "cg.ch16b.png",
+    "sha": "a7d1ae234141d951",
+    "since": "2026-12-19"
   },
   "cg.maou_p1": {
     "file": "cg.maou_p1.png",
@@ -234,6 +249,11 @@
     "sha": "05e1ab5a7fcf1393",
     "since": "2026-12-17"
   },
+  "portrait.hess.base": {
+    "file": "portrait.hess.base.png",
+    "sha": "cf1c4497dde18952",
+    "since": "2026-12-19"
+  },
   "portrait.kardan.base": {
     "file": "portrait.kardan.base.png",
     "sha": "db77d2f4c6baaa02",
@@ -249,6 +269,26 @@
     "sha": "f02b58e638688d04",
     "since": "2026-12-17"
   },
+  "portrait.luka.anger": {
+    "file": "portrait.luka.anger.png",
+    "sha": "fc836e7b256f4e69",
+    "since": "2026-12-19"
+  },
+  "portrait.luka.base": {
+    "file": "portrait.luka.base.png",
+    "sha": "fc1b0bce6d93c7f0",
+    "since": "2026-12-19"
+  },
+  "portrait.luka.resolve": {
+    "file": "portrait.luka.resolve.png",
+    "sha": "e9f1f02618466f5e",
+    "since": "2026-12-19"
+  },
+  "portrait.luka.shaken": {
+    "file": "portrait.luka.shaken.png",
+    "sha": "c4e3817d13861fde",
+    "since": "2026-12-19"
+  },
   "portrait.maou.base": {
     "file": "portrait.maou.base.png",
     "sha": "0e32e6e2c96d53ff",
@@ -263,6 +303,11 @@
     "file": "portrait.maou.gentle.png",
     "sha": "773f28fd34e408fb",
     "since": "2026-12-17"
+  },
+  "portrait.odel.base": {
+    "file": "portrait.odel.base.png",
+    "sha": "e4ad5b6d4c022ccc",
+    "since": "2026-12-19"
   },
   "portrait.pei.base": {
     "file": "portrait.pei.base.png",
@@ -373,6 +418,16 @@
     "file": "ref.eiris.png",
     "sha": "b802c39120e5c613",
     "since": "2026-12-17"
+  },
+  "ref.hess_odel": {
+    "file": "ref.hess_odel.png",
+    "sha": "54583903db8844a2",
+    "since": "2026-12-19"
+  },
+  "ref.luka": {
+    "file": "ref.luka.png",
+    "sha": "19829deac425573c",
+    "since": "2026-12-19"
   },
   "ref.maou": {
     "file": "ref.maou.png",

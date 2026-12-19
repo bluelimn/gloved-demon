@@ -23,6 +23,11 @@ INCLUDE act4/h14.ink
 INCLUDE act4/h15.ink
 INCLUDE act4/h16.ink
 INCLUDE act4/tally.ink
+INCLUDE act5/h17.ink
+INCLUDE act5/h18.ink
+INCLUDE act5/h19.ink
+INCLUDE act5/h20.ink
+INCLUDE act5/tally.ink
 
 VAR hand = 0
 VAR king = 0
@@ -128,6 +133,17 @@ VAR hb11 = 0
 // 4막 결산(act4/tally.ink): hact4_ash · hact4_buried · hact4_gears · hact4_front
 VAR hact4 = ""
 
+// ── 5막 「방벽」(막별/용사5막.md) ──
+// 5막 결산은 5막에서 움직인 손 · 왕만 본다(hand_a5 · king_a5). 5막 대본은 앞 막의 변수 중 isolde_in · h_ash 만 읽는다
+VAR ha5 = 0
+VAR ka5 = 0
+// 큰 선택 HC6 「언데드와 나란히 설까」(19장): 1 = 명을 따른다 · 2 = 전출을 청한다 · 3 = 이름을 장부에 적는다
+VAR hc6 = 0
+// 전투 결과(battle/maps.ts H12 · H13). H12 는 2 = 핀이 장막 안까지, H13 은 1 + 다치지 않은 신병 수
+VAR hb12 = 0
+VAR hb13 = 0
+// 5막 결산(act5/tally.ink): hact5_dead · hact5_brothers · hact5_count · hact5_wall
+VAR hact5 = ""
 -> h01
 
 === function hand_a2(n) ===
@@ -154,6 +170,14 @@ VAR hact4 = ""
 === function king_a4(n) ===
 ~ king += n
 ~ ka4 = MIN(ka4 + n, 2)
+
+=== function hand_a5(n) ===
+~ hand += n
+~ ha5 += n
+
+=== function king_a5(n) ===
+~ king += n
+~ ka5 = MIN(ka5 + n, 2)
 
 // 2막부터 증표를 더하거나 뺀다(h_tokens 는 막사가 레벨로 정산한다)
 === function token(n) ===

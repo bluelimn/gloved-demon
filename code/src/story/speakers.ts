@@ -118,6 +118,17 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   브론: { id: 'bron', color: '#b8643f' },
   가라: { id: 'gara', color: '#7d8f5a' },
   요아: { id: 'joa', color: '#b0a080' },
+  // 차일 5막(막별/5막.md 8절): 흩어진 이들의 어른 · 보관소의 늙은 관리인(마왕 루트의 엘름) · 쪽문의 늙은 마족(테르) — 이름보다 뒤에 둔다
+  '드워프 족장': { id: 'dwarf_chief', color: '#b8643f' },
+  '오래된 정령': { id: 'oldest_spirit', color: '#9fd0e8' },
+  '돌산의 노인': { id: 'orc_elder', color: '#8a8a5a' },
+  '늙은 관리인': { id: 'elm', color: '#a8a090', demon: true },
+  '늙은 마족': { id: 'ter', color: '#9a8a78', demon: true },
+  // 용사 5막(막별/용사5막.md 8절)
+  테오: { id: 'teo', color: '#a8b0b8' },
+  핀: { id: 'fin', color: '#c8c0a8' },
+  신병: { id: 'recruit', color: '#a8a090' },
+  '방벽 감독': { id: 'wall_overseer', color: '#8a8a80' },
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */
@@ -128,7 +139,7 @@ const EXTRAS = [
   // 4막 · 외전 셋 · 용사 4막
   '늙은 오크', '파수꾼', '초병', '창병', '기병', '감독', '아내', '전선 서기', '회수반', '숲을 잃은 엘프', '홀로 남은 정령', '호빗 하인',
   // 마왕 루트
-  '아이들', '늙은 포로', '수비대장', '근위병', '징집병',
+  '아이들', '늙은 포로', '수비대장', '근위병', '징집병', '관료',
 ];
 
 export function speakerByName(name: string): Speaker | null {

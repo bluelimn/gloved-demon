@@ -49,6 +49,11 @@
       "w": 1536,
       "h": 922
     },
+    "bg.zaflan_far": {
+      "file": "bg/bg.zaflan_far.webp",
+      "w": 1536,
+      "h": 922
+    },
     "cg.arthur_p1": {
       "file": "cg/cg.arthur_p1.webp",
       "w": 1536,
@@ -144,8 +149,18 @@
       "w": 1536,
       "h": 922
     },
+    "cg.ch14b": {
+      "file": "cg/cg.ch14b.webp",
+      "w": 1536,
+      "h": 922
+    },
     "cg.ch16": {
       "file": "cg/cg.ch16.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.ch16b": {
+      "file": "cg/cg.ch16b.webp",
       "w": 1536,
       "h": 922
     },
@@ -263,6 +278,41 @@
       "file": "cg/cg.ch66.webp",
       "w": 1280,
       "h": 768
+    },
+    "cg.ch69": {
+      "file": "cg/cg.ch69.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch69b": {
+      "file": "cg/cg.ch69b.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch73": {
+      "file": "cg/cg.ch73.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch73b": {
+      "file": "cg/cg.ch73b.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch75": {
+      "file": "cg/cg.ch75.webp",
+      "w": 1024,
+      "h": 614
+    },
+    "cg.ch77": {
+      "file": "cg/cg.ch77.webp",
+      "w": 1086,
+      "h": 652
+    },
+    "cg.ch79": {
+      "file": "cg/cg.ch79.webp",
+      "w": 1122,
+      "h": 673
     },
     "cg.maou_p1": {
       "file": "cg/cg.maou_p1.webp",
@@ -499,6 +549,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.hess.base": {
+      "file": "portrait/portrait.hess.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.innkeeper.base": {
       "file": "portrait/portrait.innkeeper.base.webp",
       "w": 800,
@@ -519,6 +574,26 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.luka.anger": {
+      "file": "portrait/portrait.luka.anger.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.luka.base": {
+      "file": "portrait/portrait.luka.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.luka.resolve": {
+      "file": "portrait/portrait.luka.resolve.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.luka.shaken": {
+      "file": "portrait/portrait.luka.shaken.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.maou.base": {
       "file": "portrait/portrait.maou.base.webp",
       "w": 800,
@@ -531,6 +606,11 @@
     },
     "portrait.maou.gentle": {
       "file": "portrait/portrait.maou.gentle.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.odel.base": {
+      "file": "portrait/portrait.odel.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -864,6 +944,11 @@
       "w": 256,
       "h": 256
     },
+    "token.hess": {
+      "file": "token/token.hess.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.innkeeper": {
       "file": "token/token.innkeeper.webp",
       "w": 256,
@@ -884,8 +969,18 @@
       "w": 256,
       "h": 256
     },
+    "token.luka": {
+      "file": "token/token.luka.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.maou": {
       "file": "token/token.maou.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.odel": {
+      "file": "token/token.odel.webp",
       "w": 256,
       "h": 256
     },

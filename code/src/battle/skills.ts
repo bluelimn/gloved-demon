@@ -119,6 +119,9 @@ export const SKILLS: Record<SkillId, SkillMeta> = {
   bolt: { name: '빗장 비틀기', desc: '문 자리(금빛 칸)가 모두 막혔을 때, 2칸 안의 문에 붙어 수레와 짐 더미의 쇠 이음쇠를 맨손으로 비틀어 빗장을 건다. 문이 닫힌다.', glove: true },
   swing: { name: '문짝 돌려세우기', desc: '곁의 수레 · 통 · 헐거운 짐 더미의 무게중심을 들어, 3칸 안의 빈 문 자리(금빛 칸)로 돌려 앉힌다.', glove: true },
   haul: { name: '끌어내기', desc: '곁의, 진창에 빠진 동료를 잡아끈다. 다 끌어내면 다음 턴부터 움직인다.' },
+  // 5막(막별/5막.md 7절)
+  unbar: { name: '빗장 풀기', desc: '곁의 굵은 빗장을 장갑으로 비틀어 뺀다. 빗장 셋이 다 빠지면 수문이 젖혀지고 물이 옛 물길로 빠진다.', glove: true },
+  winch: { name: '사슬 풀기', desc: '곁의 성문 도르래의 사슬을 거꾸로 감아 푼다. 닫힌 성문이 올라간다.', glove: true },
   // 마왕 루트 소환 지휘전(막별/마왕1-4막.md 6절). 소환은 행동을 쓰지 않는다(마력만큼 여러 번)
   sm_guard: { name: '근위 정예', desc: '마력 3. 소환진이나 마왕 곁 빈칸에 근위 정예를 부른다(체력 4 · 이동 3 · 창 찌르기 2칸 피해 2). 부른 차례에는 움직이지 못한다.', free: true, cost: 3 },
   sm_hound: { name: '그림자 사냥개', desc: '마력 2. 그림자 사냥개를 부른다(체력 2 · 이동 5 · 곁의 적을 물어 넘어뜨린다). 셈 밖의 약한 손을 쫓기 좋다.', free: true, cost: 2 },
@@ -453,6 +456,10 @@ export function targetsFor(s: BattleState, u: Unit, skill: SkillId): Target[] {
       return T(adjacent(s, here).filter((q) => SWINGS.has(propAt(s, q)?.kind ?? '') && !!swingSpot(s, q)));
     case 'haul':
       return T(adjacent(s, here).filter((q) => (unitAt(s, q)?.tied ?? 0) > 0 && unitAt(s, q)?.side === 'ally'));
+    case 'unbar':
+      return T(adjacent(s, here).filter((q) => propAt(s, q)?.kind === 'bar'));
+    case 'winch':
+      return s.flags?.gate ? [] : T(adjacent(s, here).filter((q) => propAt(s, q)?.kind === 'pulley'));
     case 'item.shovel':
       return T(adjacent(s, here).filter((q) => {
         const e = enemyAt(s, q);
@@ -901,6 +908,22 @@ export function resolveSkill(c: Ctx, u: Unit, skill: SkillId, at: Pos, to?: Pos)
         a.moved = true;
         a.acted = true;
       }
+      break;
+    }
+    case 'unbar': {
+      // 원작 78장: 닫으라는 수문의 빗장을 풀어 젖힌다
+      const o = propAt(s, at);
+      if (o?.kind !== 'bar') break;
+      s.props = s.props.filter((p) => p.id !== o.id);
+      s.flags = { ...s.flags, bars: (s.flags?.bars ?? 0) + 1 };
+      c.emit({ t: 'breakProp', prop: o.id, at: { ...at } });
+      c.emit({ t: 'text', at: { ...at }, text: '빗장이 빠졌다', color: '#f0c56c' });
+      break;
+    }
+    case 'winch': {
+      // 원작 79장: 성문의 사슬을 거꾸로 풀어 문을 올린다
+      s.flags = { ...s.flags, gate: 1 };
+      c.emit({ t: 'text', at: { ...at }, text: '사슬이 풀린다 — 성문이 오른다', color: '#f0c56c' });
       break;
     }
     case 'sword': {

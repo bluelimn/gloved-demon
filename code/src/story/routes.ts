@@ -28,13 +28,13 @@ export interface RouteDef {
 }
 
 export const ROUTES: Record<RouteId, RouteDef> = {
-  chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」 · 2막 「다섯의 그림자」 · 3막 「강해지는 길」 · 4막 「더 큰 손」' },
+  chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」 · 2막 「다섯의 그림자」 · 3막 「강해지는 길」 · 4막 「더 큰 손」 · 5막 「왕이 아닌 손」' },
   // 아서는 외전(결정 2026-12-12): 차일 일행과 만나기 전의 이야기. 인간 본편 주인공은 새 용사(설계서 3.2)
   arthur: { id: 'arthur', name: '아서', protagonist: 'arthur', json: arthurJson, first: 'arthur_p', span: '아서 외전 「첫 증표」', side: true },
   // 마왕 본편(설계/마왕루트_뼈대.md): 프롤로그는 결산이 붙은 막, 지금 시대 1 ~ 5막(M7). 6막은 M8
   maou: { id: 'maou', name: '마왕', protagonist: 'maou', json: maouJson, first: 'maou_p1', span: '프롤로그 「왕이 홀로 선 밤」 · 1막 「변경의 노래」 · 2막 「북쪽 문」 · 3막 「사슬의 광장」 · 4막 「흩어진 이들」 · 5막 「거울」' },
   // 인간 본편(설계서 3.2 ②, 막별/용사1막.md): 1막 습격 파티의 막내. 이야기 위에 얹는 전술 RPG(6.14)
-  hero: { id: 'hero', name: '루카', protagonist: 'luka', json: heroJson, first: 'h01', span: '용사 1막 「막내」 · 2막 「증표의 값」 · 3막 「세 나라의 저울」 · 4막 「톱니바퀴」' },
+  hero: { id: 'hero', name: '루카', protagonist: 'luka', json: heroJson, first: 'h01', span: '용사 1막 「막내」 · 2막 「증표의 값」 · 3막 「세 나라의 저울」 · 4막 「톱니바퀴」 · 5막 「방벽」' },
   // 외전 둘(막별/3막전반.md 6 · 7절): 소엔은 차일 1막을 끝내면, 카르단은 본편 20장을 끝내면 이름의 벽 아래 줄에 새겨진다
   soen: { id: 'soen', name: '소엔', protagonist: 'soen', json: soenJson, first: 'soen_s1', span: '소엔 외전 「흐름을 거스르는 것」', side: true },
   kardan: { id: 'kardan', name: '카르단', protagonist: 'kardan', json: kardanJson, first: 'kardan_k1', span: '카르단 외전 「사슬」', side: true },
@@ -70,6 +70,9 @@ export const SHELF_VARS: Record<RouteId, Array<{ name: string; cleared: string }
     { name: 'seen_eiris', cleared: 'eiris_e2' },
     { name: 'seen_h14', cleared: 'h14' },
     { name: 'seen_h16', cleared: 'h16' },
+    // M7: 마왕 13장 · 마왕 6장(막별/5막.md 10절)
+    { name: 'seen_mo13', cleared: 'mo13' },
+    { name: 'seen_mo06', cleared: 'mo06' },
   ],
   arthur: [],
   // 차일 77장을 본 사람만: 그 아이가 명부 앞에서 무엇을 중얼거렸는지(막별/5막.md 10절)
@@ -162,6 +165,15 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   ch64: { route: 'chail', act: '4막 · 더 큰 손', title: '64장. 여섯으로는 닿지 않는', original: true },
   ch66: { route: 'chail', act: '4막 · 더 큰 손', title: '66장. 더 큰 손을 향해', original: true },
   ch66b: { route: 'chail', act: '4막 · 더 큰 손 · 만약', title: '만약. 왕 없는 강', detour: { from: 'ch66', to: 'act4_tally' } },
+  // 5막 「왕이 아닌 손」(막별/5막.md 2절): 원작 14장 → 6장 + 우회 갈래 둘
+  ch67: { route: 'chail', act: '5막 · 왕이 아닌 손', title: '67장. 북으로 난 길', original: true },
+  ch69: { route: 'chail', act: '5막 · 왕이 아닌 손', title: '69장. 흩어진 문들', original: true },
+  ch73: { route: 'chail', act: '5막 · 왕이 아닌 손', title: '73장. 모르한의 문', original: true },
+  ch75: { route: 'chail', act: '5막 · 왕이 아닌 손', title: '75장. 같은 문양', original: true },
+  ch77: { route: 'chail', act: '5막 · 왕이 아닌 손', title: '77장. 린덴차인', original: true },
+  ch77b: { route: 'chail', act: '5막 · 왕이 아닌 손 · 만약', title: '만약. 옥좌 앞의 명부', detour: { from: 'ch77', to: 'ch79' } },
+  ch77c: { route: 'chail', act: '5막 · 왕이 아닌 손 · 만약', title: '만약. 왕의 손', detour: { from: 'ch77', to: 'ch79' } },
+  ch79: { route: 'chail', act: '5막 · 왕이 아닌 손', title: '79장. 복종하지 않는 무리', original: true },
   arthur_p: { route: 'arthur', act: '아서 외전 · 몇 년 전, 자플랜', title: '외전. 첫 증표' },
   maou_p1: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 1. 성벽 위의 밤' },
   maou_p2: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 2. 왕이 홀로 선 밤' },
@@ -202,6 +214,11 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   h14: { route: 'hero', act: '용사 4막 · 톱니바퀴', title: '용사 14장. 서리 낀 수레', original: true },
   h15: { route: 'hero', act: '용사 4막 · 톱니바퀴', title: '용사 15장. 잿빛 칼의 이름' },
   h16: { route: 'hero', act: '용사 4막 · 톱니바퀴', title: '용사 16장. 둑과 문', original: true },
+  // 용사 5막 「방벽」(막별/용사5막.md 2절): 원작 교차점 없음 — 6막의 테오 · 핀을 미리 만난다
+  h17: { route: 'hero', act: '용사 5막 · 방벽', title: '용사 17장. 방벽의 밑돌' },
+  h18: { route: 'hero', act: '용사 5막 · 방벽', title: '용사 18장. 북쪽 고개' },
+  h19: { route: 'hero', act: '용사 5막 · 방벽', title: '용사 19장. 형제의 이름' },
+  h20: { route: 'hero', act: '용사 5막 · 방벽', title: '용사 20장. 무너지지 않는다는 벽' },
   soen_s1: { route: 'soen', act: '소엔 외전 · 정령 마을', title: '외전. 내려온 빛' },
   soen_s2: { route: 'soen', act: '소엔 외전 · 숲길', title: '외전. 흐름을 거스르는 것' },
   kardan_k1: { route: 'kardan', act: '카르단 외전 · 개선식', title: '외전. 개선식 다음 날' },
@@ -290,7 +307,16 @@ export const ACTS: Record<string, ActDef> = {
     kind: '4막 결산',
     chapters: ['ch50', 'ch52', 'ch54', 'ch56', 'ch58', 'ch60', 'ch62', 'ch62b', 'ch64', 'ch66', 'ch66b'],
     result: 'act4',
-    note: '5막은 다음 업데이트에서 이어진다. 이름의 벽 아래 줄에 외전 「샘」 · 「드위크」 · 「에이리스」가 새겨져 있다.',
+    next: 'ch67',
+  },
+  // 5막(막별/5막.md, M7): 77장의 우회 갈래 둘(ch77b · ch77c)은 79장에서 합류한다
+  chail5: {
+    route: 'chail',
+    name: '5막 「왕이 아닌 손」',
+    kind: '5막 결산',
+    chapters: ['ch67', 'ch69', 'ch73', 'ch75', 'ch77', 'ch77b', 'ch77c', 'ch79'],
+    result: 'act5',
+    note: '6막은 다음 업데이트에서 이어진다.',
   },
   hero1: {
     route: 'hero',
@@ -322,7 +348,15 @@ export const ACTS: Record<string, ActDef> = {
     kind: '4막 결산',
     chapters: ['h13', 'h14', 'h15', 'h16'],
     result: 'hact4',
-    note: '용사 5막은 다음 업데이트에서 이어진다.',
+    next: 'h17',
+  },
+  hero5: {
+    route: 'hero',
+    name: '용사 5막 「방벽」',
+    kind: '5막 결산',
+    chapters: ['h17', 'h18', 'h19', 'h20'],
+    result: 'hact5',
+    note: '용사 6막은 다음 업데이트에서 이어진다.',
   },
   // 마왕 루트(막별/마왕1-4막.md · 5막.md 4절): 프롤로그는 결산이 붙은 막. 프롤로그를 끝낸 옛 저장본은 결산 화면의 「다음 막으로」로 지금 시대에 들어간다
   maou0: {
@@ -766,6 +800,81 @@ export const ENDINGS: Record<string, EndingDef> = {
     chapter: 'h16',
     hint: '4막에서, 어느 쪽으로도 크게 기울지 않는다면.',
     about: '전선엔 막내도 장부도 없다. 살아 있는 놈과 아닌 놈뿐이다.',
+  },
+  // 용사 5막 결산(hero/act5/tally.ink, 막별/용사5막.md 4절)
+  hact5_dead: {
+    name: '죽은 자와 오른 계단',
+    kind: '5막 결산',
+    route: 'hero',
+    chapter: 'h19',
+    hint: '5막에서, 죽은 자 곁에 나란히 서라는 명을 따른다면.',
+    about: '방벽은 무너지지 않는다. 무너질 것은 처음부터 세우지 않았으니.',
+  },
+  hact5_brothers: {
+    name: '형제를 업은 계단',
+    kind: '5막 결산',
+    route: 'hero',
+    chapter: 'h19',
+    hint: '5막에서, 신병 형제의 곁에 선다면.',
+    about: '형이 업어 줄 수 있는 날까지만이야. 테오가 핀의 투구 끈을 다시 묶었다.',
+  },
+  hact5_count: {
+    name: '벽을 센 계단',
+    kind: '5막 결산',
+    route: 'hero',
+    chapter: 'h19',
+    hint: '5막에서, 벽 안에 든 이름을 센다면.',
+    about: '벽돌을 세는 사람은 많아도, 벽 안에 든 이름을 세는 사람은 없다.',
+  },
+  hact5_wall: {
+    name: '방벽의 계단',
+    kind: '5막 결산',
+    route: 'hero',
+    chapter: 'h19',
+    hint: '5막에서, 어느 쪽으로도 크게 기울지 않는다면.',
+    about: '벽은 높을수록 안쪽이 안 보이는 법이다.',
+  },
+  // 차일 5막(act5/tally.ink · act5/endings.ink, 막별/5막.md 5 · 6절)
+  act5_link: {
+    name: '잇는 손',
+    kind: '5막 결산',
+    route: 'chail',
+    chapter: 'ch77',
+    hint: '5막에서, 먼저 나누고 먼저 고마워한다면.',
+    about: '차일 손은, 이제 왕 대신 서로를 향한다. 소엔이 그렇게 말했다.',
+  },
+  act5_close: {
+    name: '닫는 손',
+    kind: '5막 결산',
+    route: 'chail',
+    chapter: 'ch77',
+    hint: '5막에서, 사슬째 잡아당기고 홀로 짊어진다면.',
+    about: '닫는 법을 아는 손이, 열 줄도 알아야지.',
+  },
+  act5_back: {
+    name: '등을 돌린 손',
+    kind: '5막 결산',
+    route: 'chail',
+    chapter: 'ch77',
+    hint: '5막에서, 「아래」가 아니라 「곁」이라고 말한다면.',
+    about: '왕이 아니라, 모두의 손으로. 산 전체가 성인 그 성에 등을 돌렸다.',
+  },
+  act5_name: {
+    name: '제 이름을 쥔 손',
+    kind: '5막 결산',
+    route: 'chail',
+    chapter: 'ch77',
+    hint: '5막에서, 어느 쪽으로도 크게 기울지 않는다면.',
+    about: '린덴차인. 그리고 그 옆에, 차일. 지워진 줄은 없었다.',
+  },
+  king_hand: {
+    name: '왕의 손',
+    kind: '이른 엔딩',
+    route: 'chail',
+    chapter: 'ch77c',
+    cg: 'cg.end_kinghand',
+    hint: '77장에서 아무것도 묻지 않고, 수문 앞의 물빛도 뿌리친다면.',
+    about: '성벽 위에서 다섯의 등을 보았다. 백 년 전 그 자리에, 장갑 낀 손 하나가 다시 섰다.',
   },
   // 마왕 루트 결산(maou/main.ink mact0_tally · act*/tally.ink, 막별/마왕1-4막.md 4절 · 5막.md 4절)
   mact0_two: {

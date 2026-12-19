@@ -1,6 +1,6 @@
 import { counted, dist, getUnit, markAt, propAt, unitAt } from './board';
 import { Battle } from './battle';
-import { B16_WEDGE_SPOTS, B17_GATE, nearGrey } from './maps';
+import { B16_WEDGE_SPOTS, B17_GATE, b19Wet, nearGrey } from './maps';
 import type { BattleState, Pos, SkillId } from './types';
 
 /**
@@ -211,7 +211,77 @@ export function evaluate(s: BattleState): number {
       v -= Math.min(...carts.map((k) => dist(u.pos, k.pos))) * 20;
     }
   }
-  return v + evaluateAct4(s) + evaluateMaou(s);
+  return v + evaluateAct4(s) + evaluateMaou(s) + evaluateAct5(s);
+}
+
+/** 5막(차일 B19 · B20, 용사 H12 · H13)의 길잡이 */
+function evaluateAct5(s: BattleState): number {
+  if (!/^(B19|B20|H12|H13)$/.test(s.mapId)) return 0;
+  let v = 0;
+  const allies = s.units.filter((u) => u.side === 'ally');
+  // 이번 예고에 맞으면 쓰러지는 아군은 크게 피한다(지켜야 할 신병 · 동료가 쓰러지면 진다)
+  const incoming = new Map<string, number>();
+  for (const i of s.intents) {
+    const e = s.units.find((u) => u.id === i.by);
+    if (!e || e.gone || e.down || e.bound) continue;
+    for (const p of i.tiles) {
+      const u = unitAt(s, p);
+      if (u?.side === 'ally' && !u.tied) incoming.set(u.id, (incoming.get(u.id) ?? 0) + i.dmg);
+    }
+  }
+  for (const [id, dmg] of incoming) if (dmg >= getUnit(s, id).hp) v -= 300;
+  switch (s.mapId) {
+    case 'B19': {
+      const ch = getUnit(s, 'chail');
+      if (ch.gone) return v;
+      v += (s.flags?.bars ?? 0) * 400;
+      if (s.flags?.drained) v -= Math.min(...exitTiles(s).map((p) => dist(ch.pos, p))) * 40;
+      else {
+        // 가장 낮은 빗장부터(먼저 잠긴다)
+        const bars = s.props.filter((o) => o.kind === 'bar').sort((a, b) => b.pos.y - a.pos.y);
+        if (bars.length) v -= dist(ch.pos, bars[0].pos) * 25;
+      }
+      if (b19Wet(s, ch.pos.y)) v -= 60;
+      return v;
+    }
+    case 'B20': {
+      const ch = getUnit(s, 'chail');
+      const pulley = s.props.find((o) => o.kind === 'pulley');
+      if (!s.flags?.gate && pulley && !ch.gone) v -= dist(ch.pos, pulley.pos) * 30;
+      if (s.flags?.gate) v += 1500 + escapeScore(s, () => true);
+      const foes = s.units.filter((u) => u.side === 'enemy' && !u.gone);
+      for (const u of allies) {
+        if (u.gone || u.id === 'chail' || !foes.length || s.flags?.gate) continue;
+        v -= Math.min(...foes.map((e) => dist(u.pos, e.pos))) * 2;
+      }
+      return v;
+    }
+    case 'H12': {
+      if (s.flags?.scouted) {
+        const exits = exitTiles(s);
+        for (const u of allies) if (!u.gone) v -= Math.min(...exits.map((p) => dist(u.pos, p))) * 25;
+        return v + 1500 + (s.flags?.fin ? 200 : 0);
+      }
+      const d = allies.filter((u) => !u.gone).map((u) => dist(u.pos, { x: 5, y: 3 }));
+      v -= Math.min(...d) * 30;
+      return v;
+    }
+    case 'H13': {
+      const recruits = ['teo', 'fin', 'recruit'];
+      v += escapeScore(s, (id) => recruits.includes(id), exitTiles(s), 30);
+      const foes = s.units.filter((u) => u.side === 'enemy' && !u.gone && u.bound < 50);
+      for (const u of allies) {
+        if (u.gone || recruits.includes(u.id) || !foes.length) continue;
+        v -= Math.min(...foes.map((e) => dist(u.pos, e.pos))) * 3;
+      }
+      for (const id of recruits) {
+        const r = getUnit(s, id);
+        if (!r.gone && r.hp < r.maxHp) v -= 40;
+      }
+      return v;
+    }
+  }
+  return v;
 }
 
 /** 빠져나가기(4막 판들): 빠져나간 사람은 크게, 남은 사람은 가장 가까운 출구까지의 거리만큼 뺀다 */
@@ -360,7 +430,7 @@ const MAOU_KEPT: Record<string, string[]> = {
 /** 마왕 루트의 소환 지휘전: 마력 · 소환수 · 장막이 튕길 공격, 그리고 판마다 길잡이 */
 function evaluateMaou(s: BattleState): number {
   const m = s.maou;
-  if (!m) return 0;
+  if (!m || m.owner === 'enemy') return 0;
   let v = m.mana * 2;
   const king = s.units.find((u) => u.id === 'maou' && !u.gone);
   for (const u of s.units) if (u.summoned && !u.gone) v += 12 + u.hp * 3;

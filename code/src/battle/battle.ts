@@ -132,6 +132,9 @@ export const LEGEND: Record<string, Cell> = {
   g: { terrain: 'ground', prop: 'gravel' },
   // 마왕 루트: O 소환진(보랏빛 원)
   O: { terrain: 'stone', mark: 'circle' },
+  // 5막: I 굵은 빗장(B19) · G 무쇠 문짝(B20)
+  I: { terrain: 'stone', prop: 'bar' },
+  G: { terrain: 'ground', prop: 'door' },
 };
 
 /** 이 판의 칸 글자들(대본 값에 따라 달라질 수 있다) */
@@ -464,7 +467,8 @@ export class Battle {
 
   private warnEvent(c: Ctx): void {
     // 물이 차오르는 판(T03)은 정해진 대로, 난이도와 상관없이 한 턴 전에 알린다
-    const flood = this.map.flood?.find((f) => f.round === this.s.round);
+    // 물을 뺀 판(B19: 빗장을 다 풀었다)은 더 차오르지 않는다
+    const flood = this.s.flags?.drained ? undefined : this.map.flood?.find((f) => f.round === this.s.round);
     this.s.nextEvent = flood ? { kind: flood.kind ?? 'flood', tiles: flood.tiles.map((p) => ({ ...p })) } : rollEvent(this.s, this.map.events);
     if (this.s.nextEvent) c.emit({ t: 'warn', event: this.s.nextEvent });
   }

@@ -4,6 +4,7 @@ import { registerCommander } from './enemy';
 import { damage, goAway, LUCK, type Ctx } from './rules';
 import type { BattleResult, BattleState, Intent, Pos, SkillId, Unit } from './types';
 import { hasSkill, heroBattle } from '../game/hero';
+import { maouState } from './maou';
 import { kitOf, maouStart, realmEffects } from '../story/council';
 import { josa } from '../ui/josa';
 
@@ -3027,6 +3028,345 @@ const H11: MapDef = {
   },
 };
 
+// ───────── 차일 5막 · 용사 5막(막별/5막.md 7절, 용사5막.md 6절) ─────────
+
+const B19_ROWS = [
+  '##SS####', //
+  '#......#',
+  '#......#',
+  '#..I...#',
+  '#....I.#',
+  '#.I....#',
+  'E......#',
+];
+/** 물은 턴마다 아래 줄부터 한 줄씩 차오른다(빗장 칸은 그대로) */
+const B19_FLOOD = [1, 2, 3, 4, 5, 6].map((round) => {
+  const y = B19_ROWS.length - round;
+  return { round, kind: 'flood' as const, tiles: [...B19_ROWS[y]].flatMap((ch, x) => (ch === '.' || ch === 'E' ? [{ x, y }] : [])) };
+});
+/** y 줄이 물에 잠겼나: 지난 턴들의 차오름(소엔의 물방울이 멈춘 턴은 빼고) */
+export const b19Wet = (s: BattleState, y: number): boolean => {
+  if (s.flags?.drained) return false;
+  const k = s.h - y;
+  return k >= 1 && k < s.round && k !== (s.flags?.skip ?? 0);
+};
+const b19Rows = (s: BattleState): number => [...Array(s.h).keys()].filter((y) => b19Wet(s, y)).length;
+
+/**
+ * B19 「되풀이되는 밤」(77장, 퍼즐): 성 아래 지하 저수칸. 닫으라는 수문(위쪽) 아래로 검은 물이 아래 줄부터 차오른다.
+ * 굵은 빗장 셋을 「빗장 풀기」로 빼면 수문이 젖혀지고 물이 옛 물길(왼쪽 아래 초록 칸)로 빠진다 — 그 뒤 옛 물길로 빠져나가면 이긴다.
+ * 물에 잠긴 줄에서 차례를 마치면 체력 -1(곁에 샘이 있으면 끌어올린다). 차일 체력이 2 이하가 되면 한 번, 소엔의 물방울이 물을 한 번 멈춘다. 7턴.
+ * extra.sam = 0 이면 샘이 없다(4막에서 떠났다)
+ */
+const B19: MapDef = {
+  id: 'B19',
+  name: '되풀이되는 밤',
+  kind: 'puzzle',
+  place: '77장 · 성 아래 지하 저수칸',
+  backdrop: 'bg.morhan_cistern',
+  bgm: 'tension',
+  objective: '굵은 빗장 셋을 풀어 물을 빼고, 옛 물길(초록 칸)로 빠져나간다. 물에 잠긴 줄에서 차례를 마치면 상한다. 7턴',
+  rows: B19_ROWS,
+  units: (extra) => [
+    { ...chail({ x: 3, y: 1 }, ['unbar', 'push']), hp: 5 },
+    ...((extra.sam ?? 1) === 0 ? [] : [{ ...samAlly({ x: 4, y: 1 }, { skills: [] }), hidden: true }]),
+  ],
+  flood: B19_FLOOD,
+  maxRounds: 7,
+  results: { 1: '수문을 열고 빠져나옴' },
+  hints: [
+    { text: '물은 턴이 끝날 때마다 아래 줄부터 한 줄씩 찬다(파란 칸 예고). 가장 낮은 빗장부터 — 물에 잠기기 전에 그 곁에 서서 「빗장 풀기」.', done: (s) => (s.flags?.bars ?? 0) >= 1 },
+    { text: '빗장 셋이 다 빠지면 물이 옛 물길로 빠진다. 왼쪽 아래 초록 칸으로 빠져나가자. 샘(보이지 않음) 곁이면 물에 잠겨도 끌어올려 준다.', done: () => false },
+  ],
+  progress: (s) => `푼 빗장 ${s.flags?.bars ?? 0} / 3${s.flags?.drained ? ' · 물이 빠졌다' : ` · 물 ${b19Rows(s)}줄`} · ${turnsLeft(s, 7)}`,
+  challenges: [
+    { text: '한 번도 물에 잠기지 않고', ok: (s) => !s.flags?.soaked },
+    { text: '5턴 안에', ok: (s) => s.round <= 5 },
+  ],
+  check: (s, when, c) => {
+    const ch = getUnit(s, 'chail');
+    if ((s.flags?.bars ?? 0) >= 3 && !s.flags?.drained) {
+      s.flags = { ...s.flags, drained: 1 };
+      s.nextEvent = null;
+      for (let i = 0; i < s.terrain.length; i++) if (s.terrain[i] === 'water') s.terrain[i] = 'ground';
+      c.emit({ t: 'text', at: { x: 2, y: 0 }, text: '수문이 젖혀졌다 — 물이 옛 물길로 빠진다', color: '#9fd0ff' });
+    }
+    if (when === 'action' && s.flags?.drained) escapeOnExits(s, c, ['chail']);
+    if (ch.gone === 'escaped') return { win: true, code: 1, title: '수문을 열어 버렸다', text: '…수문을 닫으라 하셨는데 그만 열어 버렸으니, 이 일을 어쩌죠.' };
+    if (when === 'playerEnd' && onBoard(ch)) {
+      if (b19Wet(s, ch.pos.y)) {
+        const sam = s.units.find((u) => u.id === 'sam' && onBoard(u));
+        if (sam && dist(sam.pos, ch.pos) === 1) c.emit({ t: 'text', at: { ...ch.pos }, text: '샘이 끌어올렸다', color: '#d8b27a' });
+        else {
+          s.flags = { ...s.flags, soaked: 1 };
+          c.emit({ t: 'text', at: { ...ch.pos }, text: '물에 잠겼다', color: '#9fd0ff' });
+          damage(c, ch, 1);
+          if (ch.gone) return lose('물이 다 찼다', '검은 물이 차일을 삼켰다. 처음부터 다시 해 보자.');
+        }
+      }
+      if (ch.hp <= 2 && !s.flags?.drop && !s.flags?.drained) {
+        s.flags = { ...s.flags, drop: 1, skip: s.round };
+        s.nextEvent = null;
+        c.emit({ t: 'text', at: { ...ch.pos }, text: '소매의 물방울이 흔들렸다 — 물이 한 번 멈춘다', color: '#8ec8ea' });
+      }
+    }
+    if (when === 'roundEnd' && s.round >= 7) return lose('물이 다 찼다', '7턴 안에 수문을 열고 빠져나가지 못했다. 처음부터 다시 해 보자.');
+    return null;
+  },
+};
+
+const B20_GATE = [4, 5, 6, 7].map((x) => ({ x, y: 0 }));
+const B20_SIDE = { x: 3, y: 4 };
+const b20Party = (extra: Record<string, number>): string[] =>
+  ['chail', 'soen', 'dwik', 'eiris', 'sam', 'arthur'].filter((id) => !(id === 'dwik' && extra.left === 1) && !(id === 'eiris' && extra.left === 2) && !(id === 'sam' && extra.left === 3) && !(id === 'arthur' && (extra.arthur ?? 0) === 1));
+const shieldGuard = (id: string, pos: Pos): UnitSpec =>
+  foe({ id, name: '방패병', token: 'escort', color: '#7a8090', pos, hp: 5, move: 1, skills: [], maxMorale: 4, ai: { shape: 'melee', dmg: 1 } });
+const castleSpear = (id: string, pos: Pos): UnitSpec =>
+  foe({ id, name: '성의 창병', token: 'demon_guard', color: '#8f7a9a', pos, hp: 4, move: 3, skills: [], maxMorale: 3, ai: { shape: 'lunge', dmg: 1 } });
+
+/**
+ * B20 「복종하지 않는 무리」(79장, 큰 판, 죽이지 않는 판): 모르한의 안마당에서 바깥 성문까지. 성의 창병은 쓰러뜨려도 물러날 뿐이다.
+ * 방패 벽과 성문 장교가 성문 마당 어귀를 막는다. 2턴 끝에 쪽문이 열린다(늙은 일꾼) — 옥좌 앞에서 왔으면(extra.throne) 3턴 끝.
+ * 차일이 도르래 곁에서 「사슬 풀기」 → 성문이 오른다 → 모두 성문(초록 칸)으로. 아무도 쓰러지지 않고 모두 나가면 이긴다. 12턴.
+ * extra.left = 4막에서 떠난 동료(1 드위크 · 2 에이리스 · 3 샘), extra.arthur = 1 이면 아서가 떠났다
+ */
+const B20: MapDef = {
+  id: 'B20',
+  name: '복종하지 않는 무리',
+  kind: 'breakthrough',
+  place: '79장 · 모르한의 안마당과 성문',
+  backdrop: 'bg.morhan_gate',
+  bgm: 'battle',
+  objective: '도르래 곁에서 「사슬 풀기」로 성문을 올리고, 모두 성문(초록 칸) 밖으로. 아무도 쓰러지면 안 된다. 12턴',
+  rows: [
+    '############', //
+    '#,,,,,,,U,,#',
+    '#,,,,,,,,,,#',
+    '#..........#',
+    '###.##..####',
+    '#..........#',
+    '.....G.....#',
+    '#..........#',
+    '#..........#',
+    '#####..#####',
+  ],
+  units: (extra) => {
+    const party = b20Party(extra);
+    const all: UnitSpec[] = [
+      chail({ x: 5, y: 8 }, ['push', 'throw', 'raise', 'winch', ...gloveSkill(extra)]),
+      { ...soenAlly({ x: 4, y: 8 }, ['wind', 'heal']), hp: 4, move: 3 },
+      dwik({ x: 6, y: 7 }, 6, { skills: ['chop', 'bash'] }),
+      eirisAlly({ x: 3, y: 7 }, ['shoot']),
+      samAlly({ x: 7, y: 8 }),
+      arthurAlly({ x: 8, y: 7 }),
+    ];
+    return [
+      ...all.filter((u) => party.includes(u.id)),
+      foe({ id: 'officer', name: '성문 장교', token: 'gate_officer', color: '#8a8aa0', pos: { x: 5, y: 2 }, hp: 6, move: 2, skills: [], maxMorale: 5, ai: { shape: 'sweep', dmg: 1 } }),
+      shieldGuard('shield1', { x: 6, y: 3 }),
+      shieldGuard('shield2', { x: 7, y: 3 }),
+      castleSpear('cs1', { x: 2, y: 5 }),
+      castleSpear('cs2', { x: 9, y: 5 }),
+    ];
+  },
+  waves: [
+    { round: 2, units: [castleSpear('cs3', { x: 0, y: 6 }), castleSpear('cs4', { x: 1, y: 7 })] },
+    { round: 4, units: [castleSpear('cs5', { x: 5, y: 9 }), castleSpear('cs6', { x: 6, y: 9 })] },
+  ],
+  maxRounds: 12,
+  results: { 1: '모두 성문 밖으로' },
+  hints: [
+    { text: '이 판의 창병은 쓰러뜨려도 물러날 뿐이다(죽이지 않는다). 무쇠 문짝은 들어서 방패로 세울 수 있다. 방패 벽 너머 도르래까지, 길을 열자.', done: (s) => !!s.flags?.side },
+    { text: '쪽문이 열렸다(마당 왼쪽 벽). 차일이 도르래 곁에서 「사슬 풀기」 — 성문이 오르면 모두 초록 칸으로.', done: (s) => !!s.flags?.gate },
+  ],
+  progress: (s) => {
+    const party = s.units.filter((u) => u.side === 'ally');
+    const out = party.filter((u) => u.gone === 'escaped').length;
+    return `${s.flags?.gate ? `성문 밖 ${out} / ${party.length}` : '성문이 닫혀 있다'}${s.flags?.side ? ' · 쪽문이 열렸다' : ''} · ${turnsLeft(s, 12)}`;
+  },
+  challenges: [
+    { text: '9턴 안에', ok: (s) => s.round <= 9 },
+    { text: '아무도 상하지 않게', ok: (s) => s.stats.allyDamage === 0 },
+  ],
+  check: (s, when, c) => {
+    if (s.flags?.gate && !s.flags.gateOpen) {
+      s.flags = { ...s.flags, gateOpen: 1 };
+      for (const p of B20_GATE) {
+        s.terrain[idx(s, p)] = 'ground';
+        s.marks[idx(s, p)] = 'exit';
+      }
+    }
+    if (when === 'action' && s.flags?.gateOpen) escapeOnExits(s, c);
+    const fallen = fallenAlly(s);
+    if (fallen) return lose(`${josa(fallen.name, '이')} 쓰러졌다`, '「죽이지만 말아요.」 — 그 말은 우리 쪽에도 해당되었다. 처음부터 다시 해 보자.');
+    const party = s.units.filter((u) => u.side === 'ally');
+    if (party.every((u) => u.gone === 'escaped')) {
+      return { win: true, code: 1, title: '성문이 내려앉았다', text: '마지막으로 나온 차일이 이음쇠를 비틀어 끊었다. 「여는 법을 아는 이가, 잠그는 법도 제일 잘 아는 법이거든요.」' };
+    }
+    if (when === 'roundEnd') {
+      const openAt = (s.flags?.throne ?? 0) ? 3 : 2;
+      if (s.round >= openAt && !s.flags?.side) {
+        s.flags = { ...s.flags, side: 1 };
+        s.terrain[idx(s, B20_SIDE)] = 'ground';
+        c.emit({ t: 'text', at: { ...B20_SIDE }, text: '쪽문이 열렸다 — 늙은 일꾼이 손짓한다', color: '#f0c56c' });
+      }
+      if (s.round >= 12) return lose('성이 닫혔다', '12턴 안에 모두 성문 밖으로 나가지 못했다. 처음부터 다시 해 보자.');
+    }
+    return null;
+  },
+  flags: (extra) => ({ throne: extra.throne ?? 0 }),
+};
+
+const teo = (pos: Pos, more: Partial<UnitSpec> = {}): UnitSpec => ({ id: 'teo', name: '테오', side: 'ally', token: 'teo', color: '#a8b0b8', pos, hp: 4, move: 3, skills: ['spear'], ...more });
+/** 핀: 나이를 속인 신병. 셈 밖(마족의 장막이 보지 않는다) */
+const fin = (pos: Pos, more: Partial<UnitSpec> = {}): UnitSpec => ({ id: 'fin', name: '핀', side: 'ally', token: 'fin', color: '#c8c0a8', pos, hp: 3, move: 3, skills: [], weak: 1, ...more });
+const hound = (id: string, pos: Pos): UnitSpec =>
+  foe({ id, name: '그림자 사냥개', token: 'hound', color: '#6a5a9a', pos, hp: 2, move: 5, skills: [], maxMorale: 2, ai: { shape: 'melee', dmg: 1 } });
+const H12_ROWS = [
+  '###RR#####', //
+  '#,,,T,,,,#',
+  '#,,,,,,,,#',
+  '#....T...#',
+  '#........#',
+  '#..H..H..#',
+  '#........#',
+  '##EEEEEE##',
+];
+/** 마족의 망루 둘레(장막): 용사는 들어서지 못한다. 셈 밖의 핀만 지나간다 */
+const H12_VEIL = [1, 2].flatMap((y) => [1, 2, 3, 4, 5, 6, 7, 8].map((x) => ({ x, y, until: 99 })));
+const H12_SCOUT = { x: 5, y: 3 };
+const H12_TOWER = { x: 4, y: 1 };
+
+/**
+ * H12 「그림자 사냥개」(용사 18장): 북녘 국경의 고갯마루. 북쪽에 마족의 망루 — 그 둘레(위 두 줄)는 어둠의 장막이라 용사는 들어서지 못한다.
+ * 그림자 사냥개 넷이 내려오고, 2턴째 돌 가고일. 망루 앞 금빛 칸(가운데)을 누군가 밟아 정찰을 마치고, 남쪽 출구로 모두 물러나면 이긴다.
+ * 셈 밖의 핀은 장막을 지나갈 수 있다 — 핀이 망루 곁 금빛 칸까지 밟으면 결과 2. 증표 없음.
+ */
+const H12: MapDef = {
+  id: 'H12',
+  name: '그림자 사냥개',
+  kind: 'breakthrough',
+  place: '용사 18장 · 북녘 국경의 고갯마루',
+  backdrop: 'bg.snow_pass',
+  bgm: 'battle',
+  objective: '망루 앞 금빛 칸을 밟아 정찰을 마치고, 모두 남쪽 출구(초록 칸)에 서서 물러난다. 위 두 줄은 장막 — 용사는 들어서지 못한다. 루카나 신병이 쓰러지면 진다',
+  rows: H12_ROWS,
+  units: (extra) => [
+    luka({ x: 4, y: 6 }, extra),
+    otto({ x: 3, y: 6 }),
+    ...withGuest(extra, isolde({ x: 6, y: 6 })),
+    teo({ x: 5, y: 6 }),
+    fin({ x: 5, y: 5 }),
+    hound('hd1', { x: 2, y: 2 }),
+    hound('hd2', { x: 7, y: 2 }),
+    hound('hd3', { x: 1, y: 1 }),
+    hound('hd4', { x: 8, y: 1 }),
+  ],
+  waves: [{ round: 2, units: [foe({ id: 'gargoyle', name: '돌 가고일', token: 'gargoyle', color: '#7a7480', pos: { x: 5, y: 1 }, hp: 7, move: 2, skills: [], maxMorale: 4, ai: { shape: 'melee', dmg: 2 } })] }],
+  maou: () => ({ ...maouState({ owner: 'enemy', mana: 0, income: 0 }), walls: H12_VEIL.map((w) => ({ ...w })) }),
+  maxRounds: 8,
+  results: { 1: '정찰을 마치고 물러남', 2: '핀이 장막 안까지 들어감' },
+  hints: [
+    { text: '위 두 줄은 마족의 장막이다. 칼도 발도 들어서지 못한다. 망루 앞 금빛 칸(장막 바로 아래)을 밟으면 정찰이 끝난다.', done: (s) => !!s.flags?.scouted },
+    { text: '정찰을 마쳤다. 남쪽 초록 칸에 모두 서서 턴을 마치면 물러난다. 신병 핀은 이상하게도 장막을 지나간다 — 망루 곁 금빛 칸까지.', done: () => false },
+  ],
+  progress: (s) => {
+    const party = s.units.filter((u) => u.side === 'ally' && onBoard(u));
+    return `${s.flags?.scouted ? `출구에 선 사람 ${party.filter((u) => markAt(s, u.pos) === 'exit').length} / ${party.length}` : '정찰 전'}${s.flags?.fin ? ' · 핀이 장막 안에' : ''} · ${turnsLeft(s, 8)}`;
+  },
+  challenges: [
+    { text: '핀이 장막 안까지', ok: (s) => !!s.flags?.fin },
+    { text: '아무도 상하지 않게', ok: (s) => s.stats.allyDamage === 0 },
+  ],
+  check: (s, when, c) => {
+    for (const u of s.units) {
+      if (u.side !== 'ally' || !onBoard(u)) continue;
+      if (!s.flags?.scouted && same(u.pos, H12_SCOUT)) {
+        s.flags = { ...s.flags, scouted: 1 };
+        c.emit({ t: 'text', at: { ...u.pos }, text: '정찰을 마쳤다', color: '#9fd68a' });
+      }
+      if (u.id === 'fin' && same(u.pos, H12_TOWER) && !s.flags?.fin) {
+        s.flags = { ...s.flags, fin: 1, scouted: 1 };
+        c.emit({ t: 'text', at: { ...u.pos }, text: '장막이 핀만은 보지 않았다', color: '#b48ae8' });
+      }
+    }
+    const lost = s.units.find((u) => (u.id === 'teo' || u.id === 'fin') && u.gone === 'ko');
+    if (lost) return lose(`${josa(lost.name, '이')} 쓰러졌다`, '신병을 잃었다. 처음부터 다시 해 보자.');
+    // 「모두 물러난다」: 살아 있는 모두가 남쪽 출구 칸에 서서 아군 턴을 마치면(먼저 닿은 이는 기다리며 막아선다)
+    const party = s.units.filter((u) => u.side === 'ally' && onBoard(u));
+    if (when === 'playerEnd' && s.flags?.scouted && party.every((u) => markAt(s, u.pos) === 'exit')) {
+      return { win: true, code: s.flags?.fin ? 2 : 1, title: '고갯마루를 내려왔다', text: s.flags?.fin ? '핀이 숨을 몰아쉬며 말했다. 「…장막이, 저는 못 본 것 같았어요.」' : '사냥개들은 장막 너머에서 멈춰 섰다. 쫓아오지 않았다.' };
+    }
+    if (when === 'roundEnd' && s.round >= 8) return lose('해가 졌다', '8턴 안에 정찰을 마치고 물러나지 못했다. 처음부터 다시 해 보자.');
+    return null;
+  },
+};
+
+const H13_RECRUITS = ['teo', 'fin', 'recruit'];
+/** 실이 엉킨 눈 없는 것: 움직이는 것은 모두 친다 */
+const tangled = (id: string, pos: Pos, more: Partial<UnitSpec> = {}): UnitSpec => undeadFoe(id, pos, { name: '실이 엉킨 것', ...more });
+
+/**
+ * H13 「벽 위의 밤」(용사 20장): 폭풍의 방벽 위. 실이 엉킨 눈 없는 것 여섯이 움직이는 것은 모두 친다(아군 · 신병 가리지 않음).
+ * 신병 셋(테오 · 핀 · 신병 하나)을 계단(왼쪽 초록 칸)으로 내려보내면 이긴다. 결과 = 1 + 다치지 않은 신병 수. 증표 없음.
+ */
+const H13: MapDef = {
+  id: 'H13',
+  name: '벽 위의 밤',
+  kind: 'breakthrough',
+  place: '용사 20장 · 폭풍의 방벽 위',
+  backdrop: 'bg.storm_wall',
+  bgm: 'battle',
+  objective: '신병 셋(테오 · 핀 · 신병)을 왼쪽 계단(초록 칸)으로 내려보낸다. 눈 없는 것은 베어도 다시 일어난다. 루카나 신병이 쓰러지면 진다. 8턴',
+  rows: [
+    '##########', //
+    'E,,,,,,,,#',
+    'E........#',
+    'E........#',
+    '#,,,,,,,,#',
+    '#........#',
+    '##########',
+  ],
+  units: (extra) => [
+    luka({ x: 5, y: 2 }, extra),
+    otto({ x: 5, y: 4 }),
+    ...withGuest(extra, isolde({ x: 5, y: 3 })),
+    teo({ x: 7, y: 2 }),
+    fin({ x: 7, y: 3 }),
+    { id: 'recruit', name: '신병', side: 'ally', token: 'recruit', color: '#a8a090', pos: { x: 7, y: 4 }, hp: 3, move: 3, skills: [] },
+    tangled('t1', { x: 2, y: 1 }),
+    tangled('t2', { x: 3, y: 3 }),
+    tangled('t3', { x: 2, y: 5 }, { token: 'frost_spear', ai: { shape: 'lunge', dmg: 1 } }),
+    tangled('t4', { x: 8, y: 1 }),
+    tangled('t5', { x: 8, y: 5 }),
+  ],
+  waves: [{ round: 2, units: [tangled('t6', { x: 8, y: 2 }), tangled('t7', { x: 8, y: 4 })] }],
+  maxRounds: 8,
+  results: { 1: '신병을 내려보냄', 2: '하나가 다치지 않음', 3: '둘이 다치지 않음', 4: '셋 모두 다치지 않음' },
+  tokens: UNDEAD_TOKENS,
+  tokenText: '이 판은 전공 증표가 나오지 않는다(눈 없는 것은 쓰러지지 않는다)',
+  hints: [
+    { text: '실이 엉킨 것들은 움직이는 것은 모두 친다. 넘어뜨리고(창 자루 걸기 · 방패 치기) 막아서서, 신병들이 지나갈 길을 연다.', done: (s) => s.round >= 2 },
+    { text: '신병 셋이 왼쪽 계단(초록 칸)에 들어서면 내려간다. 다치지 않은 신병이 많을수록 좋다.', done: () => false },
+  ],
+  progress: (s) => `내려간 신병 ${H13_RECRUITS.filter((id) => getUnit(s, id).gone === 'escaped').length} / 3 · ${turnsLeft(s, 8)}`,
+  challenges: [
+    { text: '셋 모두 다치지 않게', ok: (s) => s.result?.code === 4 },
+    { text: '6턴 안에', ok: (s) => s.round <= 6 },
+  ],
+  check: (s, when, c) => {
+    if (when === 'action') escapeOnExits(s, c, H13_RECRUITS);
+    const lost = H13_RECRUITS.map((id) => getUnit(s, id)).find((u) => u.gone === 'ko');
+    if (lost) return lose(`${josa(lost.name, '이')} 쓰러졌다`, '폭풍 속에서 신병 하나를 잃었다. 처음부터 다시 해 보자.');
+    if (H13_RECRUITS.every((id) => getUnit(s, id).gone === 'escaped')) {
+      const whole = H13_RECRUITS.filter((id) => getUnit(s, id).hp === getUnit(s, id).maxHp).length;
+      return { win: true, code: 1 + whole, title: '계단 아래로', text: whole === 3 ? '셋 모두 생채기 하나 없이 계단을 내려갔다. 테오가 핀의 투구 끈을 다시 묶어 주었다.' : '신병들이 계단을 내려갔다. 폭풍 속에서, 실이 엉킨 것들이 아직 벽 위를 서성였다.' };
+    }
+    if (when === 'roundEnd' && s.round >= 8) return lose('폭풍이 그치지 않았다', '8턴 안에 신병들을 내려보내지 못했다. 처음부터 다시 해 보자.');
+    return null;
+  },
+};
+
 // ───────── 마왕 루트 소환 지휘전(막별/마왕1-4막.md 6절 · 5막.md MB6) ─────────
 
 /** 마왕: 판 뒤의 소환진 곁. 체력 8 · 한 걸음. 쓸 수 있는 소환 · 마법은 이 판의 막과 지난 결재(c1 ~ c4)로 정한다 */
@@ -3588,6 +3928,10 @@ export const BATTLES: Record<string, MapDef> = {
   EI1,
   H10,
   H11,
+  B19,
+  B20,
+  H12,
+  H13,
   MB1,
   MB2,
   MB3,

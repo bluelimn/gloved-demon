@@ -662,7 +662,7 @@ export class BattleScene extends Phaser.Scene {
     const dim = u.side === 'ally' && u.acted && this.battle.s.phase === 'player';
     v.token.setTint(u.down ? 0x9a8f86 : dim ? 0x8a8480 : 0xffffff);
     v.token.setAlpha(u.hidden ? 0.72 : 1);
-    const maouMap = !!this.battle.s.maou;
+    const maouMap = !!this.battle.s.maou && this.battle.s.maou.owner !== 'enemy';
     const enemyRing = u.untouchable
       ? 0xf0c56c
       : u.fleeing
@@ -879,7 +879,7 @@ export class BattleScene extends Phaser.Scene {
     p.add(addText(this, x + 14, y, roundText, { size: 'body', bold: true }));
     p.add(addText(this, x + RIGHT.w - 14, y + 6, `난이도 ${DIFFICULTY_NAMES[s.difficulty]}`, { size: 'tiny', color: COLORS.silver, originX: 1 }));
     y += 42;
-    if (s.maou) {
+    if (s.maou && s.maou.owner !== 'enemy') {
       // 소환 지휘전: 기세 대신 마력 · 장막
       const m = s.maou;
       p.add(addText(this, x + 14, y, '마력', { size: 'tiny', color: '#c8a8f0', bold: true }));
@@ -1052,7 +1052,7 @@ export class BattleScene extends Phaser.Scene {
       } else line(u.bound ? '묶여서 이번 턴은 아무것도 못 한다.' : '이번 턴에는 공격하지 않는다(다가오기만).', COLORS.silver);
       if (u.ai) line(`공격: ${SHAPE_NAMES[u.ai.shape]}`, COLORS.dim, 'tiny');
       if (u.undead) line('눈 없는 것 — 쓰러뜨려도 다음 턴에 다시 일어난다. 잠재우기 · 파묻기 · 수레 곁에 옭아매기 · 판 밖으로만 영영 멈춘다.', COLORS.quote, 'tiny');
-      if (this.battle.s.maou) {
+      if (this.battle.s.maou && this.battle.s.maou.owner !== 'enemy') {
         const seen = counted(this.battle.s, u);
         const steps = ['', '징집병', '짐꾼 · 길잡이 · 정찰병', '어린 손'];
         line(

@@ -733,6 +733,50 @@ describe('마왕 소환 지휘전(셈하는 결계)', () => {
   });
 });
 
+describe('5막 전투판(차일 B19 · B20 · 용사 H12 · H13)', () => {
+  it('B19: 빗장 셋을 풀면 물이 빠지고 더 차오르지 않는다 · 물에 잠긴 줄에서 차례를 마치면 상한다', () => {
+    const b = new Battle(BATTLES.B19, { difficulty: 'normal', seed: 1, extra: { sam: 0 } });
+    b.unit('chail').pos = P(1, 6);
+    b.endTurn();
+    b.endTurn();
+    expect(b.unit('chail').hp).toBe(4);
+    const d = new Battle(BATTLES.B19, { difficulty: 'normal', seed: 1 });
+    for (const o of d.s.props.filter((p) => p.kind === 'bar')) {
+      d.unit('chail').pos = { x: o.pos.x, y: o.pos.y - 1 };
+      d.unit('chail').acted = false;
+      d.act('chail', 'unbar', o.pos);
+    }
+    expect(d.s.flags?.drained).toBe(1);
+    expect(d.s.nextEvent).toBeNull();
+    d.endTurn();
+    expect(d.s.terrain.includes('water')).toBe(false);
+  });
+
+  it('H12: 마족의 장막(위 두 줄)은 용사를 막고, 셈 밖의 신병 핀은 지나간다', () => {
+    const b = new Battle(BATTLES.H12, { difficulty: 'normal', seed: 1, extra: { lv: 6, sk: 0, guest: 0 } });
+    const into = (id: string) => [...reach(b.s, b.unit(id), 6).values()].some((path) => path.at(-1)!.y <= 2);
+    expect(into('luka')).toBe(false);
+    expect(into('fin')).toBe(true);
+  });
+
+  it('B19 · B20 · H12 · H13: 봇이 이긴다(떠난 동료 · 옥좌 앞에서 온 갈래 · 손님 용사 없이도)', { timeout: 300000 }, () => {
+    for (const [id, extra] of [
+      ['B19', { sam: 1 }],
+      ['B19', { sam: 0 }],
+      ['B20', { skill: 1 }],
+      ['B20', { left: 1, arthur: 1, throne: 1 }],
+      ['H12', { lv: 6, sk: 0 }],
+      ['H12', { lv: 6, sk: 0, guest: 0 }],
+      ['H13', { lv: 6, sk: 0, guest: 0 }],
+    ] as const) {
+      const b = botPlay(new Battle(BATTLES[id], { difficulty: 'normal', seed: 1, extra }), 13);
+      expect(b.s.result?.win, `${id} ${JSON.stringify(extra)}\n${renderAscii(b.s)}`).toBe(true);
+    }
+    const h13 = [1, 2, 3].map((seed) => botPlay(new Battle(BATTLES.H13, { difficulty: 'normal', seed, extra: { lv: 6, sk: 0 } }), 9).s.result?.win);
+    expect(h13).toContain(true);
+  });
+});
+
 describe('용사 1막 전투판', () => {
   const kills = (s: BattleState) => s.units.filter((u) => u.side === 'enemy' && u.gone === 'ko').length;
   const spare = (s: BattleState) => evaluate(s) - kills(s) * 400;

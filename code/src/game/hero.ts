@@ -68,11 +68,12 @@ export const HERO_SKILLS: HeroSkillDef[] = [
 
 /** 레벨 n 이 되는 데 필요한 증표 수(LEVELS[n - 1]) */
 export const LEVELS = [0, 2, 5, 9, 14, 20, 27, 35];
-/** 막마다의 레벨 상한(1막 Lv3 · 2막 Lv4 · 3막 Lv5 · 4막 Lv6) */
+/** 막마다의 레벨 상한(1막 Lv3 · 2막 Lv4 · 3막 Lv5 · 4막 Lv6 · 5막 Lv7) */
 export const ACT1_CAP = 3;
 export const ACT2_CAP = 4;
 export const ACT3_CAP = 5;
 export const ACT4_CAP = 6;
+export const ACT5_CAP = 7;
 /** 2단을 여는 그 나라 평판 */
 export const TIER2_REP = 3;
 
@@ -254,5 +255,13 @@ export const BARRACKS: Record<string, BarracksDef> = {
     cap: ACT4_CAP,
     tier: 3,
     settleLine: '헤스: 쇠는 거짓말을 안 해. 증표는 하지.',
+  },
+  // 용사 5막(막별/용사5막.md 5절)
+  wall: {
+    name: '방벽 공사장 · 막사',
+    backdrop: 'bg.wall_works',
+    cap: ACT5_CAP,
+    tier: 3,
+    settleLine: '감독: 벽돌은 몇 장인지 센다. 그 벽 위에 설 놈은 안 센다.',
   },
 };
