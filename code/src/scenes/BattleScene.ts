@@ -388,11 +388,15 @@ export class BattleScene extends Phaser.Scene {
     const board = this.boardCam;
     if (!board) return;
     const main = this.cameras.main;
+    let overlay = false;
     for (const o of this.children.list) {
       const d = (o as unknown as { depth: number }).depth;
       const ui = d < 1.5 || d === 9 || d === 10 || d >= 30 || this.uiObjs.has(o);
       o.cameraFilter = ui ? board.id : main.id;
+      if (d >= 30 && (o as unknown as { visible: boolean }).visible) overlay = true;
     }
+    // 판 카메라는 화면 카메라보다 나중에 그려진다 — 결과 · 메뉴 · 도움말 · 필살기 창이 떠 있는 동안은 판을 감춰 창이 판 밑에 깔리지 않게
+    board.setVisible(!overlay);
   }
 
   /** 판 위에 놓지만 판과 함께 움직이지 않는 것(자막 · 띠)으로 표시한다 */
