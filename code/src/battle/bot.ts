@@ -211,7 +211,128 @@ export function evaluate(s: BattleState): number {
       v -= Math.min(...carts.map((k) => dist(u.pos, k.pos))) * 20;
     }
   }
-  return v + evaluateAct4(s) + evaluateMaou(s) + evaluateAct5(s);
+  return v + evaluateAct4(s) + evaluateMaou(s) + evaluateAct5(s) + evaluateAct6(s);
+}
+
+/** 6막(차일 B21 ~ B24 · 외전 BD1 · TE1 · 용사 H14 · H15 · 마왕 MB8)의 길잡이 */
+function evaluateAct6(s: BattleState): number {
+  if (!/^(B2[1-4]|BD1|TE1|H1[45]|MB8)$/.test(s.mapId)) return 0;
+  let v = 0;
+  const allies = s.units.filter((u) => u.side === 'ally');
+  const incoming = new Map<string, number>();
+  for (const i of s.intents) {
+    const e = s.units.find((u) => u.id === i.by);
+    if (!e || e.gone || e.down || e.bound) continue;
+    for (const p of i.tiles) {
+      const u = unitAt(s, p);
+      if (u?.side === 'ally' && !u.tied && !u.untouchable) incoming.set(u.id, (incoming.get(u.id) ?? 0) + i.dmg);
+    }
+  }
+  for (const [id, dmg] of incoming) if (dmg >= getUnit(s, id).hp) v -= 300;
+  const undead = s.units.filter((u) => u.side === 'enemy' && u.undead && !u.gone && u.bound < 50);
+  switch (s.mapId) {
+    case 'B21': {
+      const ch = getUnit(s, 'chail');
+      if (ch.gone) return v;
+      const axles = s.flags?.axles ?? 0;
+      v += axles * 500;
+      const seen = s.intents.some((i) => i.tiles.some((t) => t.x === ch.pos.x && t.y === ch.pos.y));
+      if (seen) v -= (s.flags?.watch ?? 0) >= 1 ? 5000 : 150;
+      const carts = s.props.filter((o) => o.kind === 'supplycart');
+      if (axles >= 3 || (axles >= 2 && s.round >= 6) || !carts.length) v -= Math.min(...exitTiles(s).map((p) => dist(ch.pos, p))) * 40;
+      else v -= Math.min(...carts.map((o) => dist(ch.pos, o.pos))) * 30;
+      return v;
+    }
+    case 'B22':
+    case 'B23': {
+      v += s.units.filter((u) => u.side === 'enemy' && u.undead && (u.gone === 'rest' || u.gone === 'fell')).length * 120;
+      const ch = getUnit(s, 'chail');
+      const gate = s.props.find((o) => o.kind === 'sluice');
+      if (!s.flags?.flooded && gate && !ch.gone) v -= dist(ch.pos, gate.pos) * 25;
+      // 아래로 밀고 드는 것은 크게 뺀다(B23 은 구덩이 끝에 닿으면 진다)
+      for (const u of undead) v -= u.pos.y * (s.mapId === 'B23' ? 25 : 6);
+      // 방패벽은 눈 없는 것 쪽으로
+      for (const a of allies) {
+        if (a.gone || a.id === 'soen' || a.id === 'chail' || !undead.length) continue;
+        v -= Math.min(...undead.map((e) => dist(a.pos, e.pos))) * 3;
+      }
+      const soen = getUnit(s, 'soen');
+      if (!soen.gone) v += soen.hp * 30;
+      return v;
+    }
+    case 'B24': {
+      const ch = getUnit(s, 'chail');
+      if (ch.gone) return v;
+      // 돌벽의 빈 틈(6, 1) 아래 세로 줄(6, 3) · (6, 4)에 다리 둘
+      const bridges = [3, 4].filter((y) => s.terrain[y * s.w + 6] === 'bridge').length;
+      v += bridges * 700;
+      if (ch.pos.y <= 1) v += 3000;
+      else if (bridges >= 2) v += 600 - dist(ch.pos, { x: 6, y: 3 }) * 50;
+      else {
+        const logs = s.props.filter((o) => o.kind === 'log');
+        v -= dist(ch.pos, { x: 6, y: 6 }) * 30;
+        if (logs.length) v -= Math.min(...logs.map((o) => dist(ch.pos, o.pos))) * 10;
+      }
+      const b = s.units.find((u) => u.id === 'baldric' && !u.gone);
+      const arthur = s.units.find((u) => u.id === 'arthur' && !u.gone);
+      if (b && arthur) v -= dist(arthur.pos, b.pos) * 15;
+      for (const a of allies) {
+        if (a.gone || a.id === 'chail' || a.id === 'arthur' || !undead.length) continue;
+        v -= Math.min(...undead.map((e) => dist(a.pos, e.pos))) * 2;
+      }
+      return v;
+    }
+    case 'BD1': {
+      v += s.units.filter((u) => u.side === 'enemy' && u.gone).length * 40;
+      for (const id of ['zs1', 'zs2', 'zs3', 'zs4']) {
+        const z = getUnit(s, id);
+        if (!z.gone) v -= Math.abs(z.pos.y - 3) * 20;
+      }
+      return v;
+    }
+    case 'TE1':
+    case 'H14': {
+      const exits = exitTiles(s);
+      const carriers = allies.filter((u) => !u.gone && !u.carriedBy && (u.skills.includes('carry') || s.mapId === 'H14'));
+      const need = s.mapId === 'TE1' ? ['w1', 'w2', 'w3'] : ['teo', 'r1', 'r2'];
+      for (const id of need) {
+        const u = getUnit(s, id);
+        if (u.gone === 'escaped') v += 500;
+        else if (u.gone) v -= 500;
+        else if (u.carriedBy) v -= Math.min(...exits.map((p) => dist(getUnit(s, u.carriedBy!).pos, p))) * 25 + 50;
+        else if (s.mapId === 'TE1') v -= Math.min(...carriers.filter((c) => !c.carrying).map((c) => dist(c.pos, u.pos)), 20) * 15 + 200;
+        else v -= Math.min(...exits.map((p) => dist(u.pos, p))) * 30;
+        if (!u.gone && s.mapId === 'H14' && u.hp < u.maxHp) v -= 40;
+      }
+      if (s.mapId === 'TE1') {
+        const fin = getUnit(s, 'fin');
+        if (fin.hp < fin.maxHp) v -= 200;
+      } else {
+        for (const a of allies) {
+          if (a.gone || need.includes(a.id) || !undead.length) continue;
+          v -= Math.min(...undead.map((e) => dist(a.pos, e.pos))) * 3;
+        }
+      }
+      return v;
+    }
+    case 'H15': {
+      const k = getUnit(s, 'maou');
+      const luka = getUnit(s, 'luka');
+      if (s.flags?.pierce && !luka.gone) {
+        v += (k.maxHp - k.hp) * 200;
+        v -= dist(luka.pos, k.pos) * 30;
+      }
+      return v;
+    }
+    case 'MB8': {
+      // 그 아이를 「본」 왕: 짓누르지 않고, 가까이 올 때까지 기다린다(장막을 거두는 길)
+      const boy = s.units.find((u) => u.id === 'boy' && !u.gone);
+      const king = s.units.find((u) => u.id === 'maou' && !u.gone);
+      if (boy && king && s.maou && s.maou.sem >= 3) v -= (boy.down ? 500 : 0) + dist(boy.pos, king.pos) * 10;
+      return v;
+    }
+  }
+  return v;
 }
 
 /** 5막(차일 B19 · B20, 용사 H12 · H13)의 길잡이 */
@@ -425,6 +546,7 @@ const MAOU_KEPT: Record<string, string[]> = {
   MB2: ['bron', 'gara', 'gara_kid', 'miner'],
   MB3: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
   MB5: ['d1', 'd2', 'd3', 'o1', 'o2', 'e1'],
+  MB7: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'],
 };
 
 /** 마왕 루트의 소환 지휘전: 마력 · 소환수 · 장막이 튕길 공격, 그리고 판마다 길잡이 */

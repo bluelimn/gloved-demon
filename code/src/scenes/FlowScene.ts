@@ -114,7 +114,9 @@ export class FlowScene extends Phaser.Scene {
     let ry = TOP + 6;
     if (Object.values(ACTS).some((a) => a.route === route)) {
       const anySeen = shelf.endings.length > 0;
-      const kinds = [...new Set([...Object.values(ACTS).filter((a) => a.route === route).map((a) => a.kind), '이른 엔딩' as const])].filter((kind) =>
+      const kinds = [
+        ...new Set([...Object.values(ACTS).filter((a) => a.route === route).map((a) => a.kind), '진엔딩' as const, '이른 엔딩' as const]),
+      ].filter((kind) =>
         Object.values(ENDINGS).some((e) => e.route === route && e.kind === kind),
       );
       for (const kind of kinds) {

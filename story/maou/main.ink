@@ -1,5 +1,5 @@
 // 마왕 루트 — 왕좌의 눈(설계서 3.2, 설계/마왕루트_뼈대.md). 프롤로그 「왕이 홀로 선 밤」(100여 년 전)은 결산이 붙은 막이고,
-// 지금 시대 1 ~ 5막은 차일 1 ~ 5막과 같은 때를 모르한의 옥좌에서 산다(막별/마왕1-4막.md · 5막.md). 6막은 다음 업데이트(M8).
+// 지금 시대 1 ~ 6막은 차일 1 ~ 6막과 같은 때를 모르한의 옥좌에서 산다(막별/마왕1-4막.md · 5막.md · 마왕6막.md). 6막은 최종 엔딩으로 끝난다(@final).
 // 숨은 수치(설계서 4.2): hand 손(+ 맡김 / - 짓누름), king 왕(+ 내려놓음 / - 움켜쥠), names 이름(승전가 · 명부에 남긴 이름)
 // 스포일러 처리(15.2): 미끼는 「냉정한 전술」로만 보여 주고, 린덴차인을 없앤 진짜 이유는 여기서 말하지 않는다.
 // 대본 약속: 로직에 방문 횟수를 쓰지 않고 변수를 쓴다. 지금 시대 대본은 hand · king · names 를 읽지 않는다(막 결산은 mh · mk).
@@ -26,6 +26,10 @@ INCLUDE act5/mo14.ink
 INCLUDE act5/mo15.ink
 INCLUDE act5/mo16.ink
 INCLUDE act5/tally.ink
+INCLUDE act6/mo17.ink
+INCLUDE act6/mo18.ink
+INCLUDE act6/mo19.ink
+INCLUDE act6/endings.ink
 
 VAR hand = 0
 VAR king = 0
@@ -84,6 +88,22 @@ VAR mact2 = ""
 VAR mact3 = ""
 VAR mact4 = ""
 VAR mact5 = ""
+
+// ── 6막 「홀로 선 밤」(막별/마왕6막.md · 결말.md) ──
+// 6막 대본이 앞 막에서 읽는 것: baited · m7, 접은 값 let_go(누적 왕 ≥ 3), 책장 변수
+VAR mc5 = 0
+// 큰 선택 M8 「돌아오는 이름들」(18장): 1 = 지우라 · 2 = 하르겐을 불러라 · 3 = 성벽에서 내려보내라
+VAR m8 = 0
+// 소환 지휘전 MB7 「북쪽 국경」 · MB8 「마지막 밤」(1 = 셈 밖의 칼 · 2 = 짓눌렀다 · 3 = 장막을 거두었다)
+VAR mb7 = 0
+VAR mb8 = 0
+// 접은 값(게임이 장마다 넣는다, story/derived.ts): 움켜쥔 것을 내려놓을 수 있나(누적 왕 ≥ 3)
+VAR can_let_go = false
+// 다른 눈: 차일 95장 · 용사 24장
+VAR seen_ch95 = false
+VAR seen_h24 = false
+// 6막의 끝(최종 엔딩 ID)
+VAR mact6 = ""
 
 -> maou_p1
 

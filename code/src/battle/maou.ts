@@ -19,6 +19,7 @@ export const MANA_COST: Partial<Record<SkillId, number>> = {
   lance: 2,
   wardwall: 3,
   shadow: 2,
+  wave: 4,
 };
 
 export type SummonKind = 'guard' | 'hound' | 'gargoyle' | 'wyvern';
@@ -31,7 +32,7 @@ export const SUMMONS: Record<SummonKind, { name: string; token: string; color: s
   wyvern: { name: '와이번', token: 'wyvern', color: '#5a4a8a', hp: 3, move: 5, skill: 'swoop', flier: true },
 };
 
-export const MAOU_SKILLS = new Set<SkillId>(['sm_guard', 'sm_hound', 'sm_gargoyle', 'sm_wyvern', 'gravity', 'veil', 'lance', 'wardwall', 'shadow']);
+export const MAOU_SKILLS = new Set<SkillId>(['sm_guard', 'sm_hound', 'sm_gargoyle', 'sm_wyvern', 'gravity', 'veil', 'lance', 'wardwall', 'shadow', 'wave', 'unveil']);
 const SUMMON_SKILLS = new Set<SkillId>(['pike', 'bite', 'smash', 'swoop']);
 
 export function isMaouSkill(skill: SkillId): boolean {
@@ -117,6 +118,28 @@ export function checkMaou(s: BattleState, skill: SkillId): string | null {
   return null;
 }
 
+/** 검은 파도가 쓸고 가는 줄: 마왕 곁 d 쪽으로 다섯 칸(벽에서 멈춘다) */
+export function waveTiles(s: BattleState, from: Pos, at: Pos): Pos[] {
+  const d = ALL_DIRS.find((dd) => {
+    const q = step(from, dd);
+    return q.x === at.x && q.y === at.y;
+  });
+  if (d === undefined) return [];
+  const out: Pos[] = [];
+  for (let k = 1; k <= 5; k++) {
+    const q = step(from, d, k);
+    if (!inBounds(s, q) || terrainAt(s, q) === 'wall') break;
+    out.push(q);
+  }
+  return out;
+}
+
+/** 장막을 거둘 수 있나(마왕 6막 MB8): 셈 목록이 「어린 손」까지 닿고, 그 아이가 4칸 안까지 다가왔을 때 */
+const canUnveil = (s: BattleState): boolean => {
+  const king = maouUnit(s);
+  return !!s.maou && !!king && s.maou.sem >= 3 && !!s.flags?.unveilable && s.units.some((u) => u.weak === 3 && onBoard(u) && dist(u.pos, king.pos) <= 4);
+};
+
 /** 마왕 · 소환수 기술의 대상 */
 export function maouTargets(s: BattleState, u: Unit, skill: SkillId): Pos[] {
   const here = u.pos;
@@ -140,6 +163,10 @@ export function maouTargets(s: BattleState, u: Unit, skill: SkillId): Pos[] {
         const e = countedAt(s, q);
         return !!e && e.bound <= 0;
       });
+    case 'wave':
+      return adjacent.filter((q) => terrainAt(s, q) !== 'wall' && waveTiles(s, here, q).some((p) => !!countedAt(s, p)));
+    case 'unveil':
+      return canUnveil(s) ? [{ ...here }] : [];
     case 'pike': {
       const out: Pos[] = [];
       for (const d of ALL_DIRS) {
@@ -267,6 +294,31 @@ export function resolveMaou(c: Ctx, u: Unit, skill: SkillId, at: Pos): void {
     }
     case 'swoop':
       if (foe) damage(c, foe, 2, { crit: critFor(c) });
+      break;
+    case 'wave': {
+      // 원작 95장: 손을 저으면 검은 파도가 수십을 쓸어 낸다
+      const tiles = waveTiles(s, u.pos, at);
+      const d = ALL_DIRS.find((dd) => {
+        const q = step(u.pos, dd);
+        return q.x === at.x && q.y === at.y;
+      });
+      c.emit({ t: 'sweep', id: u.id, tiles });
+      c.emit({ t: 'text', at: { ...at }, text: '검은 파도', color: '#b48ae8' });
+      if (d === undefined) break;
+      // 먼 쪽부터 민다(앞의 적이 뒤의 적에 막히지 않게)
+      for (const p of [...tiles].reverse()) {
+        const e = countedAt(s, p);
+        if (!e) continue;
+        pushUnit(c, e, d, 2, 1, true);
+        knockDown(c, e);
+      }
+      break;
+    }
+    case 'unveil':
+      // 원작 95장의 다른 밤: 장막을 거두고, 칼도 마법도 없이 그 아이 앞에 선다
+      s.flags = { ...s.flags, unveil: 1 };
+      if (m) m.veil = 0;
+      c.emit({ t: 'text', at: { ...u.pos }, text: '장막을 거두었다', color: '#e0d0f0' });
       break;
   }
 }

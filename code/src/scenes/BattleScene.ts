@@ -119,6 +119,17 @@ const SKILL_ICONS: Partial<Record<SkillId, string>> = {
   bite: 'icon.push',
   smash: 'icon.push',
   swoop: 'icon.sk_blade',
+  // 6막(화면 그림 M8 아이콘 묶음)
+  axle: 'icon.sk_axle',
+  climb: 'icon.sk_climb',
+  fling: 'icon.throw',
+  uncover: 'icon.sk_uncover',
+  pierce: 'icon.sk_blade',
+  rally: 'icon.sk_rally',
+  unravel: 'icon.sk_unravel',
+  wave: 'icon.sp_wave',
+  unveil: 'icon.sp_unveil',
+  unbar: 'icon.sk_pry',
 };
 
 type Mode = 'busy' | 'idle' | 'unit' | 'target' | 'target2' | 'confirm' | 'done';
@@ -136,6 +147,10 @@ const PROP_NOTE: Partial<Record<PropKind, string>> = {
   frostcart: '서리 낀 수레: 천 아래 서리가 엉겨 있다. 지나갈 수 없다. 곁의 눈 없는 것은 사슬로 여기에 옭아맬 수 있다.',
   crates: '단단히 쌓인 궤짝 더미: 한 번 밀면 기우뚱하며 헐거워지고, 그다음에 무너진다.',
   gravel: '자갈 비탈: 밀면 미는 쪽으로 세 칸이 무너져, 그 자리의 눈 없는 것을 파묻는다.',
+  supplycart: '보급 수레: 굄목과 바퀴 축을 장갑으로 살짝 풀어 둘 수 있다(「축 풀기」). 협로에 들어서면 엉긴다.',
+  loosecart: '축이 풀린 수레: 겉으로는 멀쩡하다. 협로에 들어서면 바퀴가 빠진다.',
+  keepwall: '보루의 돌벽: 지나갈 수 없다. 차일만 손끝으로 짚어 넘어 오른다(「넘어 오르기」 — 돌벽 너머가 비어 있어야 한다).',
+  mound: '흙더미: 밑동을 파 두었다. 밀면 미는 쪽으로 세 칸이 무너져, 그 자리의 눈 없는 것을 파묻는다.',
 };
 
 interface UnitView {

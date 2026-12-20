@@ -193,6 +193,38 @@ export const COUNCILS: Record<string, CouncilDef> = {
       semPetition('「흰 깃발 아래에는 아이들도 섞여 있습니다. 머릿수를 채우려 끌려온 아이들이.」'),
     ],
   },
+  // 마왕 6막(막별/마왕6막.md 3절): 피란민 · 성벽 · 마지막 셈
+  C5: {
+    name: '마지막 결재',
+    place: '모르한 · 알현실',
+    backdrop: 'bg.morhan_throne',
+    intro: '남쪽에서 대회전의 소식이 올라온다. 마지막 청원 셋을 결재한다.',
+    petitions: [
+      {
+        who: 'hargen',
+        name: '하르겐',
+        title: '남쪽의 피란민',
+        text: '「남쪽 전선에서 쫓겨 온 이들이 성문 앞에 있습니다. 어디에 들이시겠습니까.」',
+        options: [
+          { label: '성 안에', desc: '성 안의 마당을 내준다. 창고가 준다.', delta: { people: 1, granary: -1 } },
+          { label: '국경 마을에', desc: '북쪽 국경의 빈집들로 보낸다. 일손이 는다.', delta: { granary: 1 } },
+          { label: '돌려보내라', desc: '성문은 닫아 둔다. 국경의 창이 그 몫을 먹는다.', delta: { army: 1, people: -1 } },
+        ],
+      },
+      {
+        who: 'volk',
+        name: '볼크',
+        title: '성벽의 사람',
+        text: '「삼국의 대군이 올라올 것입니다. 성벽에 누구를 세우시겠습니까.」',
+        options: [
+          { label: '전사만', desc: '창을 든 이만 성벽에 오른다.', delta: { army: 1 } },
+          { label: '일손까지', desc: '돌을 나르던 손에도 창을 쥐여 성벽에 세운다.', delta: { army: 2, people: -1 } },
+          { label: '아무도 — 성문을 닫아만 둔다', desc: '성벽은 비워 둔다. 백성은 골목에 남는다.', delta: { people: 1, army: -1 } },
+        ],
+      },
+      semPetition('「대군의 맨 끝에는, 창 한 자루를 겨우 쥔 아이들도 서 있다고 합니다. 그 아이들까지 세시겠습니까.」'),
+    ],
+  },
 };
 
 /** 청원마다 하나씩 고르는 모든 짝의 비트 합(탐색 테스트가 갈래로 쓴다) */
@@ -214,7 +246,7 @@ export function chosenOptions(def: CouncilDef, mask: number): CouncilOption[] {
   return out;
 }
 
-const COUNCIL_ORDER = ['C1', 'C2', 'C3', 'C4'];
+const COUNCIL_ORDER = ['C1', 'C2', 'C3', 'C4', 'C5'];
 
 /** 나라의 저울: 지난 결재들(c1 ~ c4 비트 합)을 차례로 쌓는다 */
 export function realmOf(masks: Partial<Record<string, number>>): Record<Gauge, number> {
@@ -259,6 +291,8 @@ export function kitOf(extra: Partial<Record<string, number>>, act: number): { sk
   if (lance) skills.push('lance');
   if (wardwall) skills.push('wardwall');
   if (shadow) skills.push('shadow');
+  // 6막: 검은 파도(막별/마왕6막.md 5 · 6절, 16번 결정)
+  if (act >= 6) skills.push('wave');
   return { skills, devour };
 }
 

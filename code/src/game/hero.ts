@@ -29,13 +29,30 @@ export const NATIONS: Record<Nation, NationDef> = {
 
 export const NATION_ORDER: Nation[] = ['zaflan', 'karso', 'belluen'];
 
-export type HeroSkillId = 'combo' | 'taunt' | 'honed' | 'trap' | 'firstaid' | 'appraise' | 'cleave' | 'shove' | 'chain' | 'temper' | 'snare' | 'armor' | 'ashblade';
+export type HeroSkillId =
+  | 'combo'
+  | 'taunt'
+  | 'honed'
+  | 'trap'
+  | 'firstaid'
+  | 'appraise'
+  | 'cleave'
+  | 'shove'
+  | 'chain'
+  | 'temper'
+  | 'snare'
+  | 'armor'
+  | 'ashblade'
+  | 'rally'
+  | 'unravel';
 
 export interface HeroSkillDef {
   id: HeroSkillId;
   nation: Nation;
   /** 단(1막 = 1단, 2막부터 2단, 4막부터 3단 · 막별/용사2-3막.md 6.2, 용사4막.md 5절) */
   tier: 1 | 2 | 3;
+  /** 이 단보다 늦게 열리는 스킬: 막사의 단이 이 값 이상이어야 익힌다(자플랜 · 벨류엔 3단은 6막 막사 = 4, 용사6막.md 5절) */
+  opens?: number;
   /** 대본 변수 h_skills 의 비트 */
   bit: number;
   name: string;
@@ -64,16 +81,20 @@ export const HERO_SKILLS: HeroSkillDef[] = [
   { id: 'armor', nation: 'belluen', tier: 2, bit: 2048, name: '값비싼 갑옷', kind: '늘 켜짐', desc: '최대 체력 +2.', icon: 'icon.sk_armor' },
   // 3단(4막): 카르소 「???」 자리 — HC5 에서 잿빛 칼을 쥐었을 때만(용사4막.md 5절)
   { id: 'ashblade', nation: 'karso', tier: 3, bit: 4096, name: '사멸정 바르기', kind: '늘 켜짐', desc: '검 · 연속 베기의 피해 +2(벼린 날 · 담금질과 겹친다). 헤스의 잿빛 칼을 쥐었을 때만 열린다.', icon: 'icon.sk_ashblade' },
+  // 3단(6막): 자플랜 · 벨류엔의 남은 자리(용사6막.md 5절)
+  { id: 'rally', nation: 'zaflan', tier: 3, opens: 4, bit: 8192, name: '대열 세우기', kind: '기술', desc: '곁의 동료 모두 이번 적 차례에 받는 피해 -1. 3턴 쉰다.', battle: 'rally', icon: 'icon.sk_rally' },
+  { id: 'unravel', nation: 'belluen', tier: 3, opens: 4, bit: 16384, name: '실 끊기', kind: '기술', desc: '3칸 안 눈 없는 것 하나를 눕힌다 — 다시 일어나지 않는다. 2턴 쉰다.', battle: 'unravel', icon: 'icon.sk_unravel' },
 ];
 
 /** 레벨 n 이 되는 데 필요한 증표 수(LEVELS[n - 1]) */
 export const LEVELS = [0, 2, 5, 9, 14, 20, 27, 35];
-/** 막마다의 레벨 상한(1막 Lv3 · 2막 Lv4 · 3막 Lv5 · 4막 Lv6 · 5막 Lv7) */
+/** 막마다의 레벨 상한(1막 Lv3 · 2막 Lv4 · 3막 Lv5 · 4막 Lv6 · 5막 Lv7 · 6막 Lv8) */
 export const ACT1_CAP = 3;
 export const ACT2_CAP = 4;
 export const ACT3_CAP = 5;
 export const ACT4_CAP = 6;
 export const ACT5_CAP = 7;
+export const ACT6_CAP = 8;
 /** 2단을 여는 그 나라 평판 */
 export const TIER2_REP = 3;
 
@@ -151,6 +172,7 @@ export function canLearn(h: HeroState, id: HeroSkillId, tier = 1): { ok: boolean
   const def = skillDef(id);
   if (hasSkill(h.skills, id)) return { ok: false, why: '이미 익혔다' };
   if (def.tier > tier) return { ok: false, why: `${def.tier}단은 다음 막에 열린다` };
+  if (def.opens && def.opens > tier) return { ok: false, why: `${NATIONS[def.nation].name} 3단은 마지막 막에 열린다` };
   if (def.id === 'ashblade' && !h.ash) return { ok: false, why: '잿빛 칼을 쥐지 않았다' };
   const need = def.tier >= 2 ? TIER2_REP : 1;
   if (h.rep[def.nation] < need) return { ok: false, why: `${NATIONS[def.nation].name} 평판이 ${need} 이상이어야 한다` };
@@ -181,8 +203,8 @@ export interface BarracksDef {
   name: string;
   backdrop: string;
   cap: number;
-  /** 여기서 익힐 수 있는 스킬의 단(1막 1, 2막부터 2, 4막부터 3) */
-  tier: 1 | 2 | 3;
+  /** 여기서 익힐 수 있는 스킬의 단(1막 1, 2막부터 2, 4막부터 3, 6막 4 = 자플랜 · 벨류엔 3단까지) */
+  tier: 1 | 2 | 3 | 4;
   /** 증표를 셈하는 사람의 한 줄 */
   settleLine: string;
   /** 처음 여는 막사면 설명을 보여 준다 */
@@ -263,5 +285,20 @@ export const BARRACKS: Record<string, BarracksDef> = {
     cap: ACT5_CAP,
     tier: 3,
     settleLine: '감독: 벽돌은 몇 장인지 센다. 그 벽 위에 설 놈은 안 센다.',
+  },
+  // 용사 6막(막별/용사6막.md 5절)
+  bastion: {
+    name: '방벽 막사',
+    backdrop: 'bg.storm_wall',
+    cap: ACT6_CAP,
+    tier: 4,
+    settleLine: '방벽 서기: 산 놈 증표는 여기서 센다. 죽은 놈 것은 회수반이 센다.',
+  },
+  vanguard: {
+    name: '왕 직속 정예 · 숙영지',
+    backdrop: 'bg.snow_pass',
+    cap: ACT6_CAP,
+    tier: 4,
+    settleLine: '협의회 서기: 마지막 장부다. 여기 적히는 이름이 노래가 된다.',
   },
 };

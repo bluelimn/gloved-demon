@@ -35,6 +35,8 @@ const SIDE: Array<{ id: string; name: string; when: string }> = [
   { id: 'sam', name: '샘', when: '차일의 2막을 끝내면 이 이름이 새겨진다.' },
   { id: 'dwik', name: '드위크', when: '차일의 2막을 끝내면 이 이름이 새겨진다.' },
   { id: 'eiris', name: '에이리스', when: '차일의 2막을 끝내면 이 이름이 새겨진다.' },
+  { id: 'baldric', name: '발데릭', when: '차일의 6막에서, 무너지지 않는 방벽 앞에 서면 이 이름이 새겨진다.' },
+  { id: 'teo', name: '테오', when: '차일의 6막에서, 무너지지 않는 방벽 앞에 서면 이 이름이 새겨진다.' },
 ];
 const SIDE_COUNT = 10;
 
@@ -63,6 +65,18 @@ export class NameWallScene extends Phaser.Scene {
       else this.erased(x, 320, 236, 300, true, '인간의 눈. 아직 새겨지지 않은 이름이다(다음 업데이트).');
     });
     addText(this, GAME_WIDTH / 2, 540, '외전 — 이야기 속에서 만나면 이름이 새겨진다', { size: 'tiny', color: COLORS.dim, originX: 0.5 });
+    // 세 본편의 최종 엔딩을 모두 보면 진엔딩 힌트가 열린다(결말.md 8절)
+    const ends = shelfSnapshot().endings;
+    const finished = MAIN.filter((s) => s && this.finished(s.id)).length;
+    if (finished === MAIN.length && !ends.includes('no_one_erased')) {
+      addText(this, GAME_WIDTH / 2, 140, `세 눈의 끝을 모두 보았다 — ${ENDINGS.no_one_erased?.hint ?? ''}`, {
+        size: 'tiny',
+        color: COLORS.quote,
+        originX: 0.5,
+        wrap: 1000,
+        align: 'center',
+      });
+    }
     for (let i = 0; i < SIDE_COUNT; i++) {
       const x = GAME_WIDTH / 2 + (i - (SIDE_COUNT - 1) / 2) * 112;
       const side = SIDE[i];
@@ -118,11 +132,17 @@ export class NameWallScene extends Phaser.Scene {
       const all = Object.entries(ENDINGS).filter(([, e]) => e.route === id);
       const seen = all.filter(([k]) => shelf.endings.includes(k)).length;
       const cleared = main.filter((c) => shelf.cleared.includes(c)).length;
-      return `${cleared} / ${main.length}장 · 결말 ${seen} / ${all.length}`;
+      return `${cleared} / ${main.length}장 · 결말 ${seen} / ${all.length}${this.finished(id) ? ' · 끝' : ''}`;
     }
     const done = chapters.every((c) => shelf.cleared.includes(c));
     if (ROUTES[id].side) return done ? '외전 ✓' : '외전';
     return done ? '프롤로그 끝냄 ✓' : '프롤로그';
+  }
+
+  /** 이 본편의 최종 엔딩(진엔딩 포함)을 하나라도 봤는가 */
+  private finished(id: string): boolean {
+    const seen = shelfSnapshot().endings;
+    return Object.entries(ENDINGS).some(([k, e]) => e.route === id && (e.kind === '최종 엔딩' || e.kind === '진엔딩') && seen.includes(k));
   }
 
   private erased(x: number, y: number, w: number, h: number, big: boolean, why = '아직 새겨지지 않은 이름이다.'): void {

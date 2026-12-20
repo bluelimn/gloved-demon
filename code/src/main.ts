@@ -15,6 +15,7 @@ import { BarracksScene } from './scenes/BarracksScene';
 import { CollectionScene } from './scenes/CollectionScene';
 import { DefenseScene } from './scenes/DefenseScene';
 import { EndingScene } from './scenes/EndingScene';
+import { AfterScene } from './scenes/AfterScene';
 import { FlowScene } from './scenes/FlowScene';
 import { JourneyScene } from './scenes/JourneyScene';
 import { InterludeScene } from './scenes/InterludeScene';
@@ -79,6 +80,7 @@ async function start(): Promise<void> {
       InterludeScene,
       CouncilScene,
       ChapterEndScene,
+      AfterScene,
       EndingScene,
       FlowScene,
       CollectionScene,

@@ -1,4 +1,5 @@
 import arthurJson from '../../../story/arthur/main.ink';
+import baldricJson from '../../../story/baldric/main.ink';
 import chailJson from '../../../story/chail/main.ink';
 import dwikJson from '../../../story/dwik/main.ink';
 import eirisJson from '../../../story/eiris/main.ink';
@@ -8,10 +9,11 @@ import kardanJson from '../../../story/kardan/main.ink';
 import maouJson from '../../../story/maou/main.ink';
 import samJson from '../../../story/sam/main.ink';
 import soenJson from '../../../story/soen/main.ink';
+import teoJson from '../../../story/teo/main.ink';
 import { HEEDED_VALUES } from '../minigame/camp';
 
 /** 루트(주인공)와 장 목록. 대본은 story/<루트>/main.ink 하나에 장 파일들이 INCLUDE 로 이어진다. */
-export type RouteId = 'chail' | 'arthur' | 'maou' | 'hero' | 'soen' | 'kardan' | 'gr' | 'sam' | 'dwik' | 'eiris';
+export type RouteId = 'chail' | 'arthur' | 'maou' | 'hero' | 'soen' | 'kardan' | 'gr' | 'sam' | 'dwik' | 'eiris' | 'baldric' | 'teo';
 
 export interface RouteDef {
   id: RouteId;
@@ -28,13 +30,13 @@ export interface RouteDef {
 }
 
 export const ROUTES: Record<RouteId, RouteDef> = {
-  chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」 · 2막 「다섯의 그림자」 · 3막 「강해지는 길」 · 4막 「더 큰 손」 · 5막 「왕이 아닌 손」' },
+  chail: { id: 'chail', name: '차일', protagonist: 'chail', json: chailJson, first: 'ch01', span: '1막 「장갑」 · 2막 「다섯의 그림자」 · 3막 「강해지는 길」 · 4막 「더 큰 손」 · 5막 「왕이 아닌 손」 · 6막 「일하는 손」' },
   // 아서는 외전(결정 2026-12-12): 차일 일행과 만나기 전의 이야기. 인간 본편 주인공은 새 용사(설계서 3.2)
   arthur: { id: 'arthur', name: '아서', protagonist: 'arthur', json: arthurJson, first: 'arthur_p', span: '아서 외전 「첫 증표」', side: true },
-  // 마왕 본편(설계/마왕루트_뼈대.md): 프롤로그는 결산이 붙은 막, 지금 시대 1 ~ 5막(M7). 6막은 M8
-  maou: { id: 'maou', name: '마왕', protagonist: 'maou', json: maouJson, first: 'maou_p1', span: '프롤로그 「왕이 홀로 선 밤」 · 1막 「변경의 노래」 · 2막 「북쪽 문」 · 3막 「사슬의 광장」 · 4막 「흩어진 이들」 · 5막 「거울」' },
+  // 마왕 본편(설계/마왕루트_뼈대.md): 프롤로그는 결산이 붙은 막, 지금 시대 1 ~ 5막(M7) · 6막(M8, 막별/마왕6막.md)
+  maou: { id: 'maou', name: '마왕', protagonist: 'maou', json: maouJson, first: 'maou_p1', span: '프롤로그 「왕이 홀로 선 밤」 · 1막 「변경의 노래」 · 2막 「북쪽 문」 · 3막 「사슬의 광장」 · 4막 「흩어진 이들」 · 5막 「거울」 · 6막 「홀로 선 밤」' },
   // 인간 본편(설계서 3.2 ②, 막별/용사1막.md): 1막 습격 파티의 막내. 이야기 위에 얹는 전술 RPG(6.14)
-  hero: { id: 'hero', name: '루카', protagonist: 'luka', json: heroJson, first: 'h01', span: '용사 1막 「막내」 · 2막 「증표의 값」 · 3막 「세 나라의 저울」 · 4막 「톱니바퀴」 · 5막 「방벽」' },
+  hero: { id: 'hero', name: '루카', protagonist: 'luka', json: heroJson, first: 'h01', span: '용사 1막 「막내」 · 2막 「증표의 값」 · 3막 「세 나라의 저울」 · 4막 「톱니바퀴」 · 5막 「방벽」 · 6막 「마지막 밤」' },
   // 외전 둘(막별/3막전반.md 6 · 7절): 소엔은 차일 1막을 끝내면, 카르단은 본편 20장을 끝내면 이름의 벽 아래 줄에 새겨진다
   soen: { id: 'soen', name: '소엔', protagonist: 'soen', json: soenJson, first: 'soen_s1', span: '소엔 외전 「흐름을 거스르는 것」', side: true },
   kardan: { id: 'kardan', name: '카르단', protagonist: 'kardan', json: kardanJson, first: 'kardan_k1', span: '카르단 외전 「사슬」', side: true },
@@ -44,6 +46,9 @@ export const ROUTES: Record<RouteId, RouteDef> = {
   sam: { id: 'sam', name: '샘', protagonist: 'sam', json: samJson, first: 'sam_s1', span: '샘 외전 「반지와 정원」', side: true },
   dwik: { id: 'dwik', name: '드위크', protagonist: 'dwik', json: dwikJson, first: 'dwik_d1', span: '드위크 외전 「다섯의 이름」', side: true },
   eiris: { id: 'eiris', name: '에이리스', protagonist: 'eiris', json: eirisJson, first: 'eiris_e1', span: '에이리스 외전 「숲을 나서지 않은 날」', side: true },
+  // 외전 둘(막별/6막.md 8절): 본편 85장을 끝내면 이름의 벽 아래 줄에 새겨진다
+  baldric: { id: 'baldric', name: '발데릭', protagonist: 'baldric', json: baldricJson, first: 'bal_b1', span: '발데릭 외전 「무너지지 않는 목」', side: true },
+  teo: { id: 'teo', name: '테오', protagonist: 'teo', json: teoJson, first: 'teo_t1', span: '테오 외전 「형제의 이름」', side: true },
 };
 
 export function isRouteId(v: unknown): v is RouteId {
@@ -73,14 +78,26 @@ export const SHELF_VARS: Record<RouteId, Array<{ name: string; cleared: string }
     // M7: 마왕 13장 · 마왕 6장(막별/5막.md 10절)
     { name: 'seen_mo13', cleared: 'mo13' },
     { name: 'seen_mo06', cleared: 'mo06' },
+    // M8: 외전 발데릭 · 테오 · 용사 21장 · 세 루트의 마지막 밤(막별/6막.md 11절, 결말.md 7절)
+    { name: 'seen_baldric', cleared: 'bal_b2' },
+    { name: 'seen_teo', cleared: 'teo_t2' },
+    { name: 'seen_h21', cleared: 'h21' },
+    { name: 'seen_h24', cleared: 'h24' },
+    { name: 'seen_mo19', cleared: 'mo19' },
   ],
   arthur: [],
-  // 차일 77장을 본 사람만: 그 아이가 명부 앞에서 무엇을 중얼거렸는지(막별/5막.md 10절)
-  maou: [{ name: 'seen_ch77', cleared: 'ch77' }],
-  // 아서 외전을 본 사람만: 우두머리가 그 「우두머리」라는 것을 알아본다(막별/용사1막.md 3절). 그르 외전을 본 사람만: 10장 그르의 화상
+  // 차일 77장을 본 사람만: 그 아이가 명부 앞에서 무엇을 중얼거렸는지(막별/5막.md 10절) · 마지막 밤의 다른 두 눈(결말.md 7절)
+  maou: [
+    { name: 'seen_ch77', cleared: 'ch77' },
+    { name: 'seen_ch95', cleared: 'ch95' },
+    { name: 'seen_h24', cleared: 'h24' },
+  ],
+  // 아서 외전을 본 사람만: 우두머리가 그 「우두머리」라는 것을 알아본다(막별/용사1막.md 3절). 그르 외전을 본 사람만: 10장 그르의 화상 · 마지막 밤의 다른 두 눈
   hero: [
     { name: 'seen_arthur', cleared: 'arthur_p' },
     { name: 'seen_gr', cleared: 'gr_g2' },
+    { name: 'seen_ch95', cleared: 'ch95' },
+    { name: 'seen_mo19', cleared: 'mo19' },
   ],
   soen: [],
   kardan: [],
@@ -94,6 +111,28 @@ export const SHELF_VARS: Record<RouteId, Array<{ name: string; cleared: string }
   dwik: [],
   // 샘 외전을 본 사람만: 늪의 호빗이 왜 혼자인지 안다
   eiris: [{ name: 'seen_sam', cleared: 'sam_s2' }],
+  baldric: [],
+  teo: [],
+};
+
+/**
+ * 접은 값(결말.md 2절): 게임이 누적값(손 · 왕 · 인연)과 책장으로 계산해 대본에 넣는 참/거짓(story/derived.ts).
+ * 책장 변수처럼 이야기를 열 때와 장이 시작될 때마다 다시 넣고, 탐색 테스트는 그 값을 읽는 장에서 참 · 거짓으로 갈라 본다.
+ * 대본은 이 값을 장(매듭) 안에서만 읽는다(장이 아닌 매듭에서 읽으면 탐색이 처음부터 갈라진다).
+ */
+export const DERIVED_VARS: Record<RouteId, string[]> = {
+  chail: ['elect', 'bonds_ok', 'true_ready'],
+  hero: ['truce', 'weak_hand'],
+  maou: ['can_let_go'],
+  arthur: [],
+  soen: [],
+  kardan: [],
+  gr: [],
+  sam: [],
+  dwik: [],
+  eiris: [],
+  baldric: [],
+  teo: [],
 };
 
 export interface ChapterDef {
@@ -174,6 +213,20 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   ch77b: { route: 'chail', act: '5막 · 왕이 아닌 손 · 만약', title: '만약. 옥좌 앞의 명부', detour: { from: 'ch77', to: 'ch79' } },
   ch77c: { route: 'chail', act: '5막 · 왕이 아닌 손 · 만약', title: '만약. 왕의 손', detour: { from: 'ch77', to: 'ch79' } },
   ch79: { route: 'chail', act: '5막 · 왕이 아닌 손', title: '79장. 복종하지 않는 무리', original: true },
+  // 6막(막별/6막.md 2절): 원작 2 ~ 3장을 게임 1장으로. 85장을 끝내면 외전 발데릭 · 테오가 새겨진다
+  ch81: { route: 'chail', act: '6막 · 일하는 손', title: '81장. 이름을 부르는 자리', original: true },
+  ch83: { route: 'chail', act: '6막 · 일하는 손', title: '83장. 흩어진 손을 부르다', original: true },
+  ch85: { route: 'chail', act: '6막 · 일하는 손', title: '85장. 무너지지 않는 방벽', original: true, unlocks: ['baldric', 'teo'] },
+  ch87: { route: 'chail', act: '6막 · 일하는 손', title: '87장. 첫 함성', original: true },
+  ch88: { route: 'chail', act: '6막 · 일하는 손', title: '88장. 양날의 진군', original: true },
+  ch88b: { route: 'chail', act: '6막 · 일하는 손 · 만약', title: '만약. 정면', detour: { from: 'ch88', to: 'ch89' } },
+  ch89: { route: 'chail', act: '6막 · 일하는 손', title: '89장. 죽은 자를 눕히는 빛', original: true },
+  ch91: { route: 'chail', act: '6막 · 일하는 손', title: '91장. 가장 약한 손의 자리', original: true },
+  ch93: { route: 'chail', act: '6막 · 일하는 손', title: '93장. 지워진 이름들', original: true },
+  ch95: { route: 'chail', act: '6막 · 일하는 손', title: '95장. 왕이 홀로 서는 밤', original: true },
+  ch96: { route: 'chail', act: '6막 · 일하는 손', title: '96장. 왕이라는 자리', original: true },
+  ch96b: { route: 'chail', act: '6막 · 일하는 손 · 만약', title: '만약. 새 왕', detour: { from: 'ch96', to: 'ch97' } },
+  ch97: { route: 'chail', act: '6막 · 일하는 손', title: '97장. 일하는 손', original: true },
   arthur_p: { route: 'arthur', act: '아서 외전 · 몇 년 전, 자플랜', title: '외전. 첫 증표' },
   maou_p1: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 1. 성벽 위의 밤' },
   maou_p2: { route: 'maou', act: '마왕 · 100여 년 전, 모르한', title: '프롤로그 2. 왕이 홀로 선 밤' },
@@ -194,6 +247,10 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   mo14: { route: 'maou', act: '마왕 5막 · 거울', title: '마왕 14장. 자애로운 얼굴', original: true },
   mo15: { route: 'maou', act: '마왕 5막 · 거울', title: '마왕 15장. 봉인된 구석' },
   mo16: { route: 'maou', act: '마왕 5막 · 거울', title: '마왕 16장. 닫힌 성문' },
+  // 마왕 6막(막별/마왕6막.md 2절): 대회전 동안의 북쪽 국경(창작) · 원작 94 · 95장을 옥좌에서
+  mo17: { route: 'maou', act: '마왕 6막 · 홀로 선 밤', title: '마왕 17장. 북쪽 국경' },
+  mo18: { route: 'maou', act: '마왕 6막 · 홀로 선 밤', title: '마왕 18장. 돌아오는 이름들', original: true },
+  mo19: { route: 'maou', act: '마왕 6막 · 홀로 선 밤', title: '마왕 19장. 왕이 홀로 서는 밤', original: true },
   h01: { route: 'hero', act: '용사 1막 · 막내', title: '용사 1장. 막내' },
   h02: { route: 'hero', act: '용사 1막 · 막내', title: '용사 2장. 숲으로 가는 길' },
   // 원작 3 · 4 · 5장을 인간 쪽에서(원작 장면의 명대사를 원문 그대로 쓴다)
@@ -219,6 +276,11 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   h18: { route: 'hero', act: '용사 5막 · 방벽', title: '용사 18장. 북쪽 고개' },
   h19: { route: 'hero', act: '용사 5막 · 방벽', title: '용사 19장. 형제의 이름' },
   h20: { route: 'hero', act: '용사 5막 · 방벽', title: '용사 20장. 무너지지 않는다는 벽' },
+  // 용사 6막 「마지막 밤」(막별/용사6막.md 2절): 원작 85 ~ 95장을 죽은 대열의 뒤에서, 왕 직속 정예 파티에서
+  h21: { route: 'hero', act: '용사 6막 · 마지막 밤', title: '용사 21장. 무너지지 않는 방벽', original: true },
+  h22: { route: 'hero', act: '용사 6막 · 마지막 밤', title: '용사 22장. 죽은 대열의 뒤' },
+  h23: { route: 'hero', act: '용사 6막 · 마지막 밤', title: '용사 23장. 전의가 꺾이는 소리', original: true },
+  h24: { route: 'hero', act: '용사 6막 · 마지막 밤', title: '용사 24장. 마지막 밤', original: true },
   soen_s1: { route: 'soen', act: '소엔 외전 · 정령 마을', title: '외전. 내려온 빛' },
   soen_s2: { route: 'soen', act: '소엔 외전 · 숲길', title: '외전. 흐름을 거스르는 것' },
   kardan_k1: { route: 'kardan', act: '카르단 외전 · 개선식', title: '외전. 개선식 다음 날' },
@@ -232,6 +294,11 @@ export const CHAPTERS: Record<string, ChapterDef> = {
   dwik_d2: { route: 'dwik', act: '드위크 외전 · 인간이 파 들어간 갱도', title: '외전. 광맥을 읽는 자' },
   eiris_e1: { route: 'eiris', act: '에이리스 외전 · 엘프 숲의 가장자리', title: '외전. 검은 연기' },
   eiris_e2: { route: 'eiris', act: '에이리스 외전 · 숲속의 늪', title: '외전. 늪의 호빗' },
+  // 외전 둘(막별/6막.md 8절)
+  bal_b1: { route: 'baldric', act: '발데릭 외전 · 3국 진영의 첫 겨울', title: '외전. 장군이라 불리는 자' },
+  bal_b2: { route: 'baldric', act: '발데릭 외전 · 방벽의 뒤', title: '외전. 서리 낀 수레' },
+  teo_t1: { route: 'teo', act: '테오 외전 · 방벽 위', title: '외전. 첫 돌격' },
+  teo_t2: { route: 'teo', act: '테오 외전 · 죽은 대열의 뒤', title: '외전. 물빛 아래' },
 };
 
 export function chapterTitle(id: string): string {
@@ -254,12 +321,14 @@ export interface ActDef {
   kind: EndingKind;
   /** 이 막의 장(우회 갈래 포함) */
   chapters: string[];
-  /** 막 결산 이름이 들어 있는 대본 변수(@act_end {act1}) */
+  /** 막 결산 이름이 들어 있는 대본 변수(@act_end {act1}). 마지막 막은 큰 결말(엔딩 ID)이 들어 있는 변수 */
   result: string;
   /** 다음 막의 첫 장(ink 매듭). 없으면 결산 화면에서 「다음 업데이트에서 이어집니다」 */
   next?: string;
   /** 결산 화면 맨 아래에 붙는 한 줄 */
   note?: string;
+  /** 루트의 마지막 막: 결산 대신 최종 엔딩(@final)으로 끝난다(결말.md 1절) */
+  final?: boolean;
 }
 
 export const ACTS: Record<string, ActDef> = {
@@ -316,7 +385,16 @@ export const ACTS: Record<string, ActDef> = {
     kind: '5막 결산',
     chapters: ['ch67', 'ch69', 'ch73', 'ch75', 'ch77', 'ch77b', 'ch77c', 'ch79'],
     result: 'act5',
-    note: '6막은 다음 업데이트에서 이어진다.',
+    next: 'ch81',
+  },
+  // 6막(막별/6막.md, M8): 결산 대신 최종 엔딩. 88 · 96장의 우회 갈래는 89 · 97장에서 합류한다
+  chail6: {
+    route: 'chail',
+    name: '6막 「일하는 손」',
+    kind: '최종 엔딩',
+    chapters: ['ch81', 'ch83', 'ch85', 'ch87', 'ch88', 'ch88b', 'ch89', 'ch91', 'ch93', 'ch95', 'ch96', 'ch96b', 'ch97'],
+    result: 'act6',
+    final: true,
   },
   hero1: {
     route: 'hero',
@@ -356,7 +434,16 @@ export const ACTS: Record<string, ActDef> = {
     kind: '5막 결산',
     chapters: ['h17', 'h18', 'h19', 'h20'],
     result: 'hact5',
-    note: '용사 6막은 다음 업데이트에서 이어진다.',
+    next: 'h21',
+  },
+  // 용사 6막(막별/용사6막.md): 결산 대신 최종 엔딩 다섯
+  hero6: {
+    route: 'hero',
+    name: '용사 6막 「마지막 밤」',
+    kind: '최종 엔딩',
+    chapters: ['h21', 'h22', 'h23', 'h24'],
+    result: 'hact6',
+    final: true,
   },
   // 마왕 루트(막별/마왕1-4막.md · 5막.md 4절): 프롤로그는 결산이 붙은 막. 프롤로그를 끝낸 옛 저장본은 결산 화면의 「다음 막으로」로 지금 시대에 들어간다
   maou0: {
@@ -378,7 +465,16 @@ export const ACTS: Record<string, ActDef> = {
     kind: '5막 결산',
     chapters: ['mo13', 'mo14', 'mo15', 'mo16'],
     result: 'mact5',
-    note: '마왕 6막 「홀로 선 밤」은 다음 업데이트에서 이어진다.',
+    next: 'mo17',
+  },
+  // 마왕 6막(막별/마왕6막.md): 결산 대신 최종 엔딩 셋
+  maou6: {
+    route: 'maou',
+    name: '마왕 6막 「홀로 선 밤」',
+    kind: '최종 엔딩',
+    chapters: ['mo17', 'mo18', 'mo19'],
+    result: 'mact6',
+    final: true,
   },
 };
 
@@ -436,9 +532,10 @@ export const MINIGAMES: Record<string, MinigameDef> = {
  * 결말(설계서 4.1 · 4.4).
  *  - 막 결산: 막 끝에서 쌓인 손 · 왕 수치로 정해지는 마지막 장면(act1/tally.ink, @act_end). 프린세스 메이커의 연말 평가처럼 여럿 중 하나를 본다.
  *  - 이른 엔딩: 우회 갈래에서 돌아갈 기회를 한 번 더 거절했을 때만(@ending).
+ *  - 최종 엔딩 · 진엔딩: 루트의 마지막 막 끝의 큰 결말(@final, 결말.md). 뒤에 「그 뒤의 일」 · 「걸어온 길」이 붙는다.
  * chapter = 돌아가기용 분기점(그 장의 큰 선택 직전). hint = 아직 못 본 결말의 한 줄 힌트. cg = 엔딩 화면 뒤 그림.
  */
-export type EndingKind = `${number}막 결산` | `${number}막 전반 결산` | '프롤로그 결산' | '이른 엔딩';
+export type EndingKind = `${number}막 결산` | `${number}막 전반 결산` | '프롤로그 결산' | '이른 엔딩' | '최종 엔딩' | '진엔딩';
 
 export interface EndingDef {
   name: string;
@@ -1060,5 +1157,126 @@ export const ENDINGS: Record<string, EndingDef> = {
     chapter: 'mo15',
     hint: '5막에서, 어느 쪽으로도 기울지 않는다면.',
     about: '왕은 그 웃음을 오래 보다가, 거울의 덮개를 다시 덮었다.',
+  },
+  // ───────── 최종 엔딩(결말.md, M8) ─────────
+  // 차일(막별/6막.md 3절): 큰 결말은 C7 에서 갈리고, 「그 뒤의 일」 카드가 붙는다
+  work_hands: {
+    name: '일하는 손',
+    kind: '최종 엔딩',
+    route: 'chail',
+    chapter: 'ch96',
+    cg: 'cg.end_workhands',
+    hint: '왕좌 앞에서, 끝까지 일꾼으로 남는다면.',
+    about: '무너진 것을 다시 세우는 손. 세상은 그 손을 노래하지 않았지만, 그 손이 세상을 다시 세웠다.',
+  },
+  all_hands: {
+    name: '모두의 손',
+    kind: '최종 엔딩',
+    route: 'chail',
+    chapter: 'ch96',
+    cg: 'cg.end_allhands',
+    hint: '곁의 동료 과반이 끝까지 곁을 지켰다면, 왕좌 앞에서 다른 말이 하나 더 생긴다.',
+    about: '여러 손이 함께 들어 올린 첫 자리. 차일은 잠깐만 앉았다가, 약속대로 내려왔다.',
+  },
+  new_king: {
+    name: '새 왕',
+    kind: '최종 엔딩',
+    route: 'chail',
+    chapter: 'ch96',
+    cg: 'cg.end_newking',
+    hint: '왕좌 앞에서 「잠깐만」 앉고, 말리는 손까지 뿌리친다면.',
+    about: '사람들은 새 노래를 지었다. 백 년 전의 노래와 아주 많이 닮은.',
+  },
+  no_one_erased: {
+    name: '아무도 지워지지 않는',
+    kind: '진엔딩',
+    route: 'chail',
+    chapter: 'ch96',
+    cg: 'cg.end_true',
+    hint: '세 눈의 끝을 모두 보고, 외전의 열쇠를 모으고, 동료 누구도 소홀히 하지 않았다면.',
+    about: '그르의 넓은 등과 브란트의 굽은 등이, 표석 앞에 나란히 섰다. 불러 준 이름이, 이번엔 살아서 대답했다.',
+  },
+  unfallen_wall: {
+    name: '무너지지 않는 방벽',
+    kind: '이른 엔딩',
+    route: 'chail',
+    chapter: 'ch88',
+    cg: 'cg.end_wall',
+    hint: '대회전에서 정면으로 부수려 하고, 물러설 기회까지 뿌리친다면.',
+    about: '방벽은 서 있었다. 그 위에서, 검은 말 위의 장군이 천천히 한 손을 들었다.',
+  },
+  // 용사(막별/용사6막.md 3절): 누가 왕을 쓰러뜨렸나(HC8) × 창을 내렸나(HC9), 그리고 돌아선 방패
+  hero_witness: {
+    name: '마지막 밤의 증인',
+    kind: '최종 엔딩',
+    route: 'hero',
+    chapter: 'h24',
+    cg: 'cg.end_witness',
+    hint: '마지막 밤, 이름 없는 칼이 왕을 스치고 — 창끝 앞의 목소리에 창을 내린다면.',
+    about: '망토를 두른 아이 대신, 그 밤의 진짜 이야기를 기억하는 사람이 하나 남았다.',
+  },
+  hero_champion: {
+    name: '영웅 용사',
+    kind: '최종 엔딩',
+    route: 'hero',
+    chapter: 'h24',
+    cg: 'cg.end_champion',
+    hint: '마지막 밤이 끝나고, 창을 거두지 않는다면.',
+    about: '사다리는 계속 높아졌다. 다음 전쟁을 기다리는 장군의 자리까지.',
+  },
+  hero_endwar: {
+    name: '전쟁을 끝낸 손',
+    kind: '최종 엔딩',
+    route: 'hero',
+    chapter: 'h24',
+    cg: 'cg.end_endwar',
+    hint: '장막이 세지 않는 손으로 왕을 끝내고, 창끝 앞의 목소리에 창을 내린다면.',
+    about: '마지막 적을 쓰러뜨린 손이, 그 자리에서 칼을 내려놓았다. 소년병의 손은 더러워지지 않았다.',
+  },
+  hero_endless: {
+    name: '끝나지 않는 토벌',
+    kind: '최종 엔딩',
+    route: 'hero',
+    chapter: 'h24',
+    cg: 'cg.end_endless',
+    hint: '왕을 직접 끝내고, 창을 거두지 않는다면.',
+    about: '왕을 벤 자의 목소리가 세 나라를 움직였다. 마지막에, 모든 종족이 그를 「새 마왕」이라 불렀다.',
+  },
+  hero_turned: {
+    name: '돌아선 방패',
+    kind: '최종 엔딩',
+    route: 'hero',
+    chapter: 'h23',
+    cg: 'cg.end_turned',
+    hint: '대회전에서 창을 내려놓고 물가로 건너간다면.',
+    about: '마지막 밤, 창끝 앞의 넷째 사람. 그 방패는 처음으로 안쪽이 아니라 바깥을 향했다.',
+  },
+  // 마왕(막별/마왕6막.md 5절): 마지막 밤(MB8)에 그 아이를 보았는가
+  maou_alone: {
+    name: '왕이 홀로 서는 밤',
+    kind: '최종 엔딩',
+    route: 'maou',
+    chapter: 'mo18',
+    cg: 'cg.ch95',
+    hint: '노래가 기억하는 대로 — 끝까지, 가장 약한 손을 세지 않는다면.',
+    about: '거짓이었던 노래의 제목이, 마지막 밤에 참이 되었다.',
+  },
+  maou_stepdown: {
+    name: '왕이 물러난 밤',
+    kind: '최종 엔딩',
+    route: 'maou',
+    chapter: 'mo18',
+    cg: 'cg.end_stepdown',
+    hint: '그 밤 미끼를 쓰지 않았고, 오래 내려놓아 왔다면 — 마지막 밤에 그 아이를 보고, 장막을 거둔다면.',
+    about: '왕관 대신 지팡이. 다음 날 아침의 첫 자리는, 왕 없이 열렸다.',
+  },
+  maou_eternal: {
+    name: '영원한 왕좌',
+    kind: '최종 엔딩',
+    route: 'maou',
+    chapter: 'mo18',
+    cg: 'cg.end_eternal',
+    hint: '마지막 밤, 셈에 넣은 그 아이를 짓누른다면.',
+    about: '대군은 물러갔고, 왕은 살아남았다. 골목의 이름들이, 다시 지워졌다.',
   },
 };

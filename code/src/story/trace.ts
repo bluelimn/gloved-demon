@@ -62,6 +62,17 @@ const TEXT: Record<RouteId, { hand: [string, string]; king: [string, string]; na
     king: ['원로들의 중립을 의심했다', '원로들의 중립을 따랐다'],
     names: '부를 이름이 늘었다',
   },
+  // 외전 둘(막별/6막.md 8절)
+  baldric: {
+    hand: ['산 자로만 버티려 했다', '수레의 천을 걷었다'],
+    king: ['원로회의 장부를 의심했다', '원로회의 장부를 따랐다'],
+    names: '쓰러진 병사의 이름을 기억했다',
+  },
+  teo: {
+    hand: ['업어서 데려가는 손이 늘었다', '칼을 쥔 손이 무거워졌다'],
+    king: ['벽의 명령을 의심했다', '벽의 명령을 따랐다'],
+    names: '부를 이름이 늘었다',
+  },
 };
 
 export function statDelta(now: Stats, before: Stats | null | undefined): Stats {

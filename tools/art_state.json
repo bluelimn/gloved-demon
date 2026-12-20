@@ -9,6 +9,16 @@
     "sha": "6b31ed9c89b031c4",
     "since": "2026-12-17"
   },
+  "bg.fort_barracks": {
+    "file": "bg.fort_barracks.png",
+    "sha": "9986407b498e9714",
+    "since": "2026-12-20"
+  },
+  "bg.liben_ash": {
+    "file": "bg.liben_ash.png",
+    "sha": "beeee1ef3d680157",
+    "since": "2026-12-20"
+  },
   "bg.morhan_wall": {
     "file": "bg.morhan_wall.png",
     "sha": "a251208b1be5622a",
@@ -123,6 +133,16 @@
     "file": "cg.ch16b.png",
     "sha": "a7d1ae234141d951",
     "since": "2026-12-19"
+  },
+  "cg.h01": {
+    "file": "cg.h01.png",
+    "sha": "c13a388312d4d815",
+    "since": "2026-12-20"
+  },
+  "cg.h03": {
+    "file": "cg.h03.png",
+    "sha": "c5313b95b376681a",
+    "since": "2026-12-20"
   },
   "cg.maou_p1": {
     "file": "cg.maou_p1.png",
@@ -348,6 +368,11 @@
     "file": "portrait.set_quarry.png",
     "sha": "adc037e1ca4c7593",
     "since": "2026-12-18"
+  },
+  "portrait.set_raid": {
+    "file": "portrait.set_raid.png",
+    "sha": "aae8c3ea4655fb1d",
+    "since": "2026-12-20"
   },
   "portrait.set_war": {
     "file": "portrait.set_war.png",

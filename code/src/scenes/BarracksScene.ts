@@ -270,7 +270,12 @@ export class BarracksScene extends Phaser.Scene {
         const ash = HERO_SKILLS.find((s) => s.tier === 3 && s.nation === 'karso')!;
         if (this.def.tier >= 3 && (this.h.ash || hasSkill(this.h.skills, ash.id))) this.skillNode(b, ash, cx, tierY[2]);
         else this.lockedNode(b, cx, tierY[2], 'icon.sk_unknown', '???', this.def.tier >= 3 ? '3단 · 잿빛 칼을 쥐지 않았다' : '3단 · ???');
-      } else this.lockedNode(b, cx, tierY[2], 'icon.sk_locked', '🔒', '3단 · 다음 막에');
+      } else {
+        // 자플랜 · 벨류엔 3단: 6막 막사(단 4)부터(용사6막.md 5절)
+        const t3 = HERO_SKILLS.find((s) => s.tier === 3 && s.nation === n);
+        if (t3 && (this.def.tier >= (t3.opens ?? 3) || hasSkill(this.h.skills, t3.id))) this.skillNode(b, t3, cx, tierY[2]);
+        else this.lockedNode(b, cx, tierY[2], 'icon.sk_locked', '🔒', '3단 · 다음 막에');
+      }
     });
   }
 

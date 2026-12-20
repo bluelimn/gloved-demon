@@ -129,6 +129,9 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   핀: { id: 'fin', color: '#c8c0a8' },
   신병: { id: 'recruit', color: '#a8a090' },
   '방벽 감독': { id: 'wall_overseer', color: '#8a8a80' },
+  // 6막 · 외전 발데릭(막별/6막.md 10절)
+  요른: { id: 'jorn', color: '#9a8f7a', demon: true },
+  '원로회의 사자': { id: 'elder_envoy', color: '#d8d8c8' },
 };
 
 /** 이름만 있고 얼굴이 없는 사람들 */
@@ -140,6 +143,8 @@ const EXTRAS = [
   '늙은 오크', '파수꾼', '초병', '창병', '기병', '감독', '아내', '전선 서기', '회수반', '숲을 잃은 엘프', '홀로 남은 정령', '호빗 하인',
   // 마왕 루트
   '아이들', '늙은 포로', '수비대장', '근위병', '징집병', '관료',
+  // 6막
+  '고참', '늙은 드워프',
 ];
 
 export function speakerByName(name: string): Speaker | null {

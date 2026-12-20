@@ -28,6 +28,11 @@ INCLUDE act5/h18.ink
 INCLUDE act5/h19.ink
 INCLUDE act5/h20.ink
 INCLUDE act5/tally.ink
+INCLUDE act6/h21.ink
+INCLUDE act6/h22.ink
+INCLUDE act6/h23.ink
+INCLUDE act6/h24.ink
+INCLUDE act6/endings.ink
 
 VAR hand = 0
 VAR king = 0
@@ -144,6 +149,28 @@ VAR hb12 = 0
 VAR hb13 = 0
 // 5막 결산(act5/tally.ink): hact5_dead · hact5_brothers · hact5_count · hact5_wall
 VAR hact5 = ""
+
+// ── 6막 「마지막 밤」(막별/용사6막.md · 결말.md) ──
+// 6막은 결산 대신 최종 엔딩으로 끝난다(@final). 6막 대본이 앞 막에서 읽는 것: isolde_in, 접은 값(truce · weak_hand), 책장 변수
+VAR ha6 = 0
+VAR ka6 = 0
+// 큰 선택 HC7 「창을 내려놓을까」(23장): 1 = 창을 쥔 채 선다 · 2 = 테오 앞을 막아선다 · 3 = 건너간다(「돌아선 방패」)
+VAR hc7 = 0
+// HC8 「누가 왕을 쓰러뜨리나」(24장 H15 의 결과): 1 = 소년병의 칼 · 2 = 루카가 직접
+VAR hc8 = 0
+// HC9 「창을 내릴까」(24장, truce 일 때만): 1 = 내린다 · 2 = 거두지 않는다(오지 않으면 2)
+VAR hc9 = 0
+// 전투 결과(battle/maps.ts H14 · H15). H14 는 1 + 다치지 않은 신병 수
+VAR hb14 = 0
+VAR hb15 = 0
+// 접은 값(게임이 장마다 넣는다, story/derived.ts): 휴전 제안이 오나(누적 손 ≥ 0 또는 이름 ≥ 3) · 「약한 손」(증표 < 20, 전투에만 넘긴다)
+VAR truce = false
+VAR weak_hand = false
+// 다른 눈: 차일 95장 · 마왕 19장
+VAR seen_ch95 = false
+VAR seen_mo19 = false
+// 6막의 끝(최종 엔딩 ID)
+VAR hact6 = ""
 -> h01
 
 === function hand_a2(n) ===
@@ -178,6 +205,14 @@ VAR hact5 = ""
 === function king_a5(n) ===
 ~ king += n
 ~ ka5 = MIN(ka5 + n, 2)
+
+=== function hand_a6(n) ===
+~ hand += n
+~ ha6 += n
+
+=== function king_a6(n) ===
+~ king += n
+~ ka6 = MIN(ka6 + n, 2)
 
 // 2막부터 증표를 더하거나 뺀다(h_tokens 는 막사가 레벨로 정산한다)
 === function token(n) ===

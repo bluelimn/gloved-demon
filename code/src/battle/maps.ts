@@ -3888,6 +3888,836 @@ const MB6: MapDef = {
   },
 };
 
+// ───────── 6막(M8): 차일 B21 ~ B24 · 외전 BD1 · TE1 · 용사 H14 · H15 · 마왕 MB7 · MB8 ─────────
+
+const orcShield = (id: string, pos: Pos): UnitSpec => ({ id, name: '오크 방패병', side: 'ally', token: 'orc_warrior', color: '#6f7d4a', pos, hp: 5, move: 2, skills: ['bash'] });
+/** 6막에 곁에 있는 동료(대본의 gone6 · arthur6, 83장에서 접는다) */
+const here6 = (extra: Record<string, number>, id: string): boolean =>
+  !(id === 'dwik' && extra.gone === 1) && !(id === 'eiris' && extra.gone === 2) && !(id === 'sam' && extra.gone === 3) && !(id === 'arthur' && (extra.arthur ?? 1) === 0);
+const undeadOnBoard = (s: BattleState): Unit[] => s.units.filter((u) => isUndead(u) && onBoard(u) && u.bound < 50);
+
+/** 경비의 눈(B21): 경비 앞쪽 두 칸 깊이, 세 칸 너비 */
+function cone(s: BattleState, p: Pos, d: 0 | 1 | 2 | 3): Pos[] {
+  const dx = [0, 1, 0, -1][d];
+  const dy = [-1, 0, 1, 0][d];
+  const out: Pos[] = [];
+  for (let k = 1; k <= 2; k++)
+    for (let off = -1; off <= 1; off++) {
+      const q = { x: p.x + dx * k + (dy !== 0 ? off : 0), y: p.y + dy * k + (dx !== 0 ? off : 0) };
+      if (inBounds(s, q) && terrainAt(s, q) !== 'wall') out.push(q);
+    }
+  return out;
+}
+/** 경비마다 돌아보는 쪽(홀수 턴 · 짝수 턴) */
+const B21_FACING: Record<string, [0 | 1 | 2 | 3, 0 | 1 | 2 | 3]> = { g1: [2, 3], g2: [0, 1], g3: [3, 0] };
+const supplyGuard = (id: string, pos: Pos): UnitSpec =>
+  foe({ id, name: '보급로 경비', token: 'soldier', color: '#8f9aa8', pos, hp: 1, move: 0, skills: [], untouchable: true, gimmick: 'general' });
+
+registerCommander('B21', {
+  plan: (c, e) => {
+    const facing = B21_FACING[e.id] ?? [2, 2];
+    const d = facing[c.s.round % 2 === 1 ? 0 : 1];
+    return order(e, 'watch', '경비의 눈 — 두 턴 잇달아 이 칸에서 차례를 마치면 들킨다', cone(c.s, e.pos, d));
+  },
+  exec: () => {},
+});
+
+/**
+ * B21 「보급 대열」(85장, 퍼즐 · 잠입): 발데릭 구역의 보급로. 차일은 짐꾼 앞치마를 두르고(경비가 짐꾼으로 본다) 보급 수레 셋의 축을 푼다.
+ * 경비의 눈(붉은 칸)에서 두 턴 잇달아 차례를 마치면 들킨다. 둘 이상 풀고 협로 끝(초록 칸)으로 나가면 이긴다. 셋 다면 결과 2. 8턴.
+ */
+const B21: MapDef = {
+  id: 'B21',
+  name: '보급 대열',
+  kind: 'puzzle',
+  place: '85장 · 발데릭 구역의 보급로',
+  backdrop: 'bg.supply_post',
+  bgm: 'tension',
+  objective: '보급 수레의 축을 둘 이상 풀고 협로 끝(초록 칸)으로 나간다. 경비의 눈(붉은 칸)에서 두 턴 잇달아 차례를 마치면 들킨다. 8턴',
+  rows: [
+    '##########', //
+    '#,,,,,,,,#',
+    '#.k...k..#',
+    '.........E',
+    '#...k....#',
+    '#,,,,,,,,#',
+    '##########',
+  ],
+  units: (extra) => [{ ...chail({ x: 0, y: 3 }, ['axle', ...gloveSkill(extra)]), hidden: true }, supplyGuard('g1', { x: 4, y: 1 }), supplyGuard('g2', { x: 7, y: 5 }), supplyGuard('g3', { x: 8, y: 1 })],
+  maxRounds: 8,
+  results: { 1: '둘 이상 풀고 빠져나감', 2: '셋 모두 풀고 빠져나감' },
+  hints: [
+    { text: '차일은 짐꾼이다 — 경비는 짐꾼을 치지 않는다. 다만 붉은 칸(경비의 눈)에서 두 턴 잇달아 차례를 마치면 들킨다. 보급 수레 곁에서 「축 풀기」.', done: (s) => (s.flags?.axles ?? 0) >= 1 },
+    { text: '경비는 턴마다 돌아본다. 둘 이상 풀었으면 협로 끝 초록 칸으로 — 셋이면 더 좋다.', done: () => false },
+  ],
+  progress: (s) => `푼 수레 ${s.flags?.axles ?? 0} / 3${(s.flags?.watch ?? 0) > 0 ? ' · 경비가 이쪽을 보았다' : ''} · ${turnsLeft(s, 8)}`,
+  challenges: [
+    { text: '셋 모두', ok: (s) => (s.flags?.axles ?? 0) >= 3 },
+    { text: '한 번도 경비의 눈에 들지 않고', ok: (s) => !s.flags?.glimpsed },
+  ],
+  check: (s, when, c) => {
+    const ch = getUnit(s, 'chail');
+    const axles = s.flags?.axles ?? 0;
+    if (when === 'action' && axles >= 2) escapeOnExits(s, c, ['chail']);
+    if (ch.gone === 'escaped') {
+      return {
+        win: true,
+        code: axles >= 3 ? 2 : 1,
+        title: '협로에서 수레가 엉겼다',
+        text: axles >= 3 ? '수레 셋이 한꺼번에 엉겼다. 굴러 나간 바퀴 하나가 길을 통째로 막았다.' : '수레 둘이 협로에서 엉겼다. 방벽이 한 뼘, 뒤로 밀렸다.',
+      };
+    }
+    if (when === 'playerEnd' && onBoard(ch)) {
+      const seen = s.intents.some((i) => i.tiles.some((t) => same(t, ch.pos)));
+      const watch = seen ? (s.flags?.watch ?? 0) + 1 : 0;
+      s.flags = { ...s.flags, watch, ...(seen ? { glimpsed: 1 } : {}) };
+      if (seen) c.emit({ t: 'text', at: { ...ch.pos }, text: watch >= 2 ? '「…너, 어느 조 짐꾼이냐?」' : '경비가 짐꾼을 흘끗 본다', color: '#ffb0a0' });
+      if (watch >= 2) return lose('들켰다', '같은 경비의 눈에 두 번 잇달아 들었다. 처음부터 다시 해 보자.');
+    }
+    if (when === 'roundEnd' && s.round >= 8) return lose('보급 대열이 지나갔다', '8턴 안에 축을 풀고 빠져나가지 못했다. 처음부터 다시 해 보자.');
+    return null;
+  },
+};
+
+/**
+ * B22 「첫 함성」(87장, 돌파): 마른 고랑이 가로지르는 벌판. 오크의 방패벽(그르 · 오크 둘)이 앞줄을 버티고, 눈 없는 것 여섯이 밀려든다(쓰러져도 다시 일어난다).
+ * 차일이 묻힌 수문(왼쪽)을 「수문 돌리기」로 열면 고랑(금빛 점선)에 물이 흐른다. 물에 선 눈 없는 것은 — 소엔이 물가에 서면 — 잠재우기 한 번에 모두 눕는다.
+ * 소엔은 잠재울 때마다 체력 −1(젊은 정령이 한 번 대신 진다). 8턴 버티거나 모두 눕히면 이긴다. 결과 2 = 소엔이 체력 2 이상.
+ * extra.gone = 6막에 곁에 없는 동료(1 드위크 · 2 에이리스)
+ */
+const B22_UNDEAD = 8;
+const B22: MapDef = {
+  id: 'B22',
+  name: '첫 함성',
+  kind: 'breakthrough',
+  place: '87장 · 마른 고랑의 벌판',
+  backdrop: 'bg.battle_plain',
+  bgm: 'battle',
+  objective: '8턴을 버티거나 눈 없는 것을 모두 눕힌다. 수문을 열면 고랑에 물이 흐르고, 물가의 소엔이 물에 선 것들을 한꺼번에 재운다. 아무도 쓰러지면 안 된다',
+  rows: [
+    ',,,,,,,,,,', //
+    ',,,,,,,,,,',
+    '..........',
+    'Shhhhhhhhh',
+    '..........',
+    '..........',
+    ',,,,,,,,,,',
+    '##,,,,,,##',
+  ],
+  units: (extra) => [
+    chail({ x: 1, y: 6 }, ['push', 'sluice', ...gloveSkill(extra)]),
+    { ...soenAlly({ x: 5, y: 6 }, ['lull']), hp: 4 },
+    grAlly({ x: 3, y: 5 }),
+    orcShield('orc1', { x: 5, y: 5 }),
+    orcShield('orc2', { x: 7, y: 5 }),
+    ...(here6(extra, 'dwik') ? [dwik({ x: 4, y: 6 }, 6, { skills: ['chop'] })] : []),
+    ...(here6(extra, 'eiris') ? [eirisAlly({ x: 8, y: 6 }, ['shoot'])] : []),
+    undeadFoe('u1', { x: 1, y: 0 }),
+    undeadFoe('u2', { x: 3, y: 1 }),
+    undeadFoe('u3', { x: 5, y: 0 }, { token: 'frost_spear', ai: { shape: 'lunge', dmg: 1 } }),
+    undeadFoe('u4', { x: 6, y: 1 }),
+    undeadFoe('u5', { x: 8, y: 0 }),
+    undeadFoe('u6', { x: 9, y: 1 }),
+  ],
+  waves: [{ round: 3, units: [undeadFoe('u7', { x: 2, y: 0 }), undeadFoe('u8', { x: 7, y: 0 })] }],
+  flags: () => ({ wetLull: 1, shares: 1 }),
+  maxRounds: 8,
+  results: { 1: '첫 물결을 눕힘', 2: '소엔이 버팀' },
+  tokens: UNDEAD_TOKENS,
+  hints: [
+    { text: '눈 없는 것은 쓰러뜨려도 다시 일어난다. 오크의 방패벽이 버티는 동안, 차일이 왼쪽 묻힌 수문 곁에서 「수문 돌리기」.', done: (s) => !!s.flags?.flooded },
+    { text: '고랑에 물이 흐른다. 소엔이 물가(금빛 점선 곁)에 서서 물에 선 것을 「잠재우기」 — 물길의 것들이 한꺼번에 눕는다. 한 번 쓸 때마다 소엔이 상한다.', done: () => false },
+  ],
+  progress: (s) => `눕힌 것 ${laidCount(s)} / ${B22_UNDEAD}${s.flags?.flooded ? ' · 고랑에 물이 흐른다' : ''} · ${turnsLeft(s, 8)}`,
+  challenges: [
+    { text: '모두 눕힌다', ok: (s) => laidCount(s) >= B22_UNDEAD },
+    { text: '소엔이 체력 3 이상', ok: (s) => getUnit(s, 'soen').hp >= 3 },
+  ],
+  check: (s, when) => {
+    const fallen = fallenAlly(s);
+    if (fallen) return lose(`${josa(fallen.name, '이')} 쓰러졌다`, '첫 물결에 줄이 무너졌다. 처음부터 다시 해 보자.');
+    const soen = getUnit(s, 'soen');
+    const win = (title: string, text: string): BattleResult => ({ win: true, code: soen.hp >= 2 ? 2 : 1, title, text });
+    if (s.round >= 3 && laidCount(s) >= B22_UNDEAD) return win('모두 누웠다', '물빛 아래에서 서걱거리던 소리가 멎었다. 벽 위의 병사들이, 그것을 보았다.');
+    if (when === 'roundEnd' && s.round >= 8) return win('첫 물결을 버텼다', '밀려들던 대열이 멈췄다. 벌판에, 「어쩌면」이라는 말이 처음 돋아났다.');
+    return null;
+  },
+};
+
+/**
+ * B23 「죽은 자의 강」(89장, 큰 판): 대회전 첫날. 등 뒤(아래)는 노천 구덩이 — 눈 없는 것이 맨 아래 줄에 닿으면 진다.
+ * 흙더미(밀면 무너져 묻는다)로 대열을 묻고, 고랑에 물을 대어 소엔이 물가에서 재운다(젊은 정령 둘이 두 번 짐을 나눈다). 10턴 버티면 이긴다. 결과 2 = 소엔이 쓰러지지 않음.
+ * extra.sluice = 1 이면 밤새 수문을 손봐 두었다(처음부터 물이 흐른다) · mound = 1 이면 흙더미가 하나 더 · front = 2 면 정면으로 부딪힌 뒤라 오크가 하나 적다
+ */
+function b23Rows(extra: Record<string, number>): string[] {
+  const mound = (extra.mound ?? 0) === 1;
+  return [
+    ',,,,,,,,,,,,', //
+    ',,,,,,,,,,,,',
+    `.d...${mound ? 'd' : '.'}....d.`,
+    '............',
+    'Shhhhhhhhhhh',
+    '............',
+    '..d......d..',
+    '............',
+    ',,,,,,,,,,,,',
+    'oooooooooooo',
+  ];
+}
+const b23Undead = (id: string, pos: Pos): UnitSpec => undeadFoe(id, pos, id.endsWith('3') ? { token: 'frost_spear', ai: { shape: 'lunge', dmg: 1 } } : {});
+const B23: MapDef = {
+  id: 'B23',
+  name: '죽은 자의 강',
+  kind: 'breakthrough',
+  place: '89장 · 대회전의 벌판(옛 물길)',
+  backdrop: 'bg.battle_plain',
+  bgm: 'battle',
+  objective: '10턴을 버틴다. 눈 없는 것이 맨 아래 줄(구덩이 끝)에 닿거나 차일이 쓰러지면 진다. 흙더미로 묻고, 물길의 것들은 소엔이 물가에서 재운다',
+  rows: b23Rows,
+  units: (extra) => [
+    chail({ x: 6, y: 7 }, ['push', 'sluice', 'throw', ...gloveSkill(extra)]),
+    { ...soenAlly({ x: 1, y: 6 }, ['lull']), hp: 4, vip: false },
+    grAlly({ x: 5, y: 6 }),
+    orcShield('orc1', { x: 4, y: 6 }),
+    ...((extra.front ?? 1) === 2 ? [] : [orcShield('orc2', { x: 7, y: 6 })]),
+    ...(here6(extra, 'dwik') ? [dwik({ x: 8, y: 7 }, 6, { skills: ['chop'], vip: false })] : []),
+    ...(here6(extra, 'eiris') ? [eirisAlly({ x: 10, y: 7 }, ['shoot'])] : []),
+    ...(here6(extra, 'arthur') ? [arthurAlly({ x: 3, y: 7 })] : []),
+    b23Undead('n1', { x: 1, y: 0 }),
+    b23Undead('n2', { x: 3, y: 1 }),
+    b23Undead('n3', { x: 5, y: 0 }),
+    b23Undead('n4', { x: 7, y: 1 }),
+    b23Undead('n5', { x: 9, y: 0 }),
+    b23Undead('n6', { x: 11, y: 1 }),
+  ],
+  waves: [
+    { round: 2, units: [b23Undead('m1', { x: 2, y: 0 }), b23Undead('m2', { x: 6, y: 0 }), b23Undead('m3', { x: 10, y: 0 })] },
+    { round: 4, units: [b23Undead('k1', { x: 1, y: 0 }), b23Undead('k2', { x: 5, y: 0 }), b23Undead('k3', { x: 9, y: 0 })] },
+    { round: 6, units: [b23Undead('j1', { x: 3, y: 0 }), b23Undead('j2', { x: 7, y: 0 }), b23Undead('j3', { x: 11, y: 0 })] },
+  ],
+  flags: (extra) => ({ wetLull: 1, shares: 2, ...((extra.sluice ?? 0) === 1 ? { flooded: 1 } : {}) }),
+  maxRounds: 10,
+  results: { 1: '첫날을 버팀', 2: '소엔이 쓰러지지 않음' },
+  tokens: UNDEAD_TOKENS,
+  hints: [
+    { text: '등 뒤는 구덩이다. 눈 없는 것이 맨 아래 줄에 닿으면 진다. 흙더미(갈색)를 「밀기」로 무너뜨리면 그 앞 세 칸의 것들이 파묻힌다.', done: (s) => (s.flags?.gravel ?? 0) >= 1 },
+    { text: '고랑에 물이 흐르면, 소엔이 물가에 서서 물에 선 것을 「잠재우기」 — 물길의 것들이 한꺼번에 눕는다. 젊은 정령이 두 번 짐을 나눈다.', done: () => false },
+  ],
+  progress: (s) => `눕힌 것 ${laidCount(s)}${s.flags?.flooded ? ' · 물길이 찼다' : ''} · 소엔 ${getUnit(s, 'soen').gone ? '쓰러짐' : `체력 ${getUnit(s, 'soen').hp}`} · ${turnsLeft(s, 10)}`,
+  challenges: [
+    { text: '소엔이 체력 2 이상', ok: (s) => !getUnit(s, 'soen').gone && getUnit(s, 'soen').hp >= 2 },
+    { text: '눈 없는 것 열 이상을 눕힌다', ok: (s) => laidCount(s) >= 10 },
+  ],
+  check: (s, when) => {
+    const ch = getUnit(s, 'chail');
+    if (ch.gone === 'ko') return lose('차일이 쓰러졌다', '서릿김의 강이 성근 줄을 삼켰다. 처음부터 다시 해 보자.');
+    if (when === 'roundEnd') {
+      const broke = undeadOnBoard(s).find((u) => u.pos.y >= s.h - 2);
+      if (broke) return lose('줄이 밀렸다', '눈 없는 것이 구덩이 끝까지 밀고 들어왔다. 처음부터 다시 해 보자.');
+      if (s.round >= 10) {
+        const soen = getUnit(s, 'soen');
+        return { win: true, code: soen.gone ? 1 : 2, title: '첫날이 저물었다', text: soen.gone ? '물빛이 꺼졌다. 그래도 줄은 버텼다.' : '「저것들이… 이제야 좀, 쉬네요.」 소엔의 나뭇가지 몇 마디가, 다시 펴지지 않았다.' };
+      }
+    }
+    return null;
+  },
+};
+
+/** 발데릭(B24): 칠 수 없다. 차일을 쫓는다. 아서가 곁에 서 있으면 움직이지 못한다 */
+const baldricChaser = (pos: Pos): UnitSpec =>
+  foe({ id: 'baldric', name: '철벽 발데릭', token: 'baldric', color: '#3a3a44', pos, hp: 9, move: 2, skills: [], untouchable: true, ai: { shape: 'sweep', dmg: 2, targets: ['chail'] } });
+const B24_HELP = { soen: 1, dwik: 2, eiris: 4, sam: 8, arthur: 16 };
+const b24Rows = (extra: Record<string, number>): string[] => [
+  '####qqqq####', //
+  '####qI:q####',
+  '####qqqq####',
+  ',,,oooooo,,,',
+  ',,,oooooo,,,',
+  '............',
+  '.....L.L....',
+  '............',
+  `,,,,,,${(extra.axle ?? 0) === 1 ? ',' : 'Y'},,,,,`,
+  ',,,,,,,,,,,,',
+];
+
+/**
+ * B24 「가장 약한 손의 자리」(91장, 큰 판): 대회전 마지막 날. 위쪽 가운데 실잡이의 보루(돌벽 · 안에서 지른 빗장), 그 앞은 깊은 도랑.
+ * 차일이 통나무를 도랑에 던져 다리를 놓고 → 돌벽을 「넘어 오르기」 → 안쪽 빗장을 「빗장 풀기」 하면 실잡이들이 손을 놓아 눈 없는 것이 모두 눕는다(이긴다).
+ * 발데릭(칠 수 없음)이 차일을 쫓는다 — 아서가 곁에 서 있으면 움직이지 못한다. 그르는 4턴 끝에 길목에 선다(그 뒤로 칠 수 없다). 12턴. 결과 2 = 아무도 쓰러지지 않음.
+ * 도움 기술(extra.help, 인연 「높음」): 소엔 1 · 드위크 2 · 에이리스 4 · 샘 8 · 아서 16. extra.baldric = 외전 발데릭을 봤다(새 눈 없는 것이 준다) · teo = 외전 테오(자플랜 창병 둘이 없다) · axle = 밤새 굄목을 어긋내 둠
+ */
+const B24: MapDef = {
+  id: 'B24',
+  name: '가장 약한 손의 자리',
+  kind: 'breakthrough',
+  place: '91장 · 실잡이의 보루',
+  backdrop: 'bg.threader_keep',
+  bgm: 'battle',
+  objective: '통나무 둘을 도랑(두 줄)에 던져 다리를 놓고, 보루의 돌벽을 넘어 안쪽 빗장을 푼다. 차일이 쓰러지면 진다. 발데릭은 칠 수 없다 — 아서가 곁에 서면 멈춘다. 12턴',
+  rows: b24Rows,
+  units: (extra) => {
+    const help = extra.help ?? 0;
+    const has = (id: string) => here6(extra, id);
+    return [
+      chail({ x: 6, y: 9 }, ['push', 'throw', 'climb', 'unbar', ...(help & B24_HELP.dwik && has('dwik') ? (['fling'] as SkillId[]) : [])]),
+      { ...soenAlly({ x: 4, y: 9 }, ['lull', 'heal']), vip: false },
+      grAlly({ x: 5, y: 8 }),
+      ...(has('arthur') ? [arthurAlly({ x: 8, y: 8 })] : []),
+      ...(has('dwik') ? [dwik({ x: 7, y: 9 }, 6, { skills: ['chop'], vip: false })] : []),
+      ...(has('eiris') ? [eirisAlly({ x: 3, y: 9 }, ['shoot'])] : []),
+      ...(has('sam') ? [samAlly({ x: 9, y: 9 }, help & B24_HELP.sam ? { hidden: true } : {})] : []),
+      undeadFoe('s1', { x: 2, y: 5 }),
+      undeadFoe('s2', { x: 4, y: 5 }),
+      undeadFoe('s3', { x: 8, y: 5 }, { token: 'frost_spear', ai: { shape: 'lunge', dmg: 1 } }),
+      undeadFoe('s4', { x: 10, y: 5 }),
+      undeadFoe('s5', { x: 1, y: 7 }),
+      undeadFoe('s6', { x: 10, y: 7 }),
+      undeadFoe('s7', { x: 6, y: 5 }),
+      ...((extra.teo ?? 0) === 1 ? [] : [spearman('z1', { x: 0, y: 6 }), spearman('z2', { x: 11, y: 6 })]),
+      baldricChaser({ x: 11, y: 9 }),
+    ];
+  },
+  waves: [
+    { round: 2, units: [undeadFoe('w1', { x: 0, y: 5 }), undeadFoe('w2', { x: 11, y: 5 })] },
+    { round: 4, units: [undeadFoe('w3', { x: 1, y: 5 }), undeadFoe('w4', { x: 10, y: 5 })] },
+  ],
+  hideIntents: (extra) => ((extra.help ?? 0) & B24_HELP.sam && here6(extra, 'sam') ? 0 : 1),
+  flags: (extra) => {
+    const help = extra.help ?? 0;
+    const eiris = here6(extra, 'eiris');
+    return {
+      fling: help & B24_HELP.dwik ? 1 : 0,
+      blueArrow: help & B24_HELP.soen && eiris ? 1 : 0,
+      shares: help & B24_HELP.soen && !eiris ? 99 : 0,
+      dropArrow: help & B24_HELP.eiris ? 1 : 0,
+      pinRange: help & B24_HELP.arthur ? 2 : 1,
+      lessWaves: (extra.baldric ?? 0) === 1 ? 1 : 0,
+    };
+  },
+  maxRounds: 12,
+  results: { 1: '보루의 빗장을 풀었다', 2: '아무도 쓰러지지 않음' },
+  tokens: [...UNDEAD_TOKENS, 'soldier', 'baldric'],
+  hints: [
+    { text: '보루 앞은 두 줄 깊이의 도랑이다. 통나무를 들어 도랑에 「던지기」 — 떨어진 자리가 다리가 된다(돌벽의 빈 틈 아래 세로 한 줄에 둘). 발데릭은 칠 수 없다. 아서를 그 곁에 세우면 멈춘다.', done: (s) => s.terrain.filter((t) => t === 'bridge').length >= 2 },
+    { text: '다리 위에서 돌벽을 「넘어 오르기」 — 차일만 오른다. 안쪽의 굵은 빗장을 「빗장 풀기」 하면 실잡이들이 손을 놓는다.', done: () => false },
+  ],
+  progress: (s) => {
+    const bridged = s.terrain.some((t) => t === 'bridge');
+    const inside = onBoard(getUnit(s, 'chail')) && getUnit(s, 'chail').pos.y <= 1;
+    return `${inside ? '보루 안' : bridged ? '도랑에 다리를 놓았다' : '도랑 앞'}${s.flags?.grHold ? ' · 그르가 길목에 섰다' : ''} · ${turnsLeft(s, 12)}`;
+  },
+  challenges: [
+    { text: '아무도 쓰러지지 않게', ok: (s) => s.result?.code === 2 },
+    { text: '9턴 안에', ok: (s) => s.round <= 9 },
+  ],
+  check: (s, when, c) => {
+    if ((s.flags?.bars ?? 0) >= 1 && !s.flags?.released) {
+      s.flags = { ...s.flags, released: 1 };
+      c.emit({ t: 'text', at: { x: 5, y: 1 }, text: '문이 안에서 열렸다 — 실잡이들이 손을 놓는다', color: '#f0c56c' });
+      for (const u of undeadOnBoard(s)) goAway(c, u, 'rest');
+    }
+    const ch = getUnit(s, 'chail');
+    if (ch.gone === 'ko') return lose('차일이 쓰러졌다', '보루의 문은 끝내 안에서 열리지 않았다. 처음부터 다시 해 보자.');
+    if (s.flags?.released) {
+      const clean = !s.units.some((u) => u.side === 'ally' && u.gone === 'ko');
+      return {
+        win: true,
+        code: clean ? 2 : 1,
+        title: '모두의 손이 길을 열었다',
+        text: '보루 안에서 빗장이 들렸다. 벌판의 죽은 것들이, 한 자락씩 누웠다. 모두의 손이 한 자락씩 되찾은 벌판이었다.',
+      };
+    }
+    const b = s.units.find((u) => u.id === 'baldric' && onBoard(u));
+    const arthur = s.units.find((u) => u.id === 'arthur' && onBoard(u));
+    if (when === 'playerEnd' && b && arthur && dist(arthur.pos, b.pos) <= (s.flags?.pinRange ?? 1)) {
+      b.bound = 1;
+      if (s.intents.some((i) => i.by === b.id)) {
+        s.intents = s.intents.filter((i) => i.by !== b.id);
+        c.emit({ t: 'cancel', id: b.id, why: '「네 상대는, 저 아이가 아니라, 나다.」' });
+      }
+    }
+    if (when === 'roundEnd') {
+      if (s.round >= 4 && !s.flags?.grHold) {
+        const gr = s.units.find((u) => u.id === 'gr' && onBoard(u));
+        s.flags = { ...s.flags, grHold: 1 };
+        if (gr) {
+          gr.untouchable = true;
+          gr.move = 0;
+          c.emit({ t: 'text', at: { ...gr.pos }, text: '「맨 앞은, 우리 오크가 막는다.」', color: '#c8d0a0' });
+        }
+      }
+      // 외전 발데릭을 봤으면 새로 오는 눈 없는 것이 하나씩 적다(물결의 둘째를 눕힌다)
+      if (s.flags?.lessWaves && (s.round === 2 || s.round === 4)) {
+        const id = s.round === 2 ? 'w2' : 'w4';
+        const u = s.units.find((x) => x.id === id && onBoard(x));
+        if (u) goAway(c, u, 'rest');
+      }
+      if (s.round >= 12) return lose('해가 졌다', '12턴 안에 보루의 빗장을 풀지 못했다. 처음부터 다시 해 보자.');
+    }
+    return null;
+  },
+};
+
+/**
+ * BD1 「무너지지 않는 목」(발데릭 외전, 방어): 3국 진영 첫 겨울의 목책. 발데릭과 자플랜 창병 넷이 목을 지킨다. 돌산을 빼앗긴 오크들이 밤에 넘어온다(뒤의 아이들은 싸우지 않는다).
+ * 3턴째부터 천 덮인 수레 곁에서 「천을 걷는다」 — 되세운 병사 넷이 목을 메운다(결과 1). 걷지 않고 8턴을 버티면 결과 2(「산 자로만」).
+ * 발데릭이 쓰러지거나 창병 둘이 쓰러지면 진다.
+ */
+const BD1_SPEARS = ['zs1', 'zs2', 'zs3', 'zs4'];
+const zSpear = (id: string, pos: Pos): UnitSpec => ({ id, name: '자플랜 창병', side: 'ally', token: 'soldier', color: '#8f9aa8', pos, hp: 4, move: 2, skills: ['spear'] });
+const raised = (id: string, pos: Pos): UnitSpec => ({ id, name: '되세운 병사', side: 'ally', token: 'frost_spear', color: '#9aa0a8', pos, hp: 3, move: 1, skills: ['spear'], untouchable: true });
+const orcKid = (id: string, pos: Pos): UnitSpec => foe({ id, name: '오크 아이', token: 'orc_young', color: '#a8b87a', pos, hp: 2, move: 0, skills: [], ai: { shape: 'melee', dmg: 1, targets: [], only: true } });
+const BD1: MapDef = {
+  id: 'BD1',
+  name: '무너지지 않는 목',
+  kind: 'breakthrough',
+  place: '발데릭 외전 · 3국 진영의 첫 겨울',
+  backdrop: 'bg.baldric_camp',
+  bgm: 'battle',
+  objective: '8턴 동안 목을 지킨다. 발데릭이 쓰러지거나 창병 둘이 쓰러지면 진다. 3턴부터 뒤의 수레 곁에서 「천을 걷는다」를 쓸 수 있다',
+  rows: [
+    ',,,,,,,,,,', //
+    ',,,,,,,,,,',
+    '###....###',
+    '###....###',
+    '#........#',
+    '#.X......#',
+    '##########',
+  ],
+  units: () => [
+    { id: 'baldric', name: '발데릭', side: 'ally', token: 'baldric', color: '#3a3a44', pos: { x: 4, y: 4 }, hp: 8, move: 2, skills: ['sword', 'uncover'], vip: true },
+    zSpear('zs1', { x: 3, y: 3 }),
+    zSpear('zs2', { x: 4, y: 3 }),
+    zSpear('zs3', { x: 5, y: 3 }),
+    zSpear('zs4', { x: 6, y: 3 }),
+    orc('o1', { x: 2, y: 1 }),
+    orc('o2', { x: 4, y: 0 }),
+    orc('o3', { x: 6, y: 1 }),
+    orc('o4', { x: 8, y: 0 }),
+    orcKid('kid1', { x: 0, y: 0 }),
+    orcKid('kid2', { x: 9, y: 0 }),
+  ],
+  waves: [
+    { round: 3, units: [orc('o5', { x: 3, y: 0 }), orc('o6', { x: 6, y: 0 }), orcWarrior('ow1', { x: 5, y: 0 })] },
+    { round: 5, units: [orc('o7', { x: 2, y: 0 }), orc('o8', { x: 7, y: 0 })] },
+  ],
+  flags: () => ({ cartAt: 3 }),
+  maxRounds: 8,
+  results: { 1: '수레의 천을 걷었다', 2: '산 자로만 버텼다' },
+  tokens: ['orc_young', 'orc_warrior', 'frost_spear'],
+  hints: [
+    { text: '목(가운데 네 칸)을 창병이 막는다. 넘어온 오크는 발데릭의 검으로. 뒤쪽 아이들은 싸우지 않는다.', done: (s) => s.round >= 3 },
+    { text: '수레가 왔다(왼쪽 아래). 발데릭이 곁에서 「천을 걷는다」 — 되세운 병사들이 목을 메운다. 걷지 않고 버틸 수도 있다.', done: () => false },
+  ],
+  progress: (s) => `${s.flags?.uncovered ? '천을 걷었다' : s.round >= (s.flags?.cartAt ?? 3) ? '수레가 와 있다' : '수레를 기다린다'} · 쓰러진 창병 ${BD1_SPEARS.filter((id) => getUnit(s, id).gone).length} · ${turnsLeft(s, 8)}`,
+  challenges: [
+    { text: '천을 걷지 않고', ok: (s) => !s.flags?.uncovered },
+    { text: '오크 아이들을 다치게 하지 않고', ok: (s) => ['kid1', 'kid2'].every((id) => getUnit(s, id).hp === getUnit(s, id).maxHp) },
+  ],
+  check: (s, when, c) => {
+    if (s.flags?.uncovered && !s.flags?.risen) {
+      s.flags = { ...s.flags, risen: 1 };
+      [3, 4, 5, 6].forEach((x, i) => spawnUnit(c, raised(`raised${i + 1}`, { x, y: 2 })));
+    }
+    if (getUnit(s, 'baldric').gone) return lose('발데릭이 쓰러졌다', '한 번도 뚫린 적 없는 목이, 그 밤 뚫렸다. 처음부터 다시 해 보자.');
+    if (BD1_SPEARS.filter((id) => getUnit(s, id).gone).length >= 2) return lose('창병 둘이 쓰러졌다', '목이 무너졌다. 처음부터 다시 해 보자.');
+    if (when === 'roundEnd' && s.round >= 8) {
+      return s.flags?.uncovered
+        ? { win: true, code: 1, title: '목이 버텼다', text: '서리 낀 얼굴들이 목 앞에 서 있었다. 오크의 창을 몸으로 받아 내고, 쓰러지지 않고.' }
+        : { win: true, code: 2, title: '산 자로만', text: '천 한 자락 걷히지 않았다. 목 앞에는 산 병사들의 시신이 쌓여 있었다.' };
+    }
+    return null;
+  },
+};
+
+/** 물빛이 턴마다 위에서 한 줄씩 번진다(TE1 · H14): 번진 줄의 눈 없는 것은 눕는다 */
+function lightRows(s: BattleState, c: Ctx): void {
+  const y = s.round - 1;
+  if (y < 0 || y >= s.h) return;
+  const row = [...Array(s.w).keys()].map((x) => ({ x, y }));
+  c.emit({ t: 'sweep', id: 'light', tiles: row });
+  for (const u of s.units) if (isUndead(u) && onBoard(u) && u.pos.y <= y) goAway(c, u, 'rest');
+}
+const wounded = (id: string, pos: Pos): UnitSpec => ({ id, name: '쓰러진 병사', side: 'ally', token: 'recruit', color: '#a8a090', pos, hp: 2, move: 0, skills: [], carryable: true });
+const TE1_WOUNDED = ['w1', 'w2', 'w3'];
+
+/**
+ * TE1 「물빛 아래」(테오 외전, 구출): 죽은 대열의 뒤. 테오와 신병 둘이 쓰러진 산 병사 셋을 업어 뒤(아래 초록 칸)로 나른다.
+ * 위에서부터 물빛이 한 줄씩 번지며 눈 없는 것들이 눕는다. 실이 끊긴 것들이 마지막으로 비틀거린다. 핀(눈 없는 것)은 치지 않는다 — 3턴째 물빛 아래 눕는다.
+ * 셋을 다 나르면 이긴다. 결과 2 = 핀을 치지 않음.
+ */
+const TE1: MapDef = {
+  id: 'TE1',
+  name: '물빛 아래',
+  kind: 'breakthrough',
+  place: '테오 외전 · 죽은 대열의 뒤',
+  backdrop: 'bg.battle_plain',
+  bgm: 'battle',
+  objective: '쓰러진 병사 셋을 「업기」로 업어 아래 초록 칸으로 나른다. 테오나 쓰러진 병사가 쓰러지면 진다. 핀은 치지 않는다. 8턴',
+  rows: [
+    ',,,,,,,,,,', //
+    ',,,,,,,,,,',
+    '..........',
+    '..........',
+    '..........',
+    '..........',
+    ',,,,,,,,,,',
+    'EEEEEEEEEE',
+  ],
+  units: () => [
+    { ...teo({ x: 5, y: 6 }), skills: ['spear', 'carry', 'drop'], vip: true },
+    { id: 'r1', name: '신병', side: 'ally', token: 'recruit', color: '#a8a090', pos: { x: 2, y: 6 }, hp: 3, move: 3, skills: ['carry', 'drop'] },
+    { id: 'r2', name: '신병', side: 'ally', token: 'recruit', color: '#a8a090', pos: { x: 8, y: 6 }, hp: 3, move: 3, skills: ['carry', 'drop'] },
+    wounded('w1', { x: 2, y: 1 }),
+    wounded('w2', { x: 5, y: 1 }),
+    wounded('w3', { x: 8, y: 1 }),
+    foe({ id: 'fin', name: '핀', token: 'fin', color: '#c8c0a8', pos: { x: 5, y: 2 }, hp: 3, move: 0, skills: [], undead: true, ai: { shape: 'melee', dmg: 1, targets: [], only: true } }),
+    tangled('t1', { x: 0, y: 4 }, { ai: { shape: 'melee', dmg: 1, targets: ['teo', 'r1', 'r2'], only: true } }),
+    tangled('t2', { x: 9, y: 5 }, { ai: { shape: 'melee', dmg: 1, targets: ['teo', 'r1', 'r2'], only: true } }),
+    tangled('t3', { x: 3, y: 2 }, { token: 'frost_spear', ai: { shape: 'lunge', dmg: 1, targets: ['teo', 'r1', 'r2'], only: true } }),
+  ],
+  waves: [{ round: 3, units: [tangled('t4', { x: 0, y: 6 }, { ai: { shape: 'melee', dmg: 1, targets: ['teo', 'r1', 'r2'], only: true } }), tangled('t5', { x: 9, y: 6 }, { ai: { shape: 'melee', dmg: 1, targets: ['teo', 'r1', 'r2'], only: true } })] }],
+  maxRounds: 8,
+  results: { 1: '셋을 업어 나름', 2: '핀을 치지 않음' },
+  tokens: [...UNDEAD_TOKENS, 'fin'],
+  hints: [
+    { text: '쓰러진 병사 곁에서 「업기」 — 업은 채 아래 초록 칸에 들어서면 함께 빠져나간다. 업은 동안은 손을 못 쓴다.', done: (s) => s.units.some((u) => !!u.carrying) },
+    { text: '물빛이 턴마다 위에서 한 줄씩 번진다. 번진 줄의 것들은 눕는다. 핀은 3턴째 스스로 눕는다 — 치지 말자.', done: () => false },
+  ],
+  progress: (s) => `나른 병사 ${escapedOf(s, TE1_WOUNDED)} / 3 · 물빛 ${Math.max(0, s.round - 1)}줄 · ${turnsLeft(s, 8)}`,
+  challenges: [
+    { text: '핀을 치지 않고', ok: (s) => getUnit(s, 'fin').hp === getUnit(s, 'fin').maxHp },
+    { text: '6턴 안에', ok: (s) => s.round <= 6 },
+  ],
+  check: (s, when, c) => {
+    if (when === 'action') escapeOnExits(s, c);
+    const lost = ['teo', ...TE1_WOUNDED].map((id) => getUnit(s, id)).find((u) => u.gone === 'ko');
+    if (lost) return lose(`${josa(lost.name, '이')} 쓰러졌다`, '물빛이 닿기 전에 한 사람을 잃었다. 처음부터 다시 해 보자.');
+    if (TE1_WOUNDED.every((id) => getUnit(s, id).gone === 'escaped')) {
+      const fin = getUnit(s, 'fin');
+      const spared = fin.hp === fin.maxHp;
+      return { win: true, code: spared ? 2 : 1, title: '셋을 데려왔다', text: spared ? '핀은 물빛 아래에서 스스로 누웠다. 테오의 칼은 끝내 그 몸에 닿지 않았다.' : '셋을 데려왔다. 테오는 칼을 쥔 손을, 오래 펴지 못했다.' };
+    }
+    if (when === 'roundEnd') {
+      lightRows(s, c);
+      const fin = getUnit(s, 'fin');
+      if (s.round >= 3 && onBoard(fin)) {
+        c.emit({ t: 'text', at: { ...fin.pos }, text: '물빛 아래 — 핀이 눕는다', color: '#9fd0ff' });
+        goAway(c, fin, 'rest');
+      }
+      if (s.round >= 8) return lose('대열이 지나갔다', '8턴 안에 셋을 나르지 못했다. 처음부터 다시 해 보자.');
+    }
+    return null;
+  },
+};
+
+const H14_RECRUITS = ['teo', 'r1', 'r2'];
+const hess = (pos: Pos, more: Partial<UnitSpec> = {}): UnitSpec => ({ id: 'hess', name: '헤스', side: 'ally', token: 'hess', color: '#9a8a7a', pos, hp: 6, move: 2, skills: ['blade'], ...more });
+
+/**
+ * H14 「죽은 대열의 뒤」(용사 22장): 대회전 첫날의 벌판. 물빛이 턴마다 위에서 한 줄씩 번지며 죽은 대열이 눕는다.
+ * 실이 엉킨 것들이 아래로 비틀거리며 움직이는 것은 모두 친다. 신병 셋(테오 · 신병 둘)을 아래 대열(초록 칸)로 물린다. 결과 = 1 + 다치지 않은 신병 수. 증표 없음.
+ */
+const H14: MapDef = {
+  id: 'H14',
+  name: '죽은 대열의 뒤',
+  kind: 'breakthrough',
+  place: '용사 22장 · 대회전 첫날의 벌판',
+  backdrop: 'bg.battle_plain',
+  bgm: 'battle',
+  objective: '신병 셋(테오 · 신병 둘)을 아래 대열(초록 칸)로 물린다. 실이 엉킨 것은 베어도 다시 일어난다. 루카나 신병이 쓰러지면 진다. 8턴',
+  rows: [
+    ',,,,,,,,,,', //
+    ',,,,,,,,,,',
+    '..........',
+    '..........',
+    '..........',
+    ',,,,,,,,,,',
+    ',,,,,,,,,,',
+    'EEEEEEEEEE',
+  ],
+  units: (extra) => [
+    luka({ x: 5, y: 3 }, extra),
+    leon({ x: 3, y: 3 }),
+    odel({ x: 7, y: 4 }),
+    ...withGuest(extra, isolde({ x: 6, y: 3 })),
+    teo({ x: 5, y: 1 }),
+    { id: 'r1', name: '신병', side: 'ally', token: 'recruit', color: '#a8a090', pos: { x: 2, y: 1 }, hp: 3, move: 3, skills: [] },
+    { id: 'r2', name: '신병', side: 'ally', token: 'recruit', color: '#a8a090', pos: { x: 8, y: 1 }, hp: 3, move: 3, skills: [] },
+    tangled('t1', { x: 1, y: 4 }),
+    tangled('t2', { x: 4, y: 5 }),
+    tangled('t3', { x: 8, y: 5 }, { token: 'frost_spear', ai: { shape: 'lunge', dmg: 1 } }),
+    tangled('t4', { x: 9, y: 3 }),
+  ],
+  waves: [{ round: 2, units: [tangled('t5', { x: 0, y: 6 }), tangled('t6', { x: 9, y: 6 })] }],
+  maxRounds: 8,
+  results: { 1: '신병을 물림', 2: '하나가 다치지 않음', 3: '둘이 다치지 않음', 4: '셋 모두 다치지 않음' },
+  tokens: UNDEAD_TOKENS,
+  tokenText: '이 판은 전공 증표가 나오지 않는다(눈 없는 것은 쓰러지지 않는다)',
+  hints: [
+    { text: '실이 엉킨 것들은 움직이는 것은 모두 친다. 넘어뜨리고 막아서서, 신병들이 아래 초록 칸으로 갈 길을 연다.', done: (s) => s.round >= 2 },
+    { text: '물빛이 턴마다 위에서 한 줄씩 번진다. 번진 줄의 것들은 다시 일어나지 않는다.', done: () => false },
+  ],
+  progress: (s) => `물린 신병 ${escapedOf(s, H14_RECRUITS)} / 3 · 물빛 ${Math.max(0, s.round - 1)}줄 · ${turnsLeft(s, 8)}`,
+  challenges: [
+    { text: '셋 모두 다치지 않게', ok: (s) => s.result?.code === 4 },
+    { text: '6턴 안에', ok: (s) => s.round <= 6 },
+  ],
+  check: (s, when, c) => {
+    if (when === 'action') escapeOnExits(s, c, H14_RECRUITS);
+    const lost = ['luka', ...H14_RECRUITS].map((id) => getUnit(s, id)).find((u) => u.gone === 'ko');
+    if (lost) return lose(`${josa(lost.name, '이')} 쓰러졌다`, '죽은 대열의 뒤에서 한 사람을 잃었다. 처음부터 다시 해 보자.');
+    if (H14_RECRUITS.every((id) => getUnit(s, id).gone === 'escaped')) {
+      const whole = H14_RECRUITS.filter((id) => getUnit(s, id).hp === getUnit(s, id).maxHp).length;
+      return { win: true, code: 1 + whole, title: '대열 뒤로', text: '신병들이 아래 대열에 섰다. 벌판 위로, 물빛이 마지막 줄까지 번졌다.' };
+    }
+    if (when === 'roundEnd') {
+      lightRows(s, c);
+      if (s.round >= 8) return lose('벌판이 닫혔다', '8턴 안에 신병들을 물리지 못했다. 처음부터 다시 해 보자.');
+    }
+    return null;
+  },
+};
+
+/** 마지막 밤의 왕(H15, 적 쪽): 장막 — 칠 수 없다. 턴마다 셋 중 하나를 예고한다 */
+const lastKing = (pos: Pos): UnitSpec => foe({ id: 'maou', name: '마왕', token: 'maou', color: '#6a4aa8', pos, hp: 8, move: 0, skills: [], untouchable: true, gimmick: 'general' });
+const kingTarget = (s: BattleState, p: Pos): Unit | null =>
+  s.units.filter((a) => a.side === 'ally' && onBoard(a) && !a.weak && !a.hidden).sort((a, b) => dist(a.pos, p) - dist(b.pos, p) || idx(s, a.pos) - idx(s, b.pos))[0] ?? null;
+
+registerCommander('H15', {
+  plan: (c, e) => {
+    const s = c.s;
+    const t = kingTarget(s, e.pos);
+    if (!t) return null;
+    const cmd = pickOrder(s, ['press', 'wave', 'lance']);
+    if (cmd === 'press') {
+      const tiles: Pos[] = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const q = { x: t.pos.x + dx, y: t.pos.y + dy };
+        if (inBounds(s, q) && terrainAt(s, q) !== 'wall') tiles.push(q);
+      }
+      return order(e, cmd, '짓누르기 — 3×3 안의 모두 1 피해 · 다음 턴에 움직이지 못한다', tiles, 1, t.id);
+    }
+    if (cmd === 'wave') {
+      const tiles = [...Array(s.w).keys()].map((x) => ({ x, y: t.pos.y })).filter((q) => terrainAt(s, q) !== 'wall');
+      return order(e, cmd, '검은 파도 — 그 줄의 모두 1 피해', tiles, 1, t.id);
+    }
+    return order(e, cmd, '어둠의 창 — 한 사람에게 2 피해', [t.pos], 2, t.id);
+  },
+  exec: (c, _e, intent) => {
+    const s = c.s;
+    for (const p of intent.tiles) {
+      // 셈 밖의 아이(소년병)는 장막도 마법도 보지 않는다
+      const u = s.units.find((a) => a.side === 'ally' && onBoard(a) && same(a.pos, p) && !a.weak);
+      if (!u) continue;
+      damage(c, u, intent.dmg);
+      if (!u.gone && intent.gimmick?.cmd === 'press') {
+        u.rooted = true;
+        c.emit({ t: 'root', id: u.id });
+      }
+    }
+  },
+});
+
+/**
+ * H15 「마지막 밤」(용사 24장, 보스전): 모르한 성문 안 마당. 마왕(장막 — 칠 수 없다)이 턴마다 짓누르기 · 검은 파도 · 어둠의 창 중 하나를 예고한다.
+ * 대열 끝의 소년병(셈 밖, 회색)은 뒤에서 밀려 턴마다 한 칸씩 마왕에게 다가간다 — 닿으면 칼끝이 스친다(결과 1).
+ * 「약한 손」(extra.weak) 이거나 잿빛 칼(extra.ash)이면 루카에게 「장막을 뚫는 칼」이 열린다 — 마왕의 체력(8)을 먼저 0으로 만들면 결과 2. 루카가 쓰러지면 진다. 증표 없음.
+ */
+const H15_BOY_START = { x: 5, y: 8 };
+const H15: MapDef = {
+  id: 'H15',
+  name: '마지막 밤',
+  kind: 'breakthrough',
+  place: '용사 24장 · 모르한 성문 안 마당',
+  backdrop: 'bg.morhan_gate',
+  bgm: 'battle',
+  objective: '마왕의 장막은 칼을 튕긴다. 대열 끝의 소년병이 왕에게 닿을 때까지 버티거나 — 장막이 세지 않는 칼이면 — 왕을 먼저 쓰러뜨린다. 루카가 쓰러지면 진다. 10턴',
+  rows: [
+    '##########', //
+    '#::::::::#',
+    '#,,,,,,,,#',
+    '#,,,,,,,,#',
+    '#,,R,,R,,#',
+    '#,,,,,,,,#',
+    '#,,,,,,,,#',
+    '#,,,,,,,,#',
+    '#,,,,,,,,#',
+  ],
+  units: (extra) => {
+    const pierce = (extra.weak ?? 0) === 1 || (extra.ash ?? 0) === 1;
+    return [
+      luka({ x: 5, y: 6 }, extra, pierce ? ['pierce'] : []),
+      leon({ x: 3, y: 6 }),
+      hess({ x: 7, y: 6 }),
+      odel({ x: 4, y: 7 }),
+      ...withGuest(extra, isolde({ x: 6, y: 7 })),
+      { id: 'boy', name: '대열 끝의 소년병', side: 'ally', token: 'boy_soldier', color: '#9a9aa6', pos: H15_BOY_START, hp: 2, move: 0, skills: [], weak: 3, untouchable: true },
+      lastKing({ x: 5, y: 1 }),
+    ];
+  },
+  flags: (extra) => ({ pierce: (extra.weak ?? 0) === 1 || (extra.ash ?? 0) === 1 ? 1 : 0 }),
+  maxRounds: 10,
+  results: { 1: '소년병의 칼', 2: '루카가 직접' },
+  tokenText: '이 판은 전공 증표가 나오지 않는다',
+  hints: [
+    { text: '마왕의 장막은 센 칼을 튕긴다 — 쳐도 닿지 않는다. 예고(붉은 칸)를 피하며 버티자. 회색 테의 소년병은 셈 밖이라 마법이 비껴간다.', done: (s) => s.round >= 2 },
+    { text: '루카에게 「장막을 뚫는 칼」이 있으면 — 장막이 그 칼만은 세지 않는다. 왕 곁에 서서 베자.', done: () => false },
+  ],
+  progress: (s) => {
+    const k = getUnit(s, 'maou');
+    const boy = getUnit(s, 'boy');
+    return `${s.flags?.pierce ? `왕 체력 ${k.hp} / ${k.maxHp} · ` : ''}소년병 → 왕 ${dist(boy.pos, k.pos)}칸 · ${turnsLeft(s, 10)}`;
+  },
+  challenges: [
+    { text: '루카가 한 번도 상하지 않게', ok: (s) => getUnit(s, 'luka').hp === getUnit(s, 'luka').maxHp },
+    { text: '아무도 쓰러지지 않게', ok: (s) => !s.units.some((u) => u.side === 'ally' && u.gone === 'ko') },
+  ],
+  check: (s, when, c) => {
+    const k = getUnit(s, 'maou');
+    if (k.hp <= 0) return { win: true, code: 2, title: '루카의 칼이 닿았다', text: '장막이 세지 않은 칼이었다. 왕의 눈이, 처음으로 루카를 보았다.' };
+    if (getUnit(s, 'luka').gone === 'ko') return lose('루카가 쓰러졌다', '마지막 밤의 어둠이 정예의 맨 앞을 삼켰다. 처음부터 다시 해 보자.');
+    if (when === 'roundEnd') {
+      const boy = getUnit(s, 'boy');
+      // 뒤에서 밀려 한 칸씩(아이는 스스로 걷지 않는다)
+      if (dist(boy.pos, k.pos) > 1) stepToward(c, boy, k.pos, 1);
+      if (dist(boy.pos, k.pos) <= 1) return { win: true, code: 1, title: '값싼 칼끝', text: '뒤에서 밀린 아이의 칼끝이 갑주의 틈으로 들어갔다. 상처가 아물지 않았다. 검게 엉겼다.' };
+      if (s.round >= 10) return lose('밤이 끝나지 않았다', '10턴이 지났다. 처음부터 다시 해 보자.');
+    }
+    return null;
+  },
+};
+
+const MB7_FOLK = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'];
+
+/**
+ * MB7 「북쪽 국경」(mo17): 북쪽 고개의 변경 마을. 남쪽에서 쫓겨 오는 피란민 여섯을 국경 문(초록 칸) 안으로.
+ * 값을 받지 못한 벨류엔 용병(센 적) · 현상금 사냥꾼, 셈 밖의 짐꾼 · 회수반 수레꾼이 마을을 턴다. 마법과 소환이 모두 열려 있다(검은 파도 포함). 넷 이상이면 이기고, 여섯이면 결과 2. 8턴.
+ */
+const MB7: MapDef = {
+  id: 'MB7',
+  name: '북쪽 국경',
+  kind: 'breakthrough',
+  place: '마왕 6막 · 북쪽 고개의 변경 마을',
+  backdrop: 'bg.border_tower',
+  bgm: 'battle',
+  objective: '피란민 여섯을 국경 문(초록 칸) 안으로 — 넷 이상. 8턴. 마왕이 쓰러지면 진다',
+  rows: [
+    '####EEEE####', //
+    '#,,,,::,,,,#',
+    '#,O,,::,,O,#',
+    ',,,,,,,,,,,,',
+    ',,H,,,,,,H,,',
+    ',,,,,,,,,,,,',
+    ',,,R,,,,R,,,',
+    ',,,,,,,,,,,,',
+    ',,,,,,,,,,,,',
+  ],
+  units: (extra) => [
+    maouKing({ x: 8, y: 1 }, extra, 6),
+    kept(extra, 'f1', '늙은 오크', 'refugee_old', '#988a6a', { x: 4, y: 7 }, 3),
+    kept(extra, 'f2', '드워프 아이', 'refugee_child', '#d8c08a', { x: 5, y: 8 }, 2),
+    kept(extra, 'f3', '뿔 덜 여문 마족', 'refugee_child', '#c8b0d8', { x: 6, y: 8 }, 2),
+    kept(extra, 'f4', '뿔 덜 여문 마족', 'refugee_child', '#c8b0d8', { x: 7, y: 7 }, 2),
+    kept(extra, 'f5', '마족 어미', 'refugee_mother', '#c09a8a', { x: 5, y: 7 }, 3),
+    kept(extra, 'f6', '숲을 잃은 엘프', 'elf_elder', '#c9d8a8', { x: 6, y: 7 }, 3),
+    mHunter('h1', { x: 0, y: 7 }, MB7_FOLK),
+    mHunter('h2', { x: 11, y: 7 }, MB7_FOLK),
+    mSoldier('s1', { x: 0, y: 5 }, 'lunge', MB7_FOLK),
+    mSoldier('s2', { x: 11, y: 5 }, 'melee', MB7_FOLK),
+    mPorter('pt1', { x: 2, y: 8 }, '용병의 짐꾼', MB7_FOLK),
+    mPorter('pt2', { x: 9, y: 8 }, '회수반 수레꾼', MB7_FOLK),
+  ],
+  waves: [{ round: 3, units: [mMage('m1', { x: 11, y: 3 }), mSoldier('s3', { x: 0, y: 3 }, 'lunge', MB7_FOLK)] }],
+  ...maouCommon(6),
+  maxRounds: 8,
+  results: { 1: '넷 이상 국경 문으로', 2: '여섯 모두' },
+  hints: [
+    { text: '6막에는 「검은 파도」가 열린다 — 마왕 곁 한쪽으로 다섯 칸, 센 적을 쓸어 민다. 짐꾼 · 수레꾼은 셈 밖이다 — 소환수로.', done: (s) => s.round >= 3 },
+  ],
+  progress: (s) => `국경 문으로 ${escapedOf(s, MB7_FOLK)} / 6 · 마력 ${s.maou?.mana ?? 0} · ${turnsLeft(s, 8)}`,
+  challenges: [
+    { text: '여섯 모두', ok: (s) => s.result?.code === 2 },
+    { text: '마왕이 한 번도 상하지 않게', ok: (s) => getUnit(s, 'maou').hp === getUnit(s, 'maou').maxHp },
+  ],
+  check: (s, when, c) =>
+    convoy(s, c, when, MB7_FOLK, 4, 8, true, {
+      title: '국경 문이 닫혔다',
+      one: '문 안으로 들어선 이들이 서로의 얼굴을 보았다. 넘지 못한 이름들은, 용병의 짐수레에 실려 남쪽으로 갔다.',
+      two: '여섯이 모두 문턱을 넘었다. 늙은 오크가 고개를 숙이려 하자, 왕이 먼저 손을 내저었다.',
+      lost: '피란민 셋을 잃었다',
+      late: '8턴 안에 넷을 국경 문으로 들이지 못했다. 처음부터 다시 해 보자.',
+    }),
+};
+
+/** 마지막 밤의 마왕(MB8): 소환진은 비었다 — 마법만. 셈 3이면 「장막을 거둔다」 */
+const MB8_HEROES = ['e1', 'e2', 'e3', 'e4'];
+const elite = (id: string, pos: Pos, token: string, shape: Shape = 'melee'): UnitSpec =>
+  foe({ id, name: '정예 용사', token, color: '#c8b890', pos, hp: 6, move: 2, skills: [], maxMorale: 5, armored: true, ai: { shape, dmg: 2, targets: ['maou'] } });
+
+/**
+ * MB8 「마지막 밤」(mo19, 보스 쪽에서 하는 보스전): 성문 안 마당. 마왕 혼자, 마법만(검은 파도 포함). 세 나라의 정예 용사 넷이 몰려오고, 장막이 그 칼을 튕긴다.
+ * 대열 끝의 소년병(셈 3단계 밖)은 뒤에서 밀려 다가온다 — 그 칼에 다치면 상처가 아물지 않는다(결과 1, 원작).
+ * 셈이 3이면 소년병이 보인다: 마법으로 짓누르면 결과 2 · 「장막을 거둔다」면 결과 3. 8턴을 넘기면 용사들의 칼이 닿는다(결과 1).
+ */
+const MB8: MapDef = {
+  id: 'MB8',
+  name: '마지막 밤',
+  kind: 'breakthrough',
+  place: '마왕 6막 · 모르한 성문 안 마당',
+  backdrop: 'bg.morhan_gate',
+  bgm: 'battle',
+  objective: '정예 용사 넷을 마법과 장막으로 막는다. 대열 끝의 소년병은 셈 밖이면 보이지 않는다. 그 아이를 「본다」면 — 짓누를 수도, 장막을 거둘 수도 있다',
+  rows: [
+    '##########', //
+    '#::::::::#',
+    '#,,,,,,,,#',
+    '#,,,,,,,,#',
+    '#,,R,,R,,#',
+    '#,,,,,,,,#',
+    '#,,,,,,,,#',
+    '#,,,,,,,,#',
+    '#,,,,,,,,#',
+  ],
+  units: (extra) => [
+    { ...maouKing({ x: 5, y: 1 }, extra, 6), skills: [...kitOf(extra, 6).skills.filter((k) => !k.startsWith('sm_')), 'unveil'] },
+    elite('e1', { x: 2, y: 6 }, 'hero_captain'),
+    elite('e2', { x: 4, y: 7 }, 'knight', 'lunge'),
+    elite('e3', { x: 6, y: 7 }, 'knight'),
+    elite('e4', { x: 8, y: 6 }, 'hero_captain', 'lunge'),
+    foe({ id: 'boy', name: '대열 끝의 소년병', token: 'boy_soldier', color: '#9a9aa6', pos: { x: 5, y: 8 }, hp: 2, move: 1, skills: [], maxMorale: 2, weak: 3, scarring: true, ai: { shape: 'melee', dmg: 1, targets: ['maou'], only: true } }),
+  ],
+  ...maouCommon(6),
+  flags: () => ({ unveilable: 1 }),
+  maxRounds: 8,
+  results: { 1: '셈 밖의 칼', 2: '그 아이를 짓눌렀다', 3: '장막을 거두었다' },
+  hints: [
+    { text: '소환진은 비었다. 장막 · 짓누르기 · 어둠의 창 · 검은 파도로 정예 용사를 막는다. 대열 끝의 아이는 — 셈 목록이 「어린 손」까지 닿지 않았다면 — 보이지 않는다.', done: (s) => s.round >= 2 },
+    { text: '그 아이에게 보랏빛 테가 둘렸다면, 왕은 그 아이를 「본다」. 짓누를 수도 있고 — 4칸 안까지 다가오면 — 「장막을 거둔다」를 쓸 수도 있다.', done: () => false },
+  ],
+  progress: (s) => {
+    const k = getUnit(s, 'maou');
+    const boy = getUnit(s, 'boy');
+    const seen = s.maou && s.maou.sem >= 3 ? '보인다' : '셈 밖';
+    return `마왕 체력 ${k.hp} · 마력 ${s.maou?.mana ?? 0} · 소년병(${seen}) → ${onBoard(boy) ? dist(boy.pos, k.pos) : '-'}칸 · ${turnsLeft(s, 8)}`;
+  },
+  challenges: [
+    { text: '그 아이를 「본다」', ok: (s) => (s.result?.code ?? 0) >= 2 },
+    { text: '정예 용사 둘 이상을 물린다', ok: (s) => MB8_HEROES.filter((id) => getUnit(s, id).gone).length >= 2 },
+  ],
+  check: (s, when) => {
+    if (s.flags?.unveil) return { win: true, code: 3, title: '장막을 거두었다', text: '왕은 칼도 마법도 없이, 떨고 있는 아이 앞에 섰다. 창 한 자루를 겨우 쥔 손이었다.' };
+    const boy = getUnit(s, 'boy');
+    // 그 아이를 「본」 왕만 짓누를 수 있다(셈 밖이면 밀려 넘어져도 다시 일어나 걷는다)
+    const seen = (s.maou?.sem ?? 0) >= 3;
+    if (seen && (boy.down || boy.gone === 'retreat' || boy.gone === 'ko')) return { win: true, code: 2, title: '아이가 쓰러졌다', text: '짓누르는 손이 내려갔다. 값싼 칼이 돌바닥에 굴렀다. 장막이 다시 두꺼워졌다.' };
+    const king = getUnit(s, 'maou');
+    if ((s.maou?.scar ?? 0) > 0 || king.gone) return { win: true, code: 1, title: '셈하지 않은 쪽에서', text: '값싼 칼끝 하나가 갑주의 틈으로 들어왔다. 상처가 아물지 않았다. 검게 엉겼다.' };
+    if (when === 'roundEnd' && s.round >= 8) return { win: true, code: 1, title: '칼들이 닿았다', text: '마지막 어둠이 꺼지고, 여러 자루의 칼이 닿았다.' };
+    return null;
+  },
+};
+
 export const BATTLES: Record<string, MapDef> = {
   T01,
   B01,
@@ -3938,6 +4768,16 @@ export const BATTLES: Record<string, MapDef> = {
   MB4,
   MB5,
   MB6,
+  B21,
+  B22,
+  B23,
+  B24,
+  BD1,
+  TE1,
+  H14,
+  H15,
+  MB7,
+  MB8,
 };
 
 export function isBattleId(id: string): boolean {

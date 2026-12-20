@@ -262,6 +262,34 @@ export class TitleScene extends Phaser.Scene {
         (['모두', '마족만'] as const).map((label, n): Go => [label, 'Battle', { id: 'MB5', from: 'practice', extra: { demons: n } }]),
       ],
       [`MB6 「${BATTLES.MB6.name}」`, `마왕 5막 · 큰 판(외성 · 공성 망치)  ${record('MB6')}`, [['시작', 'Battle', { id: 'MB6', from: 'practice' }]]],
+      // 6막(M8): 차일 · 외전 둘 · 용사 · 마왕
+      [`B21 「${BATTLES.B21.name}」`, `85장 · 잠입(축 풀기)  ${record('B21')}`, [['시작', 'Battle', { id: 'B21', from: 'practice', extra: { skill: 1 } }]]],
+      [`B22 「${BATTLES.B22.name}」`, `87장 · 돌파(수문과 물을 탄 빛)  ${record('B22')}`, [['시작', 'Battle', { id: 'B22', from: 'practice', extra: { skill: 1 } }]]],
+      [
+        `B23 「${BATTLES.B23.name}」`,
+        `89장 · 큰 판(흙더미 · 물길)  ${record('B23')}`,
+        (['그냥', '밤새 심어 둠'] as const).map((label, n): Go => [label, 'Battle', { id: 'B23', from: 'practice', extra: { skill: 1, sluice: n, mound: n } }]),
+      ],
+      [
+        `B24 「${BATTLES.B24.name}」`,
+        `91장 · 큰 판(실잡이의 보루)  ${record('B24')}`,
+        (['도움 없이', '도움 다섯'] as const).map((label, n): Go => [label, 'Battle', { id: 'B24', from: 'practice', extra: { help: n ? 31 : 0, axle: n } }]),
+      ],
+      [`BD1 「${BATTLES.BD1.name}」`, `발데릭 외전 · 목 지키기(수레의 천)  ${record('BD1')}`, [['시작', 'Battle', { id: 'BD1', from: 'practice' }]]],
+      [`TE1 「${BATTLES.TE1.name}」`, `테오 외전 · 업어 나르기  ${record('TE1')}`, [['시작', 'Battle', { id: 'TE1', from: 'practice' }]]],
+      [`H14 「${BATTLES.H14.name}」`, `용사 22장 · 신병을 대열 뒤로  ${record('H14')}`, [['시작', 'Battle', { id: 'H14', from: 'practice', extra: { lv: 7, sk: 0 } }]]],
+      [
+        `H15 「${BATTLES.H15.name}」`,
+        `용사 24장 · 보스전(장막)  ${record('H15')}`,
+        (['보통', '약한 손'] as const).map((label, n): Go => [label, 'Battle', { id: 'H15', from: 'practice', extra: { lv: 7, sk: 0, weak: n } }]),
+      ],
+      ['통치 결재 C5', '마왕 6막 · 마지막 결재', [['C5', 'Council', { id: 'C5', from: 'practice' }]]],
+      [`MB7 「${BATTLES.MB7.name}」`, `마왕 6막 · 피란민을 국경 문으로  ${record('MB7')}`, [['시작', 'Battle', { id: 'MB7', from: 'practice' }]]],
+      [
+        `MB8 「${BATTLES.MB8.name}」`,
+        `마왕 6막 · 보스 쪽에서 하는 보스전  ${record('MB8')}`,
+        (['셈 밖', '어린 손까지'] as const).map((label, n): Go => [label, 'Battle', { id: 'MB8', from: 'practice', extra: { sem: n ? 3 : 0 } }]),
+      ],
     ];
     const PER = 9;
     const page = this.add.container(0, 0);

@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { loadAssets } from '../assets';
 import { playBgm, playSfx } from '../audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { fits, INTERLUDES, maskOf, WHEN_NAMES, type InterludeActivity, type InterludeDef } from '../story/interlude';
+import { fits, INTERLUDES, maskOf, visibleActivities, WHEN_NAMES, type InterludeActivity, type InterludeDef, type InterludeWhen } from '../story/interlude';
 import { addButton } from '../ui/button';
 import { addPanel } from '../ui/frame';
 import { backdropPlaceholder } from '../ui/placeholder';
@@ -21,6 +21,8 @@ const DAY_NAMES = ['', '첫날', '둘째 날', '셋째 날', '넷째 날'];
 
 export interface InterludeLaunch {
   id: string;
+  /** 대본이 넘긴 값(곁에 없는 동료의 할 일을 숨긴다) */
+  extra?: Record<string, number>;
   from?: SubFrom;
 }
 
@@ -49,8 +51,9 @@ export class InterludeScene extends Phaser.Scene {
 
   create(data: InterludeLaunch): void {
     fitCamera(this);
-    this.launch = { id: data?.id ?? 'I01', from: data?.from ?? 'story' };
-    this.def = INTERLUDES[this.launch.id] ?? INTERLUDES.I01;
+    this.launch = { id: data?.id ?? 'I01', extra: data?.extra ?? {}, from: data?.from ?? 'story' };
+    const base = INTERLUDES[this.launch.id] ?? INTERLUDES.I01;
+    this.def = { ...base, activities: visibleActivities(base, this.launch.extra) };
     this.picks = this.def.slots.map(() => null);
     this.leaving = false;
     this.cameras.main.setBackgroundColor('#0d0b09');
@@ -86,6 +89,14 @@ export class InterludeScene extends Phaser.Scene {
     this.drawFooter();
   }
 
+  private dayName(d: number): string {
+    return (this.def.dayNames ?? DAY_NAMES)[d] ?? `${d}일째`;
+  }
+
+  private whenName(w: InterludeWhen): string {
+    return this.def.whenNames?.[w] ?? WHEN_NAMES[w];
+  }
+
   private days(): number[] {
     return [...new Set(this.def.slots.map((s) => s.day))];
   }
@@ -115,7 +126,7 @@ export class InterludeScene extends Phaser.Scene {
     const rowY = { day: BOARD.y + 70, night: BOARD.y + 70 + 206 };
     days.forEach((d, i) => {
       const cx = BOARD.x + colW * i + colW / 2;
-      b.add(addText(this, cx, BOARD.y + 26, DAY_NAMES[d] ?? `${d}일째`, { size: 'body', bold: true, color: COLORS.accent, originX: 0.5 }));
+      b.add(addText(this, cx, BOARD.y + 26, this.dayName(d), { size: 'body', bold: true, color: COLORS.accent, originX: 0.5 }));
     });
     this.def.slots.forEach((slot, i) => {
       const col = days.indexOf(slot.day);
@@ -139,13 +150,13 @@ export class InterludeScene extends Phaser.Scene {
       b.add(box);
       const whenIcon = slot.when === 'day' ? 'icon.day' : 'icon.night';
       if (this.textures.exists(whenIcon)) b.add(this.add.image(x + 22, y + 22, whenIcon).setDisplaySize(30, 30));
-      b.add(addText(this, x + (this.textures.exists(whenIcon) ? 44 : 14), y + 10, WHEN_NAMES[slot.when], { size: 'small', bold: true, color: slot.when === 'day' ? '#f0d080' : '#9fb8e0' }));
+      b.add(addText(this, x + (this.textures.exists(whenIcon) ? 44 : 14), y + 10, this.whenName(slot.when), { size: 'small', bold: true, color: slot.when === 'day' ? '#f0d080' : '#9fb8e0' }));
       if (a) {
         this.icon(b, a, x + w / 2, y + 82, 70);
         b.add(addText(this, x + w / 2, y + 126, a.name, { size: 'small', bold: true, color: COLORS.quote, originX: 0.5, align: 'center', wrap: w - 16 }));
         b.add(addText(this, x + w / 2, y + 156, '칸을 누르면 뺀다', { size: 'tiny', color: COLORS.dim, originX: 0.5 }));
       } else {
-        b.add(addText(this, x + w / 2, y + h / 2 + 8, `비어 있음\n오른쪽에서 ${WHEN_NAMES[slot.when]}에 할 일을 고른다`, { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5, align: 'center', wrap: w - 20 }));
+        b.add(addText(this, x + w / 2, y + h / 2 + 8, `비어 있음\n오른쪽에서 ${this.whenName(slot.when)}${this.def.whenNames ? '' : '에 할 일'}을 고른다`, { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5, align: 'center', wrap: w - 20 }));
       }
     });
   }
@@ -159,7 +170,7 @@ export class InterludeScene extends Phaser.Scene {
     for (const when of ['day', 'night'] as const) {
       const acts = this.def.activities.filter((a) => a.when === when);
       const slots = this.def.slots.filter((s) => s.when === when).length;
-      l.add(addText(this, LIST.x, y, `${WHEN_NAMES[when]}에 할 일 — ${acts.length}가지 중 ${slots}`, { size: 'small', bold: true, color: when === 'day' ? '#f0d080' : '#9fb8e0' }));
+      l.add(addText(this, LIST.x, y, `${this.whenName(when)}${this.def.whenNames ? '' : '에 할 일'} — ${acts.length}가지 중 ${slots}`, { size: 'small', bold: true, color: when === 'day' ? '#f0d080' : '#9fb8e0' }));
       y += 34;
       acts.forEach((a, k) => {
         const cx = LIST.x + (k % 2) * (CARD.w + CARD.gap);
@@ -186,7 +197,7 @@ export class InterludeScene extends Phaser.Scene {
     l.add(addText(this, x + 78, y + 8, a.name, { size: 'small', bold: true, color: placed ? COLORS.quote : COLORS.text }));
     l.add(addText(this, x + 78, y + 34, a.desc, { size: 'tiny', color: COLORS.silver, wrap: CARD.w - 88, lineSpacing: 0 }));
     const slot = placed ? this.def.slots[at] : null;
-    const tag = slot ? `✓ ${DAY_NAMES[slot.day] ?? ''} ${WHEN_NAMES[slot.when]}` : a.gain;
+    const tag = slot ? `✓ ${this.dayName(slot.day)} ${this.whenName(slot.when)}` : a.gain;
     l.add(addText(this, x + CARD.w - 8, y + 10, tag, { size: 'tiny', color: slot ? COLORS.good : '#c9a870', originX: 1 }));
   }
 
@@ -200,7 +211,7 @@ export class InterludeScene extends Phaser.Scene {
     }
     const free = this.def.slots.findIndex((s, i) => fits(a, s) && !this.picks[i]);
     if (free < 0) {
-      showToast(this, `${WHEN_NAMES[a.when]} 칸이 다 찼다 — 칸을 눌러 빼고 다시 고른다`);
+      showToast(this, `${this.whenName(a.when)} 칸이 다 찼다 — 칸을 눌러 빼고 다시 고른다`);
       return;
     }
     playSfx('ui.page');

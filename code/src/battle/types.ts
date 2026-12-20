@@ -45,7 +45,12 @@ export type PropKind =
   | 'crates'
   | 'gravel'
   | 'bar'
-  | 'door';
+  | 'door'
+  // 6막: 보급 수레(B21, 축을 풀면 축이 풀린 수레) · 실잡이 보루의 돌벽(B24, 차일만 넘어 오른다) · 흙더미(B23, 밀면 무너져 묻는다)
+  | 'supplycart'
+  | 'loosecart'
+  | 'keepwall'
+  | 'mound';
 
 export interface PropDef {
   name: string;
@@ -89,6 +94,10 @@ export const PROPS: Record<PropKind, PropDef> = {
   // 5막: 지하 수문의 굵은 빗장(B19, 장갑으로 비틀어 푼다) · 무쇠 문짝(B20, 들어서 방패로 세운다)
   bar: { name: '굵은 빗장', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
   door: { name: '무쇠 문짝', hp: 4, lift: true, rolls: false, pushable: true, bridge: true },
+  supplycart: { name: '보급 수레', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  loosecart: { name: '축이 풀린 수레', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  keepwall: { name: '보루의 돌벽', hp: 99, lift: false, rolls: false, pushable: false, bridge: false },
+  mound: { name: '흙더미', hp: 99, lift: false, rolls: false, pushable: true, bridge: false },
 };
 
 export interface Prop {
@@ -163,6 +172,17 @@ export type SkillId =
   // 5막: 빗장 풀기(B19) · 사슬 풀기(B20, 성문 도르래)
   | 'unbar'
   | 'winch'
+  // 6막: 축 풀기(B21) · 넘어 오르기(B24 보루의 돌벽) · 드위크 던지기(B24 도움 기술) · 천을 걷는다(BD1 서리 낀 수레) · 장막을 뚫는 칼(H15)
+  //      대열 세우기 · 실 끊기(용사 3단) · 검은 파도 · 장막을 거둔다(마왕 6막)
+  | 'axle'
+  | 'climb'
+  | 'fling'
+  | 'uncover'
+  | 'pierce'
+  | 'rally'
+  | 'unravel'
+  | 'wave'
+  | 'unveil'
   // 마왕 루트 소환 지휘전(막별/마왕1-4막.md 6절): 소환(행동을 쓰지 않음) · 마법 · 소환수의 손
   | 'sm_guard'
   | 'sm_hound'

@@ -8,13 +8,14 @@ import { JOURNEYS, neighbors } from '../journey/maps';
 import { DECKS, deckOrder, drawCard } from './cards';
 import { allMasks, INTERLUDES } from './interlude';
 import { COUNCILS, councilMasks } from './council';
-import { actOf, ACTS, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, routeChapters, SHELF_VARS, type RouteId } from './routes';
+import { actOf, ACTS, CHAPTERS, DERIVED_VARS, ENDINGS, MINIGAMES, ROUTES, routeChapters, SHELF_VARS, type RouteId } from './routes';
 import { parseTags, StoryRunner, type Beat } from './runner';
 import { parseSpeaker } from './speakers';
 import { statDelta, traceLines } from './trace';
 import { chapterPrint, globalNames, restartChapter, snapVars } from './version';
 import { isNameId } from '../game/codex';
 import { BARRACKS } from '../game/hero';
+import { BOND_MAX, BOND_VAR, COMPANIONS } from '../game/bonds';
 
 /** 그림 키: sources.json 의 항목 이름 + 한 장을 나눈 그림(sheet)의 keys */
 const declared = new Set<string>();
@@ -88,13 +89,21 @@ function chapterReads(json: string, route: RouteId): { order: string[]; perChapt
 }
 
 /**
+ * 게임이 장마다 다시 넣는 변수: 책장 변수(SHELF_VARS)와 접은 값(DERIVED_VARS, 결말.md 2절).
+ * 탐색은 둘 다 그 변수를 읽는 장에서 참 · 거짓으로 갈라 본다(접은 값은 누적값으로 정해지지만, 두 값 모두 대본이 받아야 한다).
+ */
+function forkNames(route: RouteId): string[] {
+  return [...SHELF_VARS[route].map((v) => v.name), ...DERIVED_VARS[route]];
+}
+
+/**
  * 장마다 「아직 읽힐 변수」. 이미 다 쓴 변수(1장의 할당량 결과 등)는 같은 상태를 합칠 때 무시한다.
  * 장이 아닌 매듭(엔딩 등)에서 읽는 변수는 언제나 살아 있다고 본다.
- * 책장 변수(SHELF_VARS)는 게임이 이야기를 열 때마다 다시 넣으므로 장 사이에 바뀔 수 있다 — 그 변수를 읽는 장에서만 센다.
+ * 책장 변수 · 접은 값은 게임이 이야기를 열 때 · 장이 시작될 때마다 다시 넣으므로 장 사이에 바뀔 수 있다 — 그 변수를 읽는 장에서만 센다.
  */
 function liveness(json: string, route: RouteId): (chapter: string) => string[] {
   const { order, perChapter, always } = chapterReads(json, route);
-  const shelf = new Set(SHELF_VARS[route].filter((v) => !always.has(v.name)).map((v) => v.name));
+  const shelf = new Set(forkNames(route).filter((v) => !always.has(v)));
   const cache = new Map<string, string[]>();
   return (chapter) => {
     let live = cache.get(chapter);
@@ -117,7 +126,7 @@ function shelfForks(json: string, route: RouteId): { start: string[]; at: Map<st
   const { order, perChapter, always } = chapterReads(json, route);
   const start: string[] = [];
   const at = new Map<string, string[]>();
-  for (const { name } of SHELF_VARS[route]) {
+  for (const name of forkNames(route)) {
     if (always.has(name)) start.push(name);
     else
       order.forEach((ch, i) => {
@@ -143,8 +152,13 @@ interface Exploration {
   names: Set<string>;
   /** 나온 줄(다른 눈을 본 뒤에만 보이는 줄을 찾는 데 쓴다) */
   texts: Set<string>;
+  /** 차일 루트: 최종 엔딩에 닿았을 때 인연 변수(BOND_VAR 순서)의 최댓값 */
+  bondMax: number[];
   errors: string[];
 }
+
+/** 인연은 더하고 빼기만 하고 대본이 읽지 않는다 — 갈림 지점 사이 구간의 증감으로 최종 엔딩까지의 최댓값을 잰다 */
+const BOND_VARS = COMPANIONS.map((c) => BOND_VAR[c]);
 
 /**
  * 모든 갈래(선택지 × 미니게임 결과 × 전투·디펜스전 결과 × 여정 지도 노드)를 끝까지 따라간다.
@@ -155,19 +169,49 @@ function exploreRoute(route: RouteId): Exploration {
   const json = ROUTES[route].json;
   const r = new StoryRunner(json);
   const liveAt = liveness(json, route);
-  const out: Exploration = { outcomes: new Set(), quoteCounts: [], unknownNames: [], states: 0, journeyNodes: new Set(), cards: new Set(), names: new Set(), texts: new Set(), errors: [] };
+  const out: Exploration = { outcomes: new Set(), quoteCounts: [], unknownNames: [], states: 0, journeyNodes: new Set(), cards: new Set(), names: new Set(), texts: new Set(), bondMax: BOND_VARS.map(() => -99), errors: [] };
   const bgm = new Set<string>([...BGM_KEYS, 'none']);
   const sfx = new Set<string>(SFX_KEYS);
   const fail = (msg: string) => out.errors.push(msg);
   const seen = new Set<string>();
+  const tracksBonds = route === 'chail';
+  const bonds = (): number[] => (tracksBonds ? BOND_VARS.map((v) => Number(r.getVar(v)) || 0) : []);
+  /**
+   * 인연의 최댓값: 인연은 더하고 빼기만 하고 대본이 읽지 않으므로, 합친 상태(갈림 지점) 사이의 한 구간에서 인연이 바뀌는 양은 늘 같다.
+   * 구간마다 그 양을 적어 두고, 끝에서 처음부터 최종 엔딩까지 가장 긴 길을 인연마다 잰다.
+   */
+  const edges = new Map<string, Array<{ to: string; d: number[] }>>();
+  const edge = (from: string, to: string, base: number[]) => {
+    const d = bonds().map((v, i) => v - base[i]);
+    const list = edges.get(from) ?? [];
+    list.push({ to, d });
+    edges.set(from, list);
+  };
+  const longest = (): number[] => {
+    const memo = new Map<string, number[]>();
+    const none = BOND_VARS.map(() => -1e9);
+    const best = (node: string): number[] => {
+      if (node === 'END') return BOND_VARS.map(() => 0);
+      const got = memo.get(node);
+      if (got) return got;
+      memo.set(node, none);
+      const v = [...none];
+      for (const e of edges.get(node) ?? []) best(e.to).forEach((x, i) => (v[i] = Math.max(v[i], x + e.d[i])));
+      memo.set(node, v);
+      return v;
+    };
+    return best('START');
+  };
+  /** 지금 따라가는 갈래의 장(checkBeat 가 읽는다) */
+  let current = '';
   // q = 지금 장의 명대사 수(-1 = 장이 이미 닫힘)
   // 책장에서 넣는 변수(다른 눈을 본 뒤의 줄, SHELF_VARS)는 그 변수를 읽는 장이 시작될 때마다 갈라진다
-  const stack: Array<{ state: string; ch: string; q: number }> = [];
+  const stack: Array<{ state: string; ch: string; q: number; from: string; base: number[] }> = [];
   const forks = shelfForks(json, route);
   for (let mask = 0; mask < 1 << forks.start.length; mask++) {
     const start = new StoryRunner(json);
     forks.start.forEach((v, i) => start.setVar(v, ((mask >> i) & 1) === 1));
-    stack.push({ state: start.saveState(), ch: '', q: -1 });
+    stack.push({ state: start.saveState(), ch: '', q: -1, from: 'START', base: BOND_VARS.map(() => 0) });
   }
 
   const checkBeat = (b: Beat) => {
@@ -212,6 +256,13 @@ function exploreRoute(route: RouteId): Exploration {
       case 'ending':
         if (ENDINGS[id]?.route !== route || ENDINGS[id].kind !== '이른 엔딩') fail(`엔딩 없음: ${id}`);
         break;
+      case 'final': {
+        // 최종 엔딩 · 진엔딩: 마지막 막의 결산 변수에 같은 이름을 넣고 나서(이어하기 · 「그 뒤의 일」이 읽는다)
+        const act = actOf(current);
+        if (ENDINGS[id]?.route !== route || (ENDINGS[id].kind !== '최종 엔딩' && ENDINGS[id].kind !== '진엔딩')) fail(`최종 엔딩 없음: ${id}`);
+        else if (!act?.final || String(r.getVar(act.result)) !== id) fail(`@final 앞에 ${act?.result ?? '마지막 막'} = ${id} 가 없다 (${current})`);
+        break;
+      }
       case 'act_end':
       case 'end_trial':
         if (id && (ENDINGS[id]?.route !== route || !ENDINGS[id].kind.endsWith('결산'))) fail(`막 결산 없음: ${id}`);
@@ -277,11 +328,13 @@ function exploreRoute(route: RouteId): Exploration {
     const node = stack.pop()!;
     r.loadState(node.state);
     let { ch, q } = node;
+    const { from, base } = node;
     for (let guard = 0; ; guard++) {
       if (guard > 3000) {
         fail(`끝나지 않는 갈래 (${ch})`);
         break;
       }
+      current = ch;
       const b = r.next();
       checkBeat(b);
       if (b.type === 'line') out.texts.add(b.text);
@@ -293,7 +346,7 @@ function exploreRoute(route: RouteId): Exploration {
         for (const v of forks.at.get(ch) ?? []) {
           const snap = r.saveState();
           r.setVar(v, r.getVar(v) !== true);
-          stack.push({ state: r.saveState(), ch, q });
+          stack.push({ state: r.saveState(), ch, q, from, base });
           r.loadState(snap);
         }
       }
@@ -303,13 +356,14 @@ function exploreRoute(route: RouteId): Exploration {
       }
       if (b.type === 'end') {
         if (q >= 0) out.quoteCounts.push([ch, q]);
-        fail(`@act_end · @end_prologue · @ending 없이 대본이 끝난다 (${ch})`);
+        fail(`@act_end · @end_prologue · @ending · @final 없이 대본이 끝난다 (${ch})`);
         break;
       }
       const isActEnd = b.type === 'command' && (b.name === 'act_end' || b.name === 'end_trial');
-      if (b.type === 'command' && (isActEnd || b.name === 'end_prologue' || b.name === 'ending')) {
+      if (b.type === 'command' && (isActEnd || b.name === 'end_prologue' || b.name === 'ending' || b.name === 'final')) {
         // 막 끝은 결산 이름(@act_end act1_…)으로 센다
         out.outcomes.add(b.name === 'end_prologue' ? 'prologue' : (b.args[0] ?? 'act_end'));
+        if (b.name === 'final' && tracksBonds) edge(from, 'END', base);
         if (q >= 0) out.quoteCounts.push([ch, q]);
         const act = isActEnd ? actOf(ch) : null;
         if (isActEnd && (!act || act.route !== route || (b.args[0] && ENDINGS[b.args[0]]?.kind !== act.kind))) fail(`막 결산이 이 막의 것이 아님: ${b.args[0]} (${ch})`);
@@ -330,18 +384,21 @@ function exploreRoute(route: RouteId): Exploration {
           ? r.story.currentChoices.map((c) => c.pathStringOnChoice).join(',')
           : `${r.story.state.callStack.depth}:${r.story.state.currentPathString}`;
       const key = `${pos}|${ch}|${q}|${liveAt(ch).map((v) => JSON.stringify(r.getVar(v))).join(',')}`;
+      if (tracksBonds) edge(from, key, base);
       if (seen.has(key)) break;
       seen.add(key);
       out.states += 1;
       const snap = r.saveState();
+      const here = bonds();
       for (const apply of branches) {
         r.loadState(snap);
         apply();
-        stack.push({ state: r.saveState(), ch, q });
+        stack.push({ state: r.saveState(), ch, q, from: key, base: here });
       }
       break;
     }
   }
+  if (tracksBonds) out.bondMax = longest();
   out.unknownNames = [...new Set(r.unknownNames)];
   return out;
 }
@@ -422,6 +479,8 @@ describe.each([
   ['sam', 'prologue'],
   ['dwik', 'prologue'],
   ['eiris', 'prologue'],
+  ['baldric', 'prologue'],
+  ['teo', 'prologue'],
 ] as const)('%s 루트 대본', (route, finish) => {
   const ex = explore(route);
 
@@ -441,18 +500,20 @@ describe.each([
   it('대본이 이름 수첩에 새기는 이름(설계서 16.2)', () => {
     const expected: Record<RouteId, string[]> = {
       chail: [
-        'arthur', 'baldric', 'bask', 'beno', 'berk', 'brandt', 'deserter', 'dorin', 'dwik', 'eiris', 'gr', 'grab', 'hag', 'hashan', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai',
-        'scattered', 'skal', 'soen', 'ter', 'tobi', 'tun', 'twins', 'yan',
+        'arthur', 'baldric', 'bask', 'beno', 'berk', 'boy_soldier', 'brandt', 'deserter', 'dorin', 'dwik', 'eiris', 'gr', 'grab', 'hag', 'hashan', 'jorn', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai',
+        'scattered', 'skal', 'soen', 'teo', 'ter', 'tobi', 'tun', 'twins', 'yan',
       ],
       arthur: ['kruk'],
-      maou: ['bron', 'gara', 'joa', 'kardan', 'linden', 'ter', 'valen'],
-      hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern', 'isolde', 'maren', 'beno', 'karak', 'baldric', 'teo', 'fin'].sort(),
+      maou: ['boy_soldier', 'bron', 'gara', 'joa', 'kardan', 'linden', 'ter', 'valen'],
+      hero: ['gert', 'hess', 'leon', 'odel', 'otto', 'fritz', 'sern', 'isolde', 'maren', 'beno', 'karak', 'baldric', 'teo', 'fin', 'boy_soldier'].sort(),
       soen: [],
       kardan: ['bernhard'],
       gr: ['karak', 'urga'],
       sam: ['young_master'],
       dwik: ['hag', 'kvel', 'marde', 'mira', 'skal', 'tun'],
       eiris: ['sam'],
+      baldric: ['elder_envoy'],
+      teo: ['fin'],
     };
     expect([...ex.names].sort()).toEqual(expected[route]);
   });
@@ -469,6 +530,10 @@ describe.each([
 
 describe('차일 루트 대본', () => {
   const ex = explore('chail');
+
+  it('인연의 최대치(game/bonds.ts BOND_MAX)는 대본을 최종 엔딩까지 따라가 잰 값이다', () => {
+    expect(Object.fromEntries(COMPANIONS.map((c, i) => [c, ex.bondMax[i]]))).toEqual(BOND_MAX);
+  });
 
   it('장은 모두 한 막에 속하고, 막 결산 변수와 다음 막의 첫 장이 대본에 있다(설계서 10.3)', () => {
     for (const ch of routeChapters('chail')) expect(Object.values(ACTS).filter((a) => a.chapters.includes(ch)).length, ch).toBe(1);

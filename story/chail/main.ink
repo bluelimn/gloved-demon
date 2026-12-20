@@ -73,6 +73,20 @@ INCLUDE act5/ch77c.ink
 INCLUDE act5/ch79.ink
 INCLUDE act5/tally.ink
 INCLUDE act5/endings.ink
+INCLUDE act6/ch81.ink
+INCLUDE act6/ch83.ink
+INCLUDE act6/ch85.ink
+INCLUDE act6/ch87.ink
+INCLUDE act6/ch88.ink
+INCLUDE act6/ch88b.ink
+INCLUDE act6/ch89.ink
+INCLUDE act6/ch91.ink
+INCLUDE act6/ch93.ink
+INCLUDE act6/ch95.ink
+INCLUDE act6/ch96.ink
+INCLUDE act6/ch96b.ink
+INCLUDE act6/ch97.ink
+INCLUDE act6/endings.ink
 
 VAR hand = 0
 VAR king = 0
@@ -346,6 +360,50 @@ VAR b19 = 0
 VAR b20 = 0
 // 5막 결산(act5/tally.ink): act5_link · act5_close · act5_back · act5_name
 VAR act5 = ""
+
+// ───────── 6막 「일하는 손」(설계서 막별/6막.md · 결말.md) ─────────
+// 6막은 결산 대신 최종 엔딩으로 끝난다(@final). 6막 대본이 앞 막에서 읽는 것: left · arthur_left(누가 곁에 있나), 책장 변수, 접은 값.
+// 인연 · 아서 신뢰는 더하기만 한다(읽지 않는다). 누적값은 게임이 접어 넣는다(routes.ts DERIVED_VARS, story/derived.ts).
+VAR h6 = 0
+VAR k6 = 0
+// 83장 떠난 동료 부르기: 다시 부른 사람의 비트(드위크 1 · 에이리스 2 · 샘 4 · 아서 8)
+VAR called6 = 0
+// 83장 끝에서 접는다: 6막에 곁에 없는 사람(0 = 없음 · 1 = 드위크 · 2 = 에이리스 · 3 = 샘) · 아서가 곁에 있나
+VAR gone6 = 0
+VAR arthur6 = true
+// 큰 선택 C8(88장: 1 = 버틴다 · 2 = 정면으로 → ch88b) · 두 번째 물음(1 = 물러서 버틴다 · 2 = 끝까지 민다 → 이른 엔딩)
+VAR c8 = 0
+VAR c8b = 0
+// 큰 선택 C7(96장: 1 = 왕이 되지 않는다 · 2 = 함께 뽑는다(elect) · 3 = 앉는다 → ch96b) · 두 번째 물음(1 = 내려놓는다 · 2 = 앉아서 지킨다 → 「새 왕」)
+VAR c7 = 0
+VAR c7b = 0
+// 85장 테오를 제 발로 돌려보냈나
+VAR teo_back = false
+// 막간 I03 「밤새 심어 둔 것」(88장): 고른 할 일의 비트 합 → 전투에 넘기는 심어 둔 것
+VAR il_eve = 0
+VAR eve_sluice = 0
+VAR eve_mound = 0
+VAR eve_axle = 0
+// 전투 결과
+VAR b21 = 0
+VAR b22 = 0
+VAR b23 = 0
+VAR b24 = 0
+// 접은 값(게임이 장마다 넣는다): 「선출된 첫 대표」가 열리나 · 동료 모두 보통 이상 · 진엔딩의 준비가 되었나 · 인연 「높음」 동료의 비트 합(B24 에만 넘긴다)
+VAR elect = false
+VAR bonds_ok = false
+VAR true_ready = false
+VAR help = 0
+// 91장에서 그르 · 브란트가 살아남았나(진엔딩 갈래)
+VAR gr_alive = false
+// 다른 눈: 외전 발데릭 · 테오, 용사 21 · 24장, 마왕 19장
+VAR seen_baldric = false
+VAR seen_teo = false
+VAR seen_h21 = false
+VAR seen_h24 = false
+VAR seen_mo19 = false
+// 6막의 끝(최종 엔딩 · 진엔딩 ID). 「그 뒤의 일」과 이어하기가 읽는다
+VAR act6 = ""
 -> ch01
 
 === function hand_up(n)
@@ -402,6 +460,14 @@ VAR act5 = ""
 === function king5(n)
 ~ king += n
 ~ k5 = MIN(k5 + n, 2)
+
+=== function hand6(n)
+~ hand += n
+~ h6 += n
+
+=== function king6(n)
+~ king += n
+~ k6 = MIN(k6 + n, 2)
 
 // 비트 합 m 에 b 가 들어 있나(막간의 고른 할 일)
 === function has_bit(m, b)

@@ -135,6 +135,10 @@ export const LEGEND: Record<string, Cell> = {
   // 5막: I 굵은 빗장(B19) · G 무쇠 문짝(B20)
   I: { terrain: 'stone', prop: 'bar' },
   G: { terrain: 'ground', prop: 'door' },
+  // 6막: k 보급 수레(B21) · q 보루의 돌벽(B24) · d 흙더미(B23)
+  k: { terrain: 'ground', prop: 'supplycart' },
+  q: { terrain: 'stone', prop: 'keepwall' },
+  d: { terrain: 'ground', prop: 'mound' },
 };
 
 /** 이 판의 칸 글자들(대본 값에 따라 달라질 수 있다) */

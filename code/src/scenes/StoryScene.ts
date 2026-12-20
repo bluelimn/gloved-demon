@@ -14,6 +14,7 @@ import { actOf, chapterTitle, CHAPTERS, ENDINGS, MINIGAMES, ROUTES, SHELF_VARS, 
 import { DECKS, drawCard, type DeckDef } from '../story/cards';
 import { defaultMask, INTERLUDES } from '../story/interlude';
 import { chosenOptions, COUNCILS, defaultCouncilMask } from '../story/council';
+import { deriveVars } from '../story/derived';
 import { StoryRunner, type Beat, type ChoiceBeat, type ChoiceOption, type CommandBeat, type LineBeat, type Tags } from '../story/runner';
 import { statDelta, type Stats } from '../story/trace';
 import { chapterPrint, hasKnot, restartChapter, snapVars } from '../story/version';
@@ -134,6 +135,7 @@ export class StoryScene extends Phaser.Scene {
     this.migrated = false;
     this.runner = this.openStory(route.json);
     this.applyShelfVars();
+    this.applyDerived();
 
     this.add.image(0, 0, 'fx.vignette').setOrigin(0).setDisplaySize(W, H).setDepth(2);
     this.ambience = new Ambience(this, 1);
@@ -211,6 +213,18 @@ export class StoryScene extends Phaser.Scene {
     for (const v of SHELF_VARS[this.save.route] ?? []) {
       try {
         this.runner.setVar(v.name, cleared.includes(v.cleared));
+      } catch {
+        // 변수가 없는 옛 대본이면 넘어간다
+      }
+    }
+  }
+
+  /** 접은 값(결말.md 2절): 누적값 · 책장으로 계산해 대본 변수로. 이야기를 열 때와 장이 시작될 때마다 */
+  private applyDerived(): void {
+    const values = deriveVars(this.save.route, (k) => this.runner.getVar(k), shelfSnapshot().cleared);
+    for (const [k, v] of Object.entries(values)) {
+      try {
+        this.runner.setVar(k, v);
       } catch {
         // 변수가 없는 옛 대본이면 넘어간다
       }
@@ -345,9 +359,11 @@ export class StoryScene extends Phaser.Scene {
         return;
       }
       if (beat.type === 'end') {
-        // 막 결산 화면에서 꺼졌다가 이어하면 결산 화면을 다시 보여 준다
+        // 막 결산 화면에서 꺼졌다가 이어하면 결산 화면을 다시 보여 준다(마지막 막이면 「그 뒤의 일」부터)
         const act = actOf(this.save.chapter);
-        if (act) this.finishAct(act, String(this.runner.getVar(act.result) ?? ''));
+        const result = act ? String(this.runner.getVar(act.result) ?? '') : '';
+        if (act?.final && ENDINGS[result]) this.scene.start('After', { id: result });
+        else if (act) this.finishAct(act, result);
         else this.finishPrologue();
         return;
       }
@@ -388,6 +404,7 @@ export class StoryScene extends Phaser.Scene {
       case 'chapter': {
         const id = cmd.args[0];
         this.save.chapter = id;
+        this.applyDerived();
         // 장 끝 「선택의 흔적」은 이때부터 움직인 만큼(설계서 16.1)
         this.save.mark = this.stats();
         // 대본이 고쳐지면 이 변수로 이 장을 처음부터 다시 한다(설계서 15.2)
@@ -494,10 +511,10 @@ export class StoryScene extends Phaser.Scene {
       }
       case 'interlude': {
         // 막간 「하루 쓰기」(설계서 16.10): 고른 할 일의 비트 합을 변수에. 무엇이 쌓이는지는 대본이 정한다
-        const [id, varName] = cmd.args;
+        const [id, varName, ...rest] = cmd.args;
         const def = INTERLUDES[id];
         if (!def || !varName) return false;
-        const out = await this.runSub<InterludeResult>('Interlude', { id, from: 'story' }, cmd);
+        const out = await this.runSub<InterludeResult>('Interlude', { id, extra: this.extraArgs(rest), from: 'story' }, cmd);
         if (!this.alive) return true;
         const mask = out?.mask ?? defaultMask(def);
         this.runner.setVar(varName, mask);
@@ -523,14 +540,16 @@ export class StoryScene extends Phaser.Scene {
         this.autosave();
         return false;
       }
-      case 'ending': {
+      case 'ending':
+      case 'final': {
+        // 이른 엔딩 · 최종 엔딩(결말.md 1절): 「그 뒤의 일」 · 「걸어온 길」을 거쳐 엔딩 화면으로
         const id = cmd.args[0];
         markEnding(id);
         this.pending = null;
         this.autosave();
         flushShelf();
         await this.fadeOut(1200);
-        this.scene.start('Ending', { id });
+        this.scene.start('After', { id });
         return true;
       }
       case 'leave':

@@ -777,6 +777,85 @@ describe('5막 전투판(차일 B19 · B20 · 용사 H12 · H13)', () => {
   });
 });
 
+describe('6막 전투판(차일 B21 ~ B24 · 외전 BD1 · TE1 · 용사 H14 · H15 · 마왕 MB7 · MB8)', () => {
+  it('축 풀기 · 넘어 오르기 · 빗장: 보급 수레는 축이 풀리고, 보루의 돌벽은 차일만 넘는다', () => {
+    const b = new Battle(BATTLES.B21, { difficulty: 'normal', seed: 1 });
+    b.unit('chail').pos = P(2, 3);
+    b.act('chail', 'axle', P(2, 2));
+    expect(b.s.props.find((o) => o.pos.x === 2 && o.pos.y === 2)?.kind).toBe('loosecart');
+    expect(b.s.flags?.axles).toBe(1);
+    const k = new Battle(BATTLES.B24, { difficulty: 'normal', seed: 1, extra: { help: 0 } });
+    k.s.terrain[3 * k.s.w + 6] = 'bridge';
+    k.unit('chail').pos = P(6, 3);
+    expect(k.targets('chail', 'climb').map((t) => t.at)).toEqual([P(6, 1)]);
+    k.act('chail', 'climb', P(6, 1));
+    expect(k.unit('chail').pos).toEqual(P(6, 1));
+    k.unit('chail').acted = false;
+    k.unit('chail').moved = false;
+    k.act('chail', 'unbar', P(5, 1));
+    expect(k.s.result?.win).toBe(true);
+    expect(k.s.units.filter((u) => u.side === 'enemy' && u.undead && onBoard(u))).toEqual([]);
+  });
+
+  it('물을 탄 빛: 고랑에 물이 차면 물길 칸의 눈 없는 것에 닿고, 한 번에 물길의 것들이 모두 눕는다(젊은 정령이 한 번 대신 진다)', () => {
+    const b = new Battle(BATTLES.B22, { difficulty: 'normal', seed: 1 });
+    expect(b.targets('soen', 'lull')).toEqual([]);
+    b.unit('chail').pos = P(0, 4);
+    b.act('chail', 'sluice', P(0, 3));
+    expect(b.s.flags?.flooded).toBe(1);
+    b.unit('u1').pos = P(2, 3);
+    b.unit('u2').pos = P(6, 3);
+    b.act('soen', 'lull', P(2, 3));
+    expect(b.unit('u1').gone).toBe('rest');
+    expect(b.unit('u2').gone).toBe('rest');
+    expect(b.unit('soen').hp).toBe(b.unit('soen').maxHp);
+  });
+
+  it('검은 파도는 센 적만 쓸고, 「장막을 거둔다」는 셈 3에 그 아이가 4칸 안일 때만', () => {
+    const b = new Battle(BATTLES.MB8, { difficulty: 'normal', seed: 1, extra: { sem: 0 } });
+    b.unit('e2').pos = P(5, 3);
+    b.unit('boy').pos = P(5, 4);
+    b.act('maou', 'wave', P(5, 2));
+    expect(b.unit('e2').down).toBe(true);
+    expect(b.unit('boy').pos).toEqual(P(5, 4));
+    expect(b.skills('maou').find((v) => v.id === 'unveil')?.check.ok).toBe(false);
+    const c = new Battle(BATTLES.MB8, { difficulty: 'normal', seed: 1, extra: { sem: 3 } });
+    expect(c.skills('maou').find((v) => v.id === 'unveil')?.check.ok).toBe(false);
+    c.unit('boy').pos = P(5, 5);
+    expect(c.skills('maou').find((v) => v.id === 'unveil')?.check.ok).toBe(true);
+    c.act('maou', 'unveil', P(5, 1));
+    expect(c.s.result?.code).toBe(3);
+  });
+
+  it('봇이 이긴다(떠난 동료 · 도움 기술 · 외전의 열쇠 · 심어 둔 것이 있든 없든)', { timeout: 600000 }, () => {
+    for (const [id, extra, rounds] of [
+      ['B21', { skill: 1 }, 9],
+      ['B22', { skill: 1 }, 9],
+      ['B22', { skill: 1, gone: 1, arthur: 0 }, 9],
+      ['B23', { skill: 1, sluice: 1, mound: 1 }, 11],
+      ['B23', { skill: 1, front: 2, gone: 2 }, 11],
+      ['B24', { help: 31, axle: 1, baldric: 1, teo: 1 }, 13],
+      ['B24', { help: 0, gone: 1, arthur: 0 }, 13],
+      ['BD1', {}, 9],
+      ['TE1', {}, 9],
+      ['H14', { lv: 7, sk: 0, guest: 0 }, 9],
+      ['MB7', {}, 9],
+    ] as const) {
+      const b = botPlay(new Battle(BATTLES[id], { difficulty: 'normal', seed: 1, extra }), rounds);
+      expect(b.s.result?.win, `${id} ${JSON.stringify(extra)}\n${renderAscii(b.s)}`).toBe(true);
+    }
+  });
+
+  it('마지막 밤의 갈림: H15 는 「약한 손」이면 루카가 직접(2), 아니면 소년병(1) · MB8 은 셈 밖이면 1, 셈 3이면 장막을 거둘 수 있다(3)', { timeout: 120000 }, () => {
+    const code = (id: string, extra: Record<string, number>, score?: (s: BattleState) => number) =>
+      botPlay(new Battle(BATTLES[id], { difficulty: 'normal', seed: 1, extra }), 11, score).s.result?.code;
+    expect(code('H15', { lv: 7, sk: 0, weak: 1 })).toBe(2);
+    expect(code('H15', { lv: 7, sk: 0 })).toBe(1);
+    expect(code('MB8', { sem: 0 })).toBe(1);
+    expect(code('MB8', { sem: 3 }, (s) => (s.result?.code === 2 ? -1e6 : evaluate(s)))).toBe(3);
+  });
+});
+
 describe('용사 1막 전투판', () => {
   const kills = (s: BattleState) => s.units.filter((u) => u.side === 'enemy' && u.gone === 'ko').length;
   const spare = (s: BattleState) => evaluate(s) - kills(s) * 400;

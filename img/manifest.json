@@ -14,6 +14,16 @@
       "w": 1536,
       "h": 922
     },
+    "bg.fort_barracks": {
+      "file": "bg/bg.fort_barracks.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.liben_ash": {
+      "file": "bg/bg.liben_ash.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.morhan_wall": {
       "file": "bg/bg.morhan_wall.webp",
       "w": 1536,
@@ -313,6 +323,71 @@
       "file": "cg/cg.ch79.webp",
       "w": 1122,
       "h": 673
+    },
+    "cg.ch81": {
+      "file": "cg/cg.ch81.webp",
+      "w": 2000,
+      "h": 1200
+    },
+    "cg.ch83": {
+      "file": "cg/cg.ch83.webp",
+      "w": 2000,
+      "h": 1200
+    },
+    "cg.ch85": {
+      "file": "cg/cg.ch85.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch88": {
+      "file": "cg/cg.ch88.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch89": {
+      "file": "cg/cg.ch89.webp",
+      "w": 2000,
+      "h": 1200
+    },
+    "cg.ch91": {
+      "file": "cg/cg.ch91.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch93": {
+      "file": "cg/cg.ch93.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch95": {
+      "file": "cg/cg.ch95.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch96": {
+      "file": "cg/cg.ch96.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.ch97": {
+      "file": "cg/cg.ch97.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.end_workhands": {
+      "file": "cg/cg.end_workhands.webp",
+      "w": 1280,
+      "h": 768
+    },
+    "cg.h01": {
+      "file": "cg/cg.h01.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.h03": {
+      "file": "cg/cg.h03.webp",
+      "w": 1536,
+      "h": 922
     },
     "cg.maou_p1": {
       "file": "cg/cg.maou_p1.webp",
@@ -639,6 +714,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.priest.base": {
+      "file": "portrait/portrait.priest.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.sam.base": {
       "file": "portrait/portrait.sam.base.webp",
       "w": 800,
@@ -656,6 +736,21 @@
     },
     "portrait.sarai.grey": {
       "file": "portrait/portrait.sarai.grey.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.scout_a.base": {
+      "file": "portrait/portrait.scout_a.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.scout_b.base": {
+      "file": "portrait/portrait.scout_b.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.sern.base": {
+      "file": "portrait/portrait.sern.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1004,6 +1099,11 @@
       "w": 256,
       "h": 256
     },
+    "token.priest": {
+      "file": "token/token.priest.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.sam": {
       "file": "token/token.sam.webp",
       "w": 256,
@@ -1011,6 +1111,21 @@
     },
     "token.sarai": {
       "file": "token/token.sarai.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.scout_a": {
+      "file": "token/token.scout_a.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.scout_b": {
+      "file": "token/token.scout_b.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.sern": {
+      "file": "token/token.sern.webp",
       "w": 256,
       "h": 256
     },

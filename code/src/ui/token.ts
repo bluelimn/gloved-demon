@@ -64,6 +64,11 @@ export const PROP_ART: Partial<Record<PropKind, { key: string; scale: number }>>
   frostcart: { key: 'prop.frostcart', scale: 1.1 },
   // 5막(소품 묶음 PR07)
   door: { key: 'prop.iron_door', scale: 1 },
+  // 6막(소품 묶음 PR08)
+  supplycart: { key: 'prop.supplycart', scale: 1.1 },
+  loosecart: { key: 'prop.supplycart', scale: 1.1 },
+  keepwall: { key: 'prop.keepwall', scale: 1 },
+  mound: { key: 'prop.mound', scale: 1 },
 };
 
 export const ITEM_ART: Partial<Record<ItemKind, string>> = { pickaxe: 'prop.pickaxe', rope: 'prop.rope' };
@@ -227,6 +232,48 @@ export function propPlaceholder(scene: Phaser.Scene, kind: PropKind): string {
         ctx.beginPath();
         ctx.arc(90, 64, 8, 0, Math.PI * 2);
         ctx.stroke();
+        break;
+      case 'supplycart':
+      case 'loosecart':
+        // 보급 수레(6막): 짐을 높이 실은 짐칸과 굵은 바퀴 둘. 축이 풀리면 바퀴 하나가 기운다
+        ctx.fillStyle = '#5a4128';
+        ctx.fillRect(14, 46, 100, 40);
+        for (let i = 0; i < 4; i++) blob(28 + i * 24, 40, 13, 11, i % 2 ? '#8c7a5c' : '#a08a64');
+        ctx.fillStyle = '#2e2418';
+        ctx.beginPath();
+        ctx.arc(34, 94, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        if (kind === 'loosecart') {
+          ctx.translate(94, 98);
+          ctx.rotate(0.5);
+          ctx.translate(-94, -98);
+        }
+        ctx.beginPath();
+        ctx.arc(94, 98, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        if (kind === 'loosecart') {
+          ctx.fillStyle = '#f0c56c';
+          ctx.fillRect(88, 92, 12, 4);
+        }
+        break;
+      case 'keepwall':
+        // 보루의 돌벽(6막): 회반죽 없이 쌓은 낮은 돌담
+        ctx.fillStyle = '#4a4640';
+        ctx.fillRect(4, 18, 120, 100);
+        for (let r = 0; r < 4; r++)
+          for (let k = 0; k < 4; k++) {
+            const x = 6 + k * 30 + (r % 2) * 14;
+            blob(Math.min(x + 13, 112), 30 + r * 24, 13, 10, (r + k) % 2 ? '#7a746c' : '#6a655e');
+          }
+        break;
+      case 'mound':
+        // 흙더미(6막): 밑동을 파 둔 둔덕과 굄목 하나
+        blob(64, 82, 58, 36, '#6b5440');
+        blob(60, 70, 40, 24, '#7d6448');
+        ctx.fillStyle = '#c8a870';
+        ctx.fillRect(84, 88, 30, 7);
         break;
       default:
         blob(64, 64, 44, 34, '#6b5440');

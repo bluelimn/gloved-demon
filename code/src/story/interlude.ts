@@ -17,6 +17,8 @@ export interface InterludeActivity {
   with?: string;
   /** 아이콘(화면 그림 U16). 그림이 없으면 글자만 */
   icon: string;
+  /** 대본이 넘긴 값(@interlude ID 변수 이름=변수)이 이것이면 보이지 않는다 — 곁에 없는 동료 */
+  hideIf?: { arg: string; is: number };
 }
 
 export interface InterludeDef {
@@ -27,9 +29,17 @@ export interface InterludeDef {
   /** 칸: 날짜(1부터) × 낮 · 저녁 */
   slots: Array<{ day: number; when: InterludeWhen }>;
   activities: InterludeActivity[];
+  /** 날짜 · 때의 이름을 바꾼다(밤새 하는 막간처럼 「첫날 · 낮」이 맞지 않을 때) */
+  dayNames?: string[];
+  whenNames?: Partial<Record<InterludeWhen, string>>;
 }
 
 export const WHEN_NAMES: Record<InterludeWhen, string> = { day: '낮', night: '저녁' };
+
+/** 대본이 넘긴 값으로 보이지 않게 한 할 일을 뺀다 */
+export function visibleActivities(def: InterludeDef, extra: Record<string, number> = {}): InterludeActivity[] {
+  return def.activities.filter((a) => !a.hideIf || extra[a.hideIf.arg] !== a.hideIf.is);
+}
 
 export const INTERLUDES: Record<string, InterludeDef> = {
   // 18장 「쇠와 향의 도시」(막별/3막전반.md 5절): 첫날 아침 신전은 정해진 일, 그 뒤 칸 넷
@@ -72,6 +82,31 @@ export const INTERLUDES: Record<string, InterludeDef> = {
       { id: 'stars', bit: 16, when: 'night', name: '지붕 틈의 별', desc: '에이리스와 천장 틈으로 보이는 별 몇 개를 센다.', gain: '에이리스', with: 'eiris', icon: 'icon.il_stars' },
       { id: 'ring', bit: 32, when: 'night', name: '반지 이야기', desc: '샘이 손가락의 반지를 만지작거린다. 주인집 아들의 이야기.', gain: '샘', with: 'sam', icon: 'icon.il_ring' },
       { id: 'bounty', bit: 64, when: 'night', name: '현상금 이야기', desc: '아서에게, 목에 걸린 값에 대해 묻는다.', gain: '아서', with: 'arthur', icon: 'icon.il_poster' },
+    ],
+  },
+  // 88장 「양날의 진군」(막별/6막.md 6절): 대회전 전날 밤. 손을 쓰는 일 셋 중 둘(B23 · B24 에 남는다), 곁에 앉을 사람 다섯 중 둘
+  I03: {
+    name: '밤새 심어 둔 것',
+    place: '대회전의 벌판 · 전날 밤',
+    backdrop: 'bg.battle_plain',
+    intro: '내일이면 서릿김의 강이 밀려온다. 오늘 밤 할 수 있는 일은 많지 않다.\n손을 쓰는 일 셋 중 둘, 곁에 앉을 사람 중 둘만 고를 수 있다.',
+    slots: [
+      { day: 1, when: 'day' },
+      { day: 1, when: 'night' },
+      { day: 2, when: 'day' },
+      { day: 2, when: 'night' },
+    ],
+    dayNames: ['', '한밤', '새벽 전'],
+    whenNames: { day: '손을 쓰는 일', night: '곁에 앉을 사람' },
+    activities: [
+      { id: 'sluice', bit: 1, when: 'day', name: '낡은 수문 손보기', desc: '녹슨 수문을 바로잡아 둔다. 내일 물길이 먼저 찬다.', gain: '물길', icon: 'icon.il_sluice' },
+      { id: 'mound', bit: 2, when: 'day', name: '흙더미 밑동 파기', desc: '흙더미 밑동을 파 둔다. 내일 흙더미가 하나 더.', gain: '흙더미', icon: 'icon.il_mound' },
+      { id: 'axle', bit: 4, when: 'day', name: '짐 더미 굄목 빼기', desc: '짐 더미의 굄목을 빼 둔다. 마지막 날 길이 트인다.', gain: '길목', icon: 'icon.il_axle' },
+      { id: 'soen', bit: 8, when: 'night', name: '소엔 곁에', desc: '물길 곁에 앉은 소엔 옆에 앉는다.', gain: '소엔', with: 'soen', icon: 'icon.il_soen' },
+      { id: 'dwik', bit: 16, when: 'night', name: '드위크와 숫돌', desc: '「대장간의 분노」를 같이 간다.', gain: '드위크', with: 'dwik', icon: 'icon.il_whetstone', hideIf: { arg: 'gone', is: 1 } },
+      { id: 'eiris', bit: 32, when: 'night', name: '에이리스와 흙더미 위', desc: '내일 설 자리를 함께 본다.', gain: '에이리스', with: 'eiris', icon: 'icon.il_stars', hideIf: { arg: 'gone', is: 2 } },
+      { id: 'sam', bit: 64, when: 'night', name: '샘과 국 한 그릇', desc: '샘이 끓인 국을 나눠 먹는다.', gain: '샘', with: 'sam', icon: 'icon.il_ring', hideIf: { arg: 'gone', is: 3 } },
+      { id: 'arthur', bit: 128, when: 'night', name: '아서와 지도', desc: '실잡이의 보루가 있을 자리를 함께 짚는다.', gain: '아서', with: 'arthur', icon: 'icon.il_map', hideIf: { arg: 'arthur', is: 0 } },
     ],
   },
 };
