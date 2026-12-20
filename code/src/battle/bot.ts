@@ -251,6 +251,13 @@ function evaluateAct6(s: BattleState): number {
       if (!s.flags?.flooded && gate && !ch.gone) v -= dist(ch.pos, gate.pos) * 25;
       // 아래로 밀고 드는 것은 크게 뺀다(B23 은 구덩이 끝에 닿으면 진다)
       for (const u of undead) v -= u.pos.y * (s.mapId === 'B23' ? 25 : 6);
+      // B23: 아군과 맞붙지 않은 것은 턴 끝에 한 칸 밀려 내려온다 — 구덩이 가까이에서 풀려 있으면 위험하다
+      if (s.mapId === 'B23') {
+        for (const u of undead) {
+          const held = allies.some((a) => !a.gone && !a.carriedBy && dist(a.pos, u.pos) <= 1);
+          if (!held && !u.down && u.pos.y >= s.h - 4) v -= u.pos.y >= s.h - 3 ? 900 : 250;
+        }
+      }
       // 방패벽은 눈 없는 것 쪽으로
       for (const a of allies) {
         if (a.gone || a.id === 'soen' || a.id === 'chail' || !undead.length) continue;

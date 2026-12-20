@@ -100,6 +100,8 @@ export class StoryScene extends Phaser.Scene {
   private choiceTimer: Phaser.Time.TimerEvent | null = null;
   /** 대본이 고쳐져 이 장을 처음부터 다시 한다(불러올 때 알린다) */
   private migrated = false;
+  /** 저장 실패를 이미 알렸다 */
+  private saveWarned = false;
   private readonly onVisibility = () => {
     if (document.hidden && this.alive) {
       this.autosave();
@@ -1158,7 +1160,11 @@ export class StoryScene extends Phaser.Scene {
     this.save.ink = this.runner.saveState();
     this.save.pending = this.pending;
     this.save.print = chapterPrint(ROUTES[this.save.route].json, this.save.chapter);
-    storeSave(this.save);
+    // 시크릿 창 · 저장 공간이 찬 기기에서는 저장이 조용히 실패한다 — 한 번만 알린다
+    if (!storeSave(this.save) && !this.saveWarned && this.alive) {
+      this.saveWarned = true;
+      showToast(this, '저장하지 못했다 — 브라우저 저장 공간을 확인해 주세요(시크릿 창에서는 저장되지 않는다)', 4500);
+    }
     this.linesSinceSave = 0;
   }
 

@@ -30,7 +30,7 @@ export default defineConfig({
       manifest: {
         name: '장갑을 낀 마족 — 누구의 손으로',
         short_name: '장갑을 낀 마족',
-        description: '누구의 눈으로, 누구의 손으로. 분기형 서사 RPG 시험판.',
+        description: '누구의 눈으로, 누구의 손으로. 분기형 서사 RPG.',
         lang: 'ko',
         display: 'fullscreen',
         orientation: 'landscape',

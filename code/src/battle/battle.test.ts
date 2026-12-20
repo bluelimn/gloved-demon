@@ -811,6 +811,21 @@ describe('6막 전투판(차일 B21 ~ B24 · 외전 BD1 · TE1 · 용사 H14 · 
     expect(b.unit('soen').hp).toBe(b.unit('soen').maxHp);
   });
 
+  it('죽은 자의 강(B23): 턴 끝에 아군과 맞붙지 않은 눈 없는 것만 구덩이 쪽으로 한 칸 밀려 내려온다', () => {
+    const b = new Battle(BATTLES.B23, { difficulty: 'normal', seed: 1, extra: { skill: 1 } });
+    // n2 는 그르 곁에 붙들리고, n5 는 혼자 비어 있는 칸에 선다
+    b.unit('n2').pos = P(5, 5);
+    b.unit('n5').pos = P(10, 3);
+    b.s.intents = [];
+    const fx = b.endTurn();
+    const at = fx.findIndex((f) => f.t === 'text' && f.text.includes('밀려 내려온다'));
+    expect(at).toBeGreaterThanOrEqual(0);
+    const marched = fx.slice(at).filter((f): f is Extract<Fx, { t: 'move' }> => f.t === 'move');
+    expect(marched.map((f) => f.id)).not.toContain('n2');
+    const n5 = marched.find((f) => f.id === 'n5');
+    expect(n5 && n5.path.at(-1)!.y - n5.path[0].y).toBe(1);
+  });
+
   it('검은 파도는 센 적만 쓸고, 「장막을 거둔다」는 셈 3에 그 아이가 4칸 안일 때만', () => {
     const b = new Battle(BATTLES.MB8, { difficulty: 'normal', seed: 1, extra: { sem: 0 } });
     b.unit('e2').pos = P(5, 3);

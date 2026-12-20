@@ -822,7 +822,7 @@ function allyOnTargets(s: BattleState): number {
 
 /**
  * H04 「장갑 낀 꼬마」(용사 4장, 기믹 전투, 원작 4장을 반대편에서): 레온 · 프리츠 · 오토가 뿌리에 묶여 있다(곁에서 세 번 끊으면 풀림).
- * 차일과 소엔은 칠 수 없다. 차일은 수레 · 바퀴 · 밧줄로, 소엔은 두 턴마다 반쯤 끊긴 뿌리를 다시 키운다. 5턴 안에 셋을 풀면 이긴다. 증표는 나오지 않는다.
+ * 차일과 소엔은 칠 수 없다. 차일은 수레 · 바퀴 · 밧줄로, 소엔은 두 턴마다 반쯤 끊긴 뿌리를 다시 키운다. 7턴 안에 셋을 풀면 이긴다. 증표는 나오지 않는다.
  */
 const H04: MapDef = {
   id: 'H04',
@@ -831,7 +831,7 @@ const H04: MapDef = {
   place: '용사 4장 · 무너진 골목',
   backdrop: 'bg.village_ditch',
   bgm: 'tension',
-  objective: '뿌리에 묶인 레온 · 프리츠 · 오토를 6턴 안에 모두 풀어 준다(곁에서 「뿌리 끊기」 세 번). 장갑 낀 꼬마와 정령은 칠 수 없다',
+  objective: '뿌리에 묶인 레온 · 프리츠 · 오토를 7턴 안에 모두 풀어 준다(곁에서 「뿌리 끊기」 세 번). 장갑 낀 꼬마와 정령은 칠 수 없다',
   rows: [
     '######', //
     '#....#',
@@ -848,7 +848,7 @@ const H04: MapDef = {
     untouchable('chail', '장갑 낀 꼬마', 'chail', '#e0b26a', { x: 4, y: 1 }, 'chail'),
     untouchable('soen', '정령', 'soen', '#8ec8ea', { x: 4, y: 2 }, 'soen'),
   ],
-  maxRounds: 6,
+  maxRounds: 7,
   results: { 1: '셋을 풀어냈다' },
   hints: [
     {
@@ -862,7 +862,7 @@ const H04: MapDef = {
   ],
   progress: (s) => {
     const tied = s.units.filter((u) => u.side === 'ally' && u.tied !== undefined);
-    return `풀려난 동료 ${tied.filter((u) => !u.tied).length} / ${tied.length} · 남은 뿌리 ${tied.reduce((n, u) => n + (u.tied ?? 0), 0)} · 남은 턴 ${Math.max(0, 6 - s.round + 1)}`;
+    return `풀려난 동료 ${tied.filter((u) => !u.tied).length} / ${tied.length} · 남은 뿌리 ${tied.reduce((n, u) => n + (u.tied ?? 0), 0)} · 남은 턴 ${Math.max(0, 7 - s.round + 1)}`;
   },
   challenges: [
     { text: '5턴 안에', ok: (s) => s.round <= 5 },
@@ -873,7 +873,7 @@ const H04: MapDef = {
     if (tied.every((u) => !u.tied)) {
       return { win: true, code: 1, title: '셋을 풀어냈다', text: '뿌리를 끊고 일어선 레온이 욕설을 뱉었다. 꼬마와 정령은 이미 광장 쪽으로 달려간 뒤였다.' };
     }
-    if (when === 'roundEnd' && s.round >= 6) return { win: false, code: 0, title: '광장의 종이 다시 울린다', text: '6턴 안에 셋을 풀지 못했다. 처음부터 다시 해 보자.' };
+    if (when === 'roundEnd' && s.round >= 7) return { win: false, code: 0, title: '광장의 종이 다시 울린다', text: '7턴 안에 셋을 풀지 못했다. 처음부터 다시 해 보자.' };
     return null;
   },
 };
@@ -1034,7 +1034,7 @@ const B07: MapDef = {
   place: '만약 · 자플랜 인정식 광장',
   backdrop: 'bg.zaflan_plaza',
   bgm: 'tension',
-  objective: '다섯이 모두 출구(초록 칸)로 빠져나간다. 6턴 — 한 사람이라도 붙잡히면 진다',
+  objective: '다섯이 모두 출구(초록 칸)로 빠져나간다. 7턴 — 한 사람이라도 붙잡히면 진다',
   rows: (extra) => B07_ROWS.map((r) => r.replace('G', (extra.key ?? 0) === 1 ? 'E' : ':')),
   units: (extra) => [
     chail({ x: 6, y: 3 }, ['push', 'throw', 'raise', 'carry', 'drop', ...gloveSkill(extra)]),
@@ -1048,7 +1048,7 @@ const B07: MapDef = {
     guard('guard4', { x: 6, y: 8 }),
   ],
   waves: [{ round: 2, units: [guard('guard5', { x: 1, y: 3 }), guard('guard6', { x: 10, y: 3 }, 'lunge')] }],
-  maxRounds: 6,
+  maxRounds: 7,
   results: { 1: '다섯이 광장을 빠져나감' },
   hints: [
     {
@@ -1062,7 +1062,7 @@ const B07: MapDef = {
   ],
   progress: (s) => {
     const out = s.units.filter((u) => u.side === 'ally' && u.gone === 'escaped').length;
-    return `빠져나간 사람 ${out} / 5 · ${Math.max(0, 6 - s.round + 1)}턴 남음`;
+    return `빠져나간 사람 ${out} / 5 · ${Math.max(0, 7 - s.round + 1)}턴 남음`;
   },
   challenges: [
     { text: '5턴 안에', ok: (s) => s.round <= 5 },
@@ -1075,7 +1075,7 @@ const B07: MapDef = {
     if (s.units.filter((u) => u.side === 'ally').every((u) => u.gone === 'escaped')) {
       return { win: true, code: 1, title: '광장을 빠져나왔다', text: '골목의 그늘이 다섯을 삼켰다. 등 뒤에서 종이 울리고, 단상 위의 빛은 이미 떨어진 뒤였다.' };
     }
-    if (when === 'roundEnd' && s.round >= 6) return { win: false, code: 0, title: '광장이 닫혔다', text: '6턴 안에 다섯이 빠져나가지 못했다. 처음부터 다시 해 보자.' };
+    if (when === 'roundEnd' && s.round >= 7) return { win: false, code: 0, title: '광장이 닫혔다', text: '7턴 안에 다섯이 빠져나가지 못했다. 처음부터 다시 해 보자.' };
     return null;
   },
 };
@@ -1630,8 +1630,8 @@ function rescueMap(walk: boolean): MapDef {
     backdrop: 'bg.rear_camp',
     bgm: 'battle',
     objective: walk
-      ? '수레 둘과 여섯이 서쪽 목책 문(초록 칸)으로 빠져나간다. 걷는 포로 넷(여덟)도 함께 — 맞으면 다시 붙잡힌다. 8턴'
-      : '수레 둘과 여섯이 서쪽 목책 문(초록 칸)으로 빠져나간다. 8턴 — 수레나 동료가 쓰러지면 진다',
+      ? '수레 둘과 여섯이 서쪽 목책 문(초록 칸)으로 빠져나간다. 걷는 포로 넷(여덟)도 함께 — 맞으면 다시 붙잡힌다. 9턴'
+      : '수레 둘과 여섯이 서쪽 목책 문(초록 칸)으로 빠져나간다. 9턴 — 수레나 동료가 쓰러지면 진다',
     rows: B13_ROWS,
     units: (extra) => [
       chail({ x: 8, y: 4 }, ['push', 'throw', 'raise', ...gloveSkill(extra), 'carry', 'drop']),
@@ -1650,7 +1650,7 @@ function rescueMap(walk: boolean): MapDef {
       ...((extra.hunt ?? 0) === 1 ? [camp('camp7', { x: 3, y: 5 })] : []),
     ],
     waves: [{ round: 2, units: [camp('camp3', { x: 2, y: 1 }), camp('camp4', { x: 2, y: 8 }, 'lunge'), camp('camp5', { x: 6, y: 1 }), camp('camp6', { x: 6, y: 8 })] }],
-    maxRounds: 8,
+    maxRounds: 9,
     hideIntents: (extra) => ((extra.porter ?? 1) === 0 ? 2 : 0),
     results: walk ? { 1: '수레만 빠져나감(여덟은 다시 붙잡힘)', 2: '걷는 포로 몇이 함께 빠져나감', 3: '여덟이 모두 함께 빠져나감' } : { 1: '열둘을 실은 수레가 목책 문을 빠져나감' },
     hints: [
@@ -1666,7 +1666,7 @@ function rescueMap(walk: boolean): MapDef {
     progress: (s) => {
       const carts = CARTS.filter((id) => getUnit(s, id).gone === 'escaped').length;
       const walkers = walk ? ` · 걷는 포로 ${WALKERS.filter((id) => getUnit(s, id).gone === 'escaped').length} / 4` : '';
-      return `빠져나간 수레 ${carts} / 2${walkers} · ${Math.max(0, 8 - s.round + 1)}턴 남음`;
+      return `빠져나간 수레 ${carts} / 2${walkers} · ${Math.max(0, 9 - s.round + 1)}턴 남음`;
     },
     challenges: [
       { text: '6턴 안에', ok: (s) => s.round <= 6 },
@@ -1683,7 +1683,7 @@ function rescueMap(walk: boolean): MapDef {
         const code = out === 0 ? 1 : out < WALKERS.length ? 2 : 3;
         return { win: true, code, title: '목책 문을 빠져나왔다', text: out ? `걷는 포로 ${out * 2}이 함께 문을 넘었다.` : '걸어서 따라오던 이들은, 문 안쪽에서 다시 붙잡혔다.' };
       }
-      if (when === 'roundEnd' && s.round >= 8) return { win: false, code: 0, title: '문이 닫혔다', text: '8턴 안에 문을 빠져나가지 못했다. 처음부터 다시 해 보자.' };
+      if (when === 'roundEnd' && s.round >= 9) return { win: false, code: 0, title: '문이 닫혔다', text: '9턴 안에 문을 빠져나가지 못했다. 처음부터 다시 해 보자.' };
       return null;
     },
   };
@@ -3611,7 +3611,7 @@ const MB3: MapDef = {
   place: '마왕 3막 · 회색 협곡',
   backdrop: 'bg.grey_gorge',
   bgm: 'battle',
-  objective: '열쇠를 찬 짐꾼을 넘어뜨려 사슬을 풀고, 포로를 북쪽 출구(초록 칸)로 — 넷 이상. 셋을 잃거나 마왕이 쓰러지면 진다. 9턴',
+  objective: '열쇠를 찬 짐꾼을 넘어뜨려 사슬을 풀고, 포로를 북쪽 출구(초록 칸)로 — 넷 이상. 셋을 잃거나 마왕이 쓰러지면 진다. 10턴',
   rows: [
     '###EEEE#####', //
     '#,,,,::,,,,#',
@@ -3643,7 +3643,7 @@ const MB3: MapDef = {
   ],
   waves: [{ round: 3, units: [mKnight('knight', { x: 6, y: 9 }, MB3_CAPTIVES), mSoldier('g4', { x: 2, y: 9 }, 'lunge', MB3_CAPTIVES)] }],
   ...maouCommon(3),
-  maxRounds: 9,
+  maxRounds: 10,
   results: { 1: '넷 이상 풀어 보냄', 2: '여섯 모두 풀어 보냄' },
   hints: [
     { text: '열쇠를 찬 짐꾼은 셈 밖이다(셈 목록 2단계부터 센다). 사냥개 · 근위로 넘어뜨리거나 물리치면, 가까운 포로 둘의 사슬이 풀린다.', done: (s) => MB3_KEYS.some((id) => !!s.flags?.[id]) },
@@ -3651,7 +3651,7 @@ const MB3: MapDef = {
   ],
   progress: (s) => {
     const free = MB3_CAPTIVES.filter((id) => !getUnit(s, id).tied).length;
-    return `풀린 포로 ${free} / 6 · 빠져나감 ${escapedOf(s, MB3_CAPTIVES)} · 마력 ${s.maou?.mana ?? 0} · ${turnsLeft(s, 9)}`;
+    return `풀린 포로 ${free} / 6 · 빠져나감 ${escapedOf(s, MB3_CAPTIVES)} · 마력 ${s.maou?.mana ?? 0} · ${turnsLeft(s, 10)}`;
   },
   challenges: [
     { text: '여섯 모두', ok: (s) => escapedOf(s, MB3_CAPTIVES) === 6 },
@@ -3670,12 +3670,12 @@ const MB3: MapDef = {
         c.emit({ t: 'text', at: { ...p.pos }, text: '사슬이 풀렸다', color: '#9fd68a' });
       }
     }
-    return convoy(s, c, when, MB3_CAPTIVES, 4, 9, true, {
+    return convoy(s, c, when, MB3_CAPTIVES, 4, 10, true, {
       title: '사슬이 끊겼다',
       one: '풀려난 이들이 협곡을 빠져나갔다. 남은 사슬 소리가 오래 귀에 남았다.',
       two: '여섯이 모두 협곡을 빠져나갔다. 맨 끝의 늙은 포로가 돌아서서, 왕이 선 쪽으로 오래 고개를 숙였다.',
       lost: '포로 셋을 잃었다',
-      late: '9턴 안에 넷을 풀어 보내지 못했다. 처음부터 다시 해 보자.',
+      late: '10턴 안에 넷을 풀어 보내지 못했다. 처음부터 다시 해 보자.',
     });
   },
 };
@@ -3980,12 +3980,12 @@ const B21: MapDef = {
 };
 
 /**
- * B22 「첫 함성」(87장, 돌파): 마른 고랑이 가로지르는 벌판. 오크의 방패벽(그르 · 오크 둘)이 앞줄을 버티고, 눈 없는 것 여섯이 밀려든다(쓰러져도 다시 일어난다).
+ * B22 「첫 함성」(87장, 돌파): 마른 고랑이 가로지르는 벌판. 오크의 방패벽(그르 · 오크 둘)이 앞줄을 버티고, 눈 없는 것 여섯이 밀려든다(쓰러져도 다시 일어난다). 3턴에 셋 · 5턴에 둘이 더 온다(M9 균형).
  * 차일이 묻힌 수문(왼쪽)을 「수문 돌리기」로 열면 고랑(금빛 점선)에 물이 흐른다. 물에 선 눈 없는 것은 — 소엔이 물가에 서면 — 잠재우기 한 번에 모두 눕는다.
  * 소엔은 잠재울 때마다 체력 −1(젊은 정령이 한 번 대신 진다). 8턴 버티거나 모두 눕히면 이긴다. 결과 2 = 소엔이 체력 2 이상.
  * extra.gone = 6막에 곁에 없는 동료(1 드위크 · 2 에이리스)
  */
-const B22_UNDEAD = 8;
+const B22_UNDEAD = 11;
 const B22: MapDef = {
   id: 'B22',
   name: '첫 함성',
@@ -4019,7 +4019,10 @@ const B22: MapDef = {
     undeadFoe('u5', { x: 8, y: 0 }),
     undeadFoe('u6', { x: 9, y: 1 }),
   ],
-  waves: [{ round: 3, units: [undeadFoe('u7', { x: 2, y: 0 }), undeadFoe('u8', { x: 7, y: 0 })] }],
+  waves: [
+    { round: 3, units: [undeadFoe('u7', { x: 2, y: 0 }), undeadFoe('u8', { x: 7, y: 0 }), undeadFoe('u9', { x: 5, y: 0 }, { token: 'frost_spear', ai: { shape: 'lunge', dmg: 1 } })] },
+    { round: 5, units: [undeadFoe('u10', { x: 1, y: 0 }), undeadFoe('u11', { x: 9, y: 0 })] },
+  ],
   flags: () => ({ wetLull: 1, shares: 1 }),
   maxRounds: 8,
   results: { 1: '첫 물결을 눕힘', 2: '소엔이 버팀' },
@@ -4045,7 +4048,8 @@ const B22: MapDef = {
 };
 
 /**
- * B23 「죽은 자의 강」(89장, 큰 판): 대회전 첫날. 등 뒤(아래)는 노천 구덩이 — 눈 없는 것이 맨 아래 줄에 닿으면 진다.
+ * B23 「죽은 자의 강」(89장, 큰 판): 대회전 첫날. 등 뒤(아래)는 노천 구덩이 — 눈 없는 것이 아래 두 줄에 닿으면 진다.
+ * 아군과 맞붙지 않은 눈 없는 것은 턴 끝마다 구덩이 쪽으로 한 칸씩 밀려 내려온다(M9 균형: 곁에 서서 줄을 붙든다).
  * 흙더미(밀면 무너져 묻는다)로 대열을 묻고, 고랑에 물을 대어 소엔이 물가에서 재운다(젊은 정령 둘이 두 번 짐을 나눈다). 10턴 버티면 이긴다. 결과 2 = 소엔이 쓰러지지 않음.
  * extra.sluice = 1 이면 밤새 수문을 손봐 두었다(처음부터 물이 흐른다) · mound = 1 이면 흙더미가 하나 더 · front = 2 면 정면으로 부딪힌 뒤라 오크가 하나 적다
  */
@@ -4072,7 +4076,7 @@ const B23: MapDef = {
   place: '89장 · 대회전의 벌판(옛 물길)',
   backdrop: 'bg.battle_plain',
   bgm: 'battle',
-  objective: '10턴을 버틴다. 눈 없는 것이 맨 아래 줄(구덩이 끝)에 닿거나 차일이 쓰러지면 진다. 흙더미로 묻고, 물길의 것들은 소엔이 물가에서 재운다',
+  objective: '10턴을 버틴다. 눈 없는 것이 아래 두 줄(구덩이 끝)에 닿거나 차일이 쓰러지면 진다. 아군과 맞붙지 않은 것은 턴 끝마다 한 칸씩 밀려 내려온다',
   rows: b23Rows,
   units: (extra) => [
     chail({ x: 6, y: 7 }, ['push', 'sluice', 'throw', ...gloveSkill(extra)]),
@@ -4100,18 +4104,27 @@ const B23: MapDef = {
   results: { 1: '첫날을 버팀', 2: '소엔이 쓰러지지 않음' },
   tokens: UNDEAD_TOKENS,
   hints: [
-    { text: '등 뒤는 구덩이다. 눈 없는 것이 맨 아래 줄에 닿으면 진다. 흙더미(갈색)를 「밀기」로 무너뜨리면 그 앞 세 칸의 것들이 파묻힌다.', done: (s) => (s.flags?.gravel ?? 0) >= 1 },
+    { text: '죽은 자의 강: 아군 곁에 붙지 않은 눈 없는 것은 턴이 끝날 때마다 구덩이 쪽으로 한 칸 밀려 내려온다. 곁에 서서 줄을 붙들고, 흙더미(갈색)를 「밀기」로 무너뜨려 앞 세 칸의 것들을 파묻는다.', done: (s) => (s.flags?.gravel ?? 0) >= 1 },
     { text: '고랑에 물이 흐르면, 소엔이 물가에 서서 물에 선 것을 「잠재우기」 — 물길의 것들이 한꺼번에 눕는다. 젊은 정령이 두 번 짐을 나눈다.', done: () => false },
   ],
-  progress: (s) => `눕힌 것 ${laidCount(s)}${s.flags?.flooded ? ' · 물길이 찼다' : ''} · 소엔 ${getUnit(s, 'soen').gone ? '쓰러짐' : `체력 ${getUnit(s, 'soen').hp}`} · ${turnsLeft(s, 10)}`,
+  progress: (s) => {
+    const near = Math.min(...undeadOnBoard(s).map((u) => s.h - 2 - u.pos.y), 99);
+    const soen = getUnit(s, 'soen');
+    return `눕힌 것 ${laidCount(s)}${near < 99 ? ` · 구덩이까지 ${near}줄` : ''}${s.flags?.flooded ? ' · 물길이 찼다' : ''} · 소엔 ${soen.gone ? '쓰러짐' : `체력 ${soen.hp}`} · ${turnsLeft(s, 10)}`;
+  },
   challenges: [
     { text: '소엔이 체력 2 이상', ok: (s) => !getUnit(s, 'soen').gone && getUnit(s, 'soen').hp >= 2 },
     { text: '눈 없는 것 열 이상을 눕힌다', ok: (s) => laidCount(s) >= 10 },
   ],
-  check: (s, when) => {
+  check: (s, when, c) => {
     const ch = getUnit(s, 'chail');
     if (ch.gone === 'ko') return lose('차일이 쓰러졌다', '서릿김의 강이 성근 줄을 삼켰다. 처음부터 다시 해 보자.');
     if (when === 'roundEnd') {
+      // 죽은 자의 강: 아군과 맞붙지 않은 눈 없는 것은 턴 끝마다 구덩이 쪽으로 한 칸씩 밀려 내려온다(곁에 선 아군이 줄을 붙든다)
+      const held = (u: Unit) => s.units.some((a) => a.side === 'ally' && onBoard(a) && dist(a.pos, u.pos) <= 1);
+      const flowing = undeadOnBoard(s).filter((u) => !held(u) && !u.down && !u.bound);
+      if (flowing.length) c.emit({ t: 'text', at: { ...flowing[0].pos }, text: '죽은 자의 강이 한 칸 밀려 내려온다', color: '#b8b8c4' });
+      for (const u of flowing) stepToward(c, u, { x: u.pos.x, y: s.h - 2 });
       const broke = undeadOnBoard(s).find((u) => u.pos.y >= s.h - 2);
       if (broke) return lose('줄이 밀렸다', '눈 없는 것이 구덩이 끝까지 밀고 들어왔다. 처음부터 다시 해 보자.');
       if (s.round >= 10) {

@@ -84,6 +84,8 @@ export class TitleScene extends Phaser.Scene {
 
   create(): void {
     fitCamera(this);
+    // 첫 화면까지 걸린 시간을 잴 수 있게(M9 성능 측정, 개발자 도구의 Performance 에 보인다)
+    if (!performance.getEntriesByName('title-ready').length) performance.mark('title-ready');
     this.leaving = false;
     addBackdrop(this, this.textures.exists('title.bg') ? 'title.bg' : backdropPlaceholder(this));
     this.add.image(0, 0, 'fx.leftshade').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(1);
