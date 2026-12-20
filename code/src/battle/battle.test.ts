@@ -1172,7 +1172,8 @@ describe('시험판 전투판', () => {
     expect(idle.s.result).toMatchObject({ win: false });
   });
 
-  it('아무렇게나 두어도(수백 판) 규칙이 깨지지 않는다', { timeout: 180000 }, () => {
+  // 판이 늘 때마다 길어진다(M9: 59판 × 80판, CI 러너에서 약 4분)
+  it('아무렇게나 두어도(수백 판) 규칙이 깨지지 않는다', { timeout: 600000 }, () => {
     let seedRnd = 12345;
     const rnd = () => ((seedRnd = (seedRnd * 16807) % 2147483647) / 2147483647);
     const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
