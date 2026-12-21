@@ -9,8 +9,8 @@
  * 루트마다 결을 달리한다(M9 뒤): 차일은 바이올린 · 양철 피리 · 류트 · 탬버린의 지그, 용사는 합창 · 오르간 · 하프의 성가,
  * 마왕은 금관 · 나팔 · 합창 · 오르간 · 팀파니 · 징의 옥좌와 군림.
  *
- * 곡을 잇는 동기(G5): 「손의 동기」 — 짧은 음에서 5도 위로 길게 올라섰다가 한 음씩 내려온다(사라반드 리듬, 둘째 박에 무게).
- * 타이틀(라 도리아)에서 처음 나오고, 여정·슬픔·마왕·엔딩이 저마다 다른 조와 빠르기로 되부른다.
+ * 「손의 동기」(G5) — 짧은 음에서 5도 위로 길게 올라섰다가 한 음씩 내려온다(사라반드 리듬, 둘째 박에 무게).
+ * 타이틀과 장 끝 징글에만 쓴다. 나머지 곡은 첫머리 · 박자 · 리듬 꼴을 저마다 달리해 선율이 겹치지 않게 한다(v1.1.1).
  * 켈리game 과 겹치지 않게: 점4분 리듬 · 이끔음 종지 · 작은북 행진을 쓰지 않는다.
  */
 import type { Tone } from './synth';
@@ -230,7 +230,7 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
     ],
   },
 
-  /** 여정 — 가 에올리아. 퉁기는 베이스가 걷고, 피리가 손의 동기를 길 위에서 되부른다(종지는 VII → i). */
+  /** 여정 — 가 에올리아. 퉁기는 베이스가 걷고, 피리가 8분음표로 종종걸음 치다 길게 멈춘다(종지는 VII → i). */
   journey: {
     bpm: 88,
     div: 2,
@@ -238,8 +238,8 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
     tracks: [
       {
         inst: FLUTE,
-        seq: `A4:2 E5:4 D5:2 | C5 B4 A4:2 G4:4 | A4:2 C5:2 B4:2 G4:2 | E4:8 |
-              F4:2 C5:4 B4:2 | A4 G4 F4:2 E4:4 | D4:2 F4:2 G4:2 B4:2 | A4:8`,
+        seq: `E4 E4 A4 B4 C5:2 B4 A4 | B4:2 G4 A4 B4:4 | C5 C5 B4 A4 E5:2 D5 C5 | B4:6 G4:2 |
+              A4 A4 C5 D5 F5:2 E5 D5 | E5:2 C5 D5 E5:4 | D5 D5 B4 A4 G4:2 B4:2 | A4:8`,
       },
       {
         inst: PIZZ,
@@ -270,7 +270,7 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
     ],
   },
 
-  /** 전투 — 라단조, 7/8(3+2+2)로 기우뚱 몰아친다. 첫 마디가 손의 동기를 빠르게 비튼다. */
+  /** 전투 — 라단조, 7/8(3+2+2)로 기우뚱 몰아친다. 바이올린이 라단조 화음을 차고 올라 한 음씩 쏟아져 내린다. */
   battle: {
     bpm: 150,
     div: 2,
@@ -279,8 +279,8 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
       {
         inst: FIDDLE,
         gate: 0.85,
-        seq: `D5:3 A5:2 G5:2 | F5:3 E5:2 D5:2 | C5:3 D5:2 E5:2 | A4:7 |
-              D5:3 A5:2 Bb5:2 | A5:3 G5:2 F5:2 | E5:3 F5:2 G5:2 | A5:7 |
+        seq: `A4:3 D5:2 F5:2 | F5:3 E5:2 D5:2 | C5:3 D5:2 E5:2 | A4:7 |
+              F5:3 E5:2 F5:2 | A5:3 G5:2 F5:2 | E5:3 F5:2 G5:2 | A5:7 |
               Bb5:3 A5:2 G5:2 | F5:3 G5:2 A5:2 | G5:3 F5:2 E5:2 | D5:3 E5:2 C5:2 |
               D5:2 D5 A4:2 D5:2 | F5:2 F5 D5:2 F5:2 | A5:2 G5 F5:2 E5:2 | D5:7`,
       },
@@ -305,7 +305,7 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
     ],
   },
 
-  /** 슬픔 — 바장조 3/4 자장가. 피리가 손의 동기를 느리게 부르고, 오르골이 화음을 하나씩 짚는다. */
+  /** 슬픔 — 바장조 3/4 자장가. 피리가 긴 음에서 3도 내려앉는 한숨으로 시작하고, 오르골이 화음을 하나씩 짚는다. */
   sad: {
     bpm: 54,
     div: 2,
@@ -313,10 +313,10 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
     tracks: [
       {
         inst: FLUTE,
-        seq: `F4:2 C5:4 | Bb4:2 A4:2 G4:2 | A4:2 F4:4 | E4:6 |
-              F4:2 C5:4 | D5:2 C5:2 Bb4:2 | A4:2 G4:2 E4:2 | F4:6 |
-              A4:2 E5:4 | D5:2 C5:2 Bb4:2 | C5:2 A4:4 | G4:6 |
-              Bb4:2 A4:2 G4:2 | A4:2 F4:2 D4:2 | E4:2 G4:2 C5:2 | F4:6`,
+        seq: `C5:4 A4:2 | Bb4:2 A4:2 G4:2 | A4:4 F4:2 | G4:6 |
+              C5:4 A4:2 | D5:2 C5:2 Bb4:2 | C5:2 Bb4:2 G4:2 | A4:6 |
+              E5:4 C5:2 | D5:2 C5:2 Bb4:2 | C5:2 A4:2 F4:2 | G4:6 |
+              Bb4:4 G4:2 | A4:2 F4:2 D4:2 | E4:2 G4:2 Bb4:2 | A4:6`,
       },
       {
         inst: CHIME,
@@ -334,7 +334,8 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
 
   /**
    * 마왕 — 바단조 파사칼리아. 반음씩 내려앉는 「탄식의 베이스」가 되풀이되고(행진 북 없음),
-   * 비올라가 손의 동기를 낮게 부르면 먼 뿔피리가 대답한다. 네 마디마다 종.
+   * 비올라가 한 음에 오래 머물다 반음 위를 스치고 내려오는 탄식을 부르면 먼 뿔피리가 대답한다. 네 마디마다 종.
+   * 합창 · 오르간을 쓰지 않는다 — 현과 뿔피리만으로 홀로 선 밤(성가 「성역의 빛」과 결을 가른다).
    */
   maou: {
     bpm: 56,
@@ -344,33 +345,31 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
       {
         inst: VIOLA,
         gate: 0.95,
-        seq: `F4:2 C5:6 | C5:2 Bb4:2 G4:4 | Ab4:2 G4:2 F4:4 | F4:4 D4:4 |
-              Db5:4 C5:2 Bb4:2 | C5:8 | Db5:2 F5:2 Eb5:2 Db5:2 | C5:8`,
+        seq: `C5:4 Db5:2 C5:2 | Bb4:4 G4:4 | Ab4:2 C5:2 Eb5:4 | D5:4 B4:2 Ab4:2 |
+              F4:4 Ab4:2 Db5:2 | C5:6 Bb4:2 | Ab4:2 Db5:2 F5:2 Eb5:2 | G4:8`,
       },
       { inst: HORN, seq: '-:32 | Ab3:8 | G3:8 | Ab3:4 Bb3:4 | G3:8' },
       { inst: CELLO, seq: 'F2:8 E2:8 Eb2:8 D2:8 Db2:8 C2:8 Db2:8 C2:8' },
       { inst: STRINGS, seq: whole('C4 C4 C4 B3 Ab3 G3 Ab3 G3') },
       { inst: STRINGS, seq: whole('Ab3 G3 Ab3 Ab3 F3 E3 F3 E3') },
-      // 탄식의 베이스를 오르간이 받치고, 낮은 합창이 허밍한다(M9 뒤: 악기 보강)
-      { inst: { ...ORGAN, cutoff: 800, vol: 0.035 }, seq: 'F2:8 E2:8 Eb2:8 D2:8 Db2:8 C2:8 Db2:8 C2:8' },
-      { inst: { ...CHOIR, vol: 0.11 }, seq: whole('Ab3 G3 Ab3 Ab3 F3 E3 F3 E3') },
       { drums: 0.5, seq: 'b:32' },
       { drums: 0.4, seq: 'k:16' },
     ],
   },
 
-  /** 엔딩 — 라장조 3/4. 손의 동기가 밝은 조로 돌아오고, 하프가 받친다. 마지막은 IV → I(아멘 종지). */
+  /** 엔딩 — 라장조 3/4. 바이올린이 화음을 딛고 올라서며 길게 긋고, 하프가 받친다. 마지막은 IV → I(아멘 종지). */
   ending: {
     bpm: 76,
     div: 2,
     loop: true,
     tracks: [
       {
-        inst: FLUTE,
-        seq: `D5:2 A5:4 | G5:2 F#5:2 E5:2 | F#5:2 D5:4 | E5:6 |
-              D5:2 A5:4 | B5:2 A5:2 G5:2 | G5:2 E5:2 A4:2 | D5:6 |
-              B4:2 F#5:4 | E5:2 D5:2 A4:2 | D5:2 B4:4 | A4:6 |
-              G5:2 F#5:2 E5:2 | F#5:2 D5:2 A4:2 | B4:2 D5:2 E5:2 | D5:6`,
+        inst: { ...FIDDLE, vol: 0.13, attack: 0.1, release: 0.3, vib: 5.5, vibDepth: 0.008 },
+        gate: 0.95,
+        seq: `F#4:2 A4:2 D5:2 | E5:6 | D5:2 F#5:2 A5:2 | G5:6 |
+              F#5:2 E5:2 D5:2 | B4:6 | E5:2 D5:2 C#5:2 | A4:6 |
+              D5:2 F#5:2 B5:2 | A5:6 | G5:2 F#5:2 E5:2 | F#5:6 |
+              E5:2 G5:2 B5:2 | A5:6 | B5:2 A5:2 G5:2 | F#5:6`,
       },
       {
         inst: HARP,
@@ -390,23 +389,23 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
   },
 
   /**
-   * 마왕 · 옥좌 「검은 옥좌」 — 다단조, 느린 4/4. 금관이 손의 동기를 무겁게 부르고(둘째 반은 나팔이 겹쳐 한 옥타브 위로),
+   * 마왕 · 옥좌 「검은 옥좌」 — 다단조 4/4. 금관이 한 음을 세 번 두드리고 올라서는 부름을 화음마다 옮겨 놓고(셋째 악구는 나팔이 겹친다),
    * 합창과 오르간이 깔리며 낮은 현이 8분음표로 걷는다. 팀파니 · 징 · 심벌. 프리기아의 ♭II(내림라장조)로 어둡게 부풀고, 종지는 VII → i.
    */
   throne: {
-    bpm: 66,
+    bpm: 72,
     div: 2,
     loop: true,
     tracks: [
       {
         inst: BRASS,
-        gate: 0.95,
-        seq: `C4:2 G4:6 | G4:2 F4:2 Eb4:4 | Eb4:2 C5:6 | C5:2 Bb4:2 Ab4:4 |
-              F4:2 C5:6 | C5:2 Db5:2 C5:2 Bb4:2 | Ab4:2 Db5:6 | F5:4 Eb5:2 Db5:2 |
-              C5:2 G5:6 | G5:2 F5:2 Eb5:4 | Eb5:2 C5:2 Ab4:4 | Bb4:2 D5:2 F5:4 |
-              F5:2 Eb5:2 C5:4 | D5:2 Bb4:2 G4:4 | Ab4:4 Bb4:4 | C5:8`,
+        gate: 0.85,
+        seq: `C4:2 C4:2 C4:2 Eb4:2 | G4:4 C4:4 | Eb4:2 Eb4:2 Eb4:2 Ab4:2 | C5:4 Bb4:2 Ab4:2 |
+              F4:2 F4:2 F4:2 Ab4:2 | C5:4 Db5:2 C5:2 | Ab4:2 Db5:2 F5:4 | F5:2 Eb5:2 Db5:4 |
+              G4:2 G4:2 G4:2 C5:2 | Eb5:2 Eb5:2 Eb5:2 G5:2 | Ab5:4 Eb5:4 | F5:2 F5:2 D5:2 Bb4:2 |
+              C5:2 C5:2 Ab4:2 F4:2 | G4:2 Bb4:2 D5:4 | C5:4 D5:4 | C5:8`,
       },
-      { inst: TRUMPET, gate: 0.95, seq: '-:64 | C5:2 G5:6 | G5:2 F5:2 Eb5:4 | Eb5:2 C5:2 Ab4:4 | Bb4:2 D5:2 F5:4 | -:32' },
+      { inst: TRUMPET, gate: 0.85, seq: '-:64 | G4:2 G4:2 G4:2 C5:2 | Eb5:2 Eb5:2 Eb5:2 G5:2 | Ab5:4 Eb5:4 | F5:2 F5:2 D5:2 Bb4:2 | -:32' },
       { inst: CHOIR, seq: 'Eb4:8 Eb4:8 Eb4:8 Eb4:8 F4:8 F4:8 F4:8 F4:8 | Eb4:8 Eb4:8 Eb4:8 F4:8 F4:8 G4:8 Eb4:4 F4:4 Eb4:8' },
       { inst: { ...CHOIR, vol: 0.13 }, seq: 'C4:8 C4:8 C4:8 C4:8 C4:8 C4:8 Db4:8 Db4:8 | C4:8 C4:8 C4:8 D4:8 C4:8 D4:8 C4:4 D4:4 C4:8' },
       { inst: STRINGS, seq: 'G3:8 G3:8 Ab3:8 Ab3:8 Ab3:8 Ab3:8 Ab3:8 Ab3:8 | G3:8 G3:8 Ab3:8 Bb3:8 Ab3:8 Bb3:8 Ab3:4 Bb3:4 G3:8' },
@@ -426,8 +425,9 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
   },
 
   /**
-   * 마왕 · 소환 지휘전 「군림」 — 라단조 4/4, 빠르게. 몰아치는 베이스(3 + 3 + 2) 위로 금관이 손의 동기를 내리꽂고,
-   * 둘째 반은 나팔이 높이 이어받는다. 합창 · 팀파니 · 징. 종지는 ♭VI · ♭VII → i.
+   * 마왕 · 소환 지휘전 「군림」 — 라단조 4/4, 빠르게. 몰아치는 베이스 위로 금관이 3 + 3 + 2로 끊어 치는 리프
+   * (화음을 차고 올랐다가 한 음 위에서 내려앉는다)를 네 화음에 옮겨 놓고, 둘째 반은 나팔이 높이서 내리꽂으며 잇는다.
+   * 합창 · 팀파니 · 징. 종지는 ♭VI · ♭VII → i.
    */
   dominion: {
     bpm: 138,
@@ -436,12 +436,17 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
     tracks: [
       {
         inst: { ...BRASS, vol: 0.11 },
-        gate: 0.9,
-        seq: `D4:2 A4:6 | A4:2 G4:2 F4:4 | F4:2 D5:6 | D5:2 C5:2 Bb4:4 |
-              G4:2 D5:6 | D5:2 Eb5:2 D5:2 C5:2 | C5:2 G5:6 | G5:2 F5:2 E5:4 |
+        gate: 0.8,
+        seq: `D4:3 F4:3 A4:2 | G4:3 F4:3 E4:2 | D4:3 F4:3 Bb4:2 | C5:3 Bb4:3 F4:2 |
+              D4:3 G4:3 Bb4:2 | A4:3 G4:3 D4:2 | E4:3 G4:3 C5:2 | D5:3 C5:3 G4:2 |
               F3:8 | F3:8 | F3:8 | E3:8 | D3:8 | E3:8 | D3:4 E3:4 | F3:8`,
       },
-      { inst: TRUMPET, gate: 0.9, seq: '-:64 | D5:2 A5:6 | A5:2 G5:2 F5:4 | F5:4 D5:4 | E5:4 G5:4 | Bb4:2 D5:2 G5:4 | A4:2 C5:2 E5:4 | F5:4 E5:4 | D5:8' },
+      {
+        inst: { ...TRUMPET, vol: 0.09 },
+        gate: 0.8,
+        seq: `-:64 | A5:3 F5:3 D5:2 | E5:3 F5:3 A5:2 | Bb5:3 F5:3 D5:2 | E5:3 G5:3 E5:2 |
+              D5:3 G5:3 Bb5:2 | A5:3 E5:3 C5:2 | F5:3 D5 E5:3 G5 | F5:3 E5:3 D5:2`,
+      },
       { inst: { ...CHOIR, vol: 0.13 }, seq: 'F4:8 F4:8 F4:8 F4:8 D4:8 D4:8 E4:8 E4:8 | F4:8 F4:8 F4:8 E4:8 D4:8 E4:8 F4:4 E4:4 F4:8' },
       { inst: { ...CHOIR, vol: 0.12 }, seq: 'A3:8 A3:8 Bb3:8 Bb3:8 Bb3:8 Bb3:8 C4:8 C4:8 | A3:8 A3:8 Bb3:8 C4:8 Bb3:8 C4:8 Bb3:4 C4:4 A3:8' },
       {
@@ -460,8 +465,9 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
   },
 
   /**
-   * 차일 · 신나는 날 「손이 가벼운 날」 — 라장조 6/8 지그(한 박 = 점4분, 세 칸). 바이올린이 손의 동기를 튕기듯 부르고,
-   * 둘째 반은 양철 피리가 3도 아래로 따라붙는다. 류트가 화음을 퉁기고, 탬버린 · 손뼉. 종지 앞은 ♭VII(다장조)로 비켜 간다.
+   * 차일 · 신나는 날 「손이 가벼운 날」 — 라장조 6/8 지그(한 박 = 점4분, 세 칸). 바이올린이 쉬지 않고 8분음표로
+   * 굴러 내려왔다가 화음을 타고 튀어 오르고, 둘째 반은 양철 피리가 한 박씩 긴 음으로 받친다. 류트가 화음을 퉁기고,
+   * 탬버린 · 손뼉. 종지 앞은 ♭VII(다장조)로 비켜 간다.
    */
   jig: {
     bpm: 112,
@@ -471,16 +477,15 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
       {
         inst: { ...FIDDLE, vol: 0.09 },
         gate: 0.8,
-        seq: `D5 A5:2 A5 F#5 A5 | G5 F#5 E5 F#5:2 D5 | E5 F#5 G5 A5:2 F#5 | E5:3 E5 D5 E5 |
-              D5 A5:2 A5 F#5 A5 | B5 A5 G5 F#5:2 E5 | D5 F#5 A5 G5 E5 C5 | D5:3 D5:2 - |
-              G5 B5:2 B5 A5 G5 | A5 G5 F#5 E5:2 D5 | E5 G5:2 F#5 E5 D5 | C5:3 E5:2 D5 |
-              G5 B5:2 B5 A5 G5 | A5 B5 C6 B5:2 A5 | G5 E5 C5 D5 F#5 A5 | D5:3 -:3`,
+        seq: `F#5 E5 D5 A4 D5 F#5 | G5 F#5 E5 F#5 E5 D5 | E5 F#5 G5 A5 F#5 D5 | E5:2 G5 E5:2 C5 |
+              F#5 E5 D5 A4 D5 F#5 | B5 A5 G5 F#5 A5 D5 | A5 F#5 D5 E5 G5 C5 | D5:2 A4 D5:3 |
+              D5 G5 B5 A5 G5 D5 | F#5 E5 D5 F#5 A5 F#5 | G5 F#5 E5 B4 E5 G5 | E5:3 G5:2 E5 |
+              D5 G5 B5 A5 G5 D5 | C5 E5 A5 G5 E5 C5 | G5 E5 C5 D5 F#5 A5 | D5:3 -:3`,
       },
       {
         inst: WHISTLE,
         gate: 0.85,
-        seq: `-:48 | E5 G5:2 G5 F#5 E5 | F#5 E5 D5 C5:2 B4 | B4 E5:2 D5 C5 B4 | G4:3 C5:2 B4 |
-              E5 G5:2 G5 F#5 E5 | F#5 G5 A5 G5:2 F#5 | E5 C5 A4 B4 D5 F#5 | A4:3 -:3`,
+        seq: `-:48 | B4:3 D5:3 | A4:3 D5:3 | B4:3 E5:3 | G4:3 C5:3 | D5:3 B4:3 | C5:3 E5:3 | C5:3 A4:3 | D5:3 -:3`,
       },
       {
         inst: LUTE,
@@ -501,44 +506,44 @@ export const SONGS: Record<BgmKey | JingleKey, Song> = {
   },
 
   /**
-   * 용사 · 성역 「성역의 빛」 — 사장조 4/4 성가. 합창 네 성부(소프라노가 손의 동기를 밝게)와 오르간, 하프의 분산화음,
-   * 악구 끝마다 높은 유리종. 이끔음 종지 없이 ♭VII(바장조) → I, 마지막은 ♭VII → IV → I(아멘).
+   * 용사 · 성역 「성역의 빛」 — 사장조 4/4 찬송가(한 박에 한 음씩 걷는 4분음표). 합창 네 성부와 오르간, 하프의 분산화음,
+   * 악구 끝마다 높은 유리종이 내려 울린다. 둘째 악구에서 ♭VII(바장조)의 파♮로 빛이 꺾이고, 마지막은 ♭VII → IV → I(아멘).
    */
   holy: {
-    bpm: 58,
+    bpm: 80,
     div: 2,
     loop: true,
     tracks: [
       {
-        inst: { ...CHOIR, vol: 0.19 },
-        seq: `G4:2 D5:6 | E5:4 D5:4 | B4:4 C5:4 | A4:8 |
-              G4:2 D5:6 | E5:4 C5:4 | C5:4 E5:4 | D5:8 |
-              E5:2 B5:6 | A5:4 F#5:4 | G5:4 E5:4 | E5:4 D5:4 |
-              E5:4 D5:4 | C5:4 E5:4 | G5:4 E5:4 | D5:8`,
+        inst: { ...CHOIR, vol: 0.19, attack: 0.12, release: 0.4 },
+        seq: `G4:2 A4:2 B4:2 D5:2 | E5:4 D5:4 | C5:2 A4:2 B4:2 G4:2 | B4:8 |
+              D5:2 B4:2 D5:2 F#5:2 | G5:4 E5:4 | A5:2 F5:2 G5:2 E5:2 | D5:8 |
+              E5:2 G5:2 F#5:2 E5:2 | G5:4 A5:4 | B5:2 A5:2 G5:4 | A5:8 |
+              G5:2 E5:2 D5:2 B4:2 | C5:2 E5:2 B4:4 | A4:2 C5:2 E5:2 C5:2 | B4:8`,
       },
       {
-        inst: { ...CHOIR, vol: 0.12 },
-        seq: `D4:8 | E4:4 D4:4 | E4:8 | C4:8 | D4:8 | G4:4 E4:4 | A4:4 G4:4 | B4:8 |
-              G4:8 | C5:4 A4:4 | D5:4 B4:4 | C5:4 A4:4 | G4:8 | A4:4 G4:4 | C5:8 | B4:8`,
+        inst: { ...CHOIR, vol: 0.12, attack: 0.2 },
+        seq: `D4:8 | G4:8 | E4:8 | D4:8 | G4:4 F#4:4 | E4:8 | C5:8 | B4:8 |
+              B4:8 | E5:4 D5:4 | D5:4 B4:4 | C5:4 D5:4 | C5:4 G4:4 | A4:4 G4:4 | F4:4 G4:4 | G4:8`,
       },
       {
         inst: { ...ORGAN, vol: 0.035 },
-        seq: `B3:8 | C4:4 B3:4 | B3:4 G3:4 | F3:8 | B3:8 | C4:4 A3:4 | F3:4 E3:4 | D4:8 |
-              B3:8 | E4:4 F#4:4 | B3:8 | A3:4 F#3:4 | C4:4 B3:4 | F3:4 E3:4 | E4:8 | D4:8`,
+        seq: `B3:8 | C4:4 B3:4 | A3:4 G3:4 | B3:8 | B3:8 | C4:4 A3:4 | A3:4 G3:4 | G3:8 |
+              G3:8 | G3:4 F#3:4 | G3:8 | A3:8 | G3:8 | E4:8 | C4:8 | D4:8`,
       },
       {
         inst: { ...ORGAN, cutoff: 700, vol: 0.04 },
-        seq: `G2:8 | C3:4 G2:4 | E2:4 C3:4 | F2:8 | G2:4 B2:4 | C3:4 A2:4 | F2:4 C3:4 | G2:8 |
-              E2:8 | C3:4 D3:4 | G2:4 E2:4 | A2:4 D2:4 | C3:4 G2:4 | F2:4 C3:4 | C3:8 | G2:8`,
+        seq: `G2:8 | C3:4 G2:4 | A2:4 E2:4 | G2:8 | G2:4 B2:4 | C3:4 A2:4 | F2:4 C3:4 | G2:8 |
+              E2:8 | C3:4 D3:4 | G2:4 E2:4 | A2:4 D2:4 | C3:4 G2:4 | A2:4 E2:4 | F2:4 C3:4 | G2:8`,
       },
       {
         inst: HARP,
         seq: spread(
-          ['G', 'G', 'C', 'G', 'Em', 'C', 'F', 'F', 'G', 'Bm', 'C', 'Am', 'F', 'C', 'G', 'G', 'Em', 'Em', 'C', 'D', 'G', 'Em', 'Am', 'D', 'C', 'G', 'F', 'C', 'C', 'C', 'G', 'G'],
+          ['G', 'G', 'C', 'G', 'Am', 'Em', 'G', 'G', 'G', 'Bm', 'C', 'Am', 'F', 'C', 'G', 'G', 'Em', 'Em', 'C', 'D', 'G', 'Em', 'Am', 'D', 'C', 'G', 'Am', 'Em', 'F', 'C', 'G', 'G'],
           { G: 'G3 B3 D4 G4', C: 'C4 E4 G4 C5', Em: 'E3 G3 B3 E4', D: 'D3 F#3 A3 D4', Bm: 'B2 D3 F#3 B3', Am: 'A3 C4 E4 A4', F: 'F3 A3 C4 F4' },
         ),
       },
-      { inst: CHIME, seq: '-:24 A5:4 F5:4 | -:24 D6:4 B5:4 | -:24 E6:4 D6:4 | -:24 D6:4 G5:4' },
+      { inst: CHIME, seq: '-:24 D6 B5 A5 G5:5 | -:24 D6 B5 A5 G5:5 | -:24 E6 D6 C6 A5:5 | -:24 D6 B5 G5 D5:5' },
       { drums: 0.5, seq: 'b:64' },
     ],
   },
