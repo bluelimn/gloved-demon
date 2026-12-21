@@ -3382,7 +3382,7 @@ const maouKing = (pos: Pos, extra: Record<string, number>, act: number): UnitSpe
   skills: kitOf(extra, act).skills,
   vip: true,
 });
-/** 지킬 이들(피란민 · 포로 · 마을 사람): 싸우지 못하고 걷기만 한다. 민심이 높으면 체력 +1 */
+/** 지킬 이들(피란민 · 포로 · 마을 사람): 싸우지 못하고 걷기만 한다. 민심이 높으면 체력 +1, 바닥이면 −1(1 아래로는 내려가지 않는다) */
 const kept = (extra: Record<string, number>, id: string, name: string, token: string, color: string, pos: Pos, hp: number, move = 2, more: Partial<UnitSpec> = {}): UnitSpec => ({
   id,
   name,
@@ -3390,7 +3390,7 @@ const kept = (extra: Record<string, number>, id: string, name: string, token: st
   token,
   color,
   pos,
-  hp: hp + realmEffects(extra).protectHp,
+  hp: Math.max(1, hp + realmEffects(extra).protectHp),
   move,
   skills: [],
   ...more,
@@ -3467,7 +3467,7 @@ const MB1: MapDef = {
   kind: 'breakthrough',
   place: '마왕 1막 · 북쪽 고개 망루',
   backdrop: 'bg.border_tower',
-  bgm: 'battle',
+  bgm: 'dominion',
   objective: '마을 사람 넷을 북쪽 망루 문(초록 칸)으로 — 7턴 안에 셋 이상. 둘을 잃거나 마왕이 쓰러지면 진다',
   rows: [
     '###EE#####', //
@@ -3534,7 +3534,7 @@ const MB2: MapDef = {
   kind: 'breakthrough',
   place: '마왕 2막 · 협곡의 밧줄 다리',
   backdrop: 'bg.rope_bridge',
-  bgm: 'battle',
+  bgm: 'dominion',
   objective: '피란민 넷을 다리 건너 북쪽 문(초록 칸)으로 — 셋 이상. 길잡이 소년이 다리 기둥(금빛 칸)에 선 채 턴이 끝나면 다리가 끊어진다. 8턴',
   rows: [
     '####EEE#####', //
@@ -3610,7 +3610,7 @@ const MB3: MapDef = {
   kind: 'breakthrough',
   place: '마왕 3막 · 회색 협곡',
   backdrop: 'bg.grey_gorge',
-  bgm: 'battle',
+  bgm: 'dominion',
   objective: '열쇠를 찬 짐꾼을 넘어뜨려 사슬을 풀고, 포로를 북쪽 출구(초록 칸)로 — 넷 이상. 셋을 잃거나 마왕이 쓰러지면 진다. 10턴',
   rows: [
     '###EEEE#####', //
@@ -3690,7 +3690,7 @@ const MB4: MapDef = {
   kind: 'breakthrough',
   place: '마왕 4막 · 국경 요새',
   backdrop: 'bg.border_fort',
-  bgm: 'battle',
+  bgm: 'dominion',
   objective: '실잡이를 물리치거나 8턴을 버틴다. 눈 없는 것은 쓰러져도 다시 일어난다. 성문(체력 6)이 부서지거나 마왕이 쓰러지면 진다',
   rows: [
     '####:#####', //
@@ -3755,7 +3755,7 @@ const MB5: MapDef = {
   kind: 'breakthrough',
   place: '마왕 4막 · 모르한 외성 문 앞',
   backdrop: 'bg.morhan_gate',
-  bgm: 'battle',
+  bgm: 'dominion',
   objective: '행렬을 외성 문(초록 칸) 안으로 — 여섯이면 넷 이상, 마족만이면 둘 이상. 9턴. 마왕이 쓰러지면 진다',
   rows: [
     '####EEEE####', //
@@ -3832,7 +3832,7 @@ const MB6: MapDef = {
   kind: 'breakthrough',
   place: '마왕 5막 · 모르한 외성',
   backdrop: 'bg.morhan_outer',
-  bgm: 'battle',
+  bgm: 'dominion',
   objective: '8턴을 버티거나 기사 둘과 공성 망치를 꺾는다. 성문(체력 6)이 부서지거나 마왕이 쓰러지면 진다',
   rows: [
     '#####:######', //
@@ -4544,7 +4544,7 @@ const H15: MapDef = {
   kind: 'breakthrough',
   place: '용사 24장 · 모르한 성문 안 마당',
   backdrop: 'bg.morhan_gate',
-  bgm: 'battle',
+  bgm: 'dominion',
   objective: '마왕의 장막은 칼을 튕긴다. 대열 끝의 소년병이 왕에게 닿을 때까지 버티거나 — 장막이 세지 않는 칼이면 — 왕을 먼저 쓰러뜨린다. 루카가 쓰러지면 진다. 10턴',
   rows: [
     '##########', //
@@ -4613,7 +4613,7 @@ const MB7: MapDef = {
   kind: 'breakthrough',
   place: '마왕 6막 · 북쪽 고개의 변경 마을',
   backdrop: 'bg.border_tower',
-  bgm: 'battle',
+  bgm: 'dominion',
   objective: '피란민 여섯을 국경 문(초록 칸) 안으로 — 넷 이상. 8턴. 마왕이 쓰러지면 진다',
   rows: [
     '####EEEE####', //
@@ -4679,7 +4679,7 @@ const MB8: MapDef = {
   kind: 'breakthrough',
   place: '마왕 6막 · 모르한 성문 안 마당',
   backdrop: 'bg.morhan_gate',
-  bgm: 'battle',
+  bgm: 'dominion',
   objective: '정예 용사 넷을 마법과 장막으로 막는다. 대열 끝의 소년병은 셈 밖이면 보이지 않는다. 그 아이를 「본다」면 — 짓누를 수도, 장막을 거둘 수도 있다',
   rows: [
     '##########', //

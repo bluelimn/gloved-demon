@@ -5,7 +5,7 @@
 === mo17 ===
 ~ mh = 0
 ~ mk = 0
-@chapter mo17 # bg: bg.morhan_throne # bgm: maou # cg: none
+@chapter mo17 # bg: bg.morhan_throne # bgm: throne # cg: none
 남쪽에서 소식이 올라왔다. 하루에 한 번, 그러다 하루에 세 번.
 미르: 폐하. 남쪽 벌판에서 죽은 자들이 누웠다고 합니다. 일어나지 않았다고. 물빛이 그것들을 재웠다고. # face: base
 볼크: 세 나라의 동맹이 갈라진다는 말도 있습니다. 카르소가 쇠를 거두고, 벨류엔이 돈을 거둔다고.

@@ -79,7 +79,7 @@ export class InterludeScene extends Phaser.Scene {
     this.list = this.add.container(0, 0);
     this.footer = this.add.container(0, 0);
     this.refresh();
-    playBgm('village');
+    playBgm(this.def.bgm ?? 'village');
     this.cameras.main.fadeIn(400, 0, 0, 0);
   }
 

@@ -2,6 +2,8 @@
  * 막간 「하루 쓰기」(재미 요소 10, 설계서 16.10): 며칠을 칸으로 나눠 할 일을 하나씩 고른다. 칸이 모자라 다 할 수 없다 — 무엇을 포기하나가 재미.
  * 게임은 고른 할 일의 비트 합만 대본 변수로 돌려주고, 무엇이 쌓이는지(숨은 수치 · 인연 · 장면)는 대본이 정한다.
  */
+import type { BgmKey } from '../audio/music';
+
 export type InterludeWhen = 'day' | 'night';
 
 export interface InterludeActivity {
@@ -32,6 +34,8 @@ export interface InterludeDef {
   /** 날짜 · 때의 이름을 바꾼다(밤새 하는 막간처럼 「첫날 · 낮」이 맞지 않을 때) */
   dayNames?: string[];
   whenNames?: Partial<Record<InterludeWhen, string>>;
+  /** 이 막간의 배경음악(없으면 마을) */
+  bgm?: BgmKey;
 }
 
 export const WHEN_NAMES: Record<InterludeWhen, string> = { day: '낮', night: '저녁' };
@@ -47,6 +51,7 @@ export const INTERLUDES: Record<string, InterludeDef> = {
     name: '사흘의 준비',
     place: '자플랜 도성 · 인정식까지 사흘',
     backdrop: 'bg.zaflan_city',
+    bgm: 'jig',
     intro: '인정식은 사흘 뒤. 그동안 최대한 많이 알아내야 한다.\n낮에 할 일 넷 중 둘, 저녁에 할 일 셋 중 둘만 할 수 있다. 무엇을 할지 칸에 놓아 보자.',
     slots: [
       { day: 1, when: 'day' },

@@ -110,7 +110,7 @@ export class BarracksScene extends Phaser.Scene {
     addButton(this, CARD.x + CARD.w / 2, 732, '막사를 나선다', () => this.leave(), { width: CARD.w, height: 52, size: 'body', sfx: 'ui.back' });
 
     this.refresh();
-    playBgm('village');
+    playBgm('holy');
     this.cameras.main.fadeIn(400, 0, 0, 0);
     if (this.def.tutorial && this.h.settled === 0 && this.h.skills === 0) {
       introPanel(

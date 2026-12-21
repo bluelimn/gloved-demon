@@ -83,7 +83,7 @@ export class CampScene extends Phaser.Scene {
     this.refresh();
 
     this.cameras.main.fadeIn(400, 0, 0, 0);
-    playBgm('journey');
+    playBgm('jig');
     introPanel(
       this,
       `「${MINIGAMES.MG04.name}」`,

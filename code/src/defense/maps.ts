@@ -196,7 +196,7 @@ const D02: DefenseMapDef = {
   name: '성벽',
   place: '마왕 프롤로그 · 모르한 서문, 100여 년 전',
   backdrop: 'bg.morhan_wall',
-  bgm: 'maou',
+  bgm: 'dominion',
   objective: '세 갈래로 오는 인간의 대군에게서 서문을 지키고, 마지막 물결의 발렌 용사를 꺾는다',
   how: [
     '• 적을 쓰러뜨리면 「마력」이 모인다. 성 안에서도 조금씩 모여든다.',

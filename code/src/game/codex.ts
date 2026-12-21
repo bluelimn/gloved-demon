@@ -189,11 +189,15 @@ export const LORE: LoreEntry[] = [
 export const SONGS: Record<BgmKey, { title: string; where: string }> = {
   title: { title: '손의 동기', where: '타이틀' },
   village: { title: '도랑 옆의 오후', where: '마을' },
+  jig: { title: '손이 가벼운 날', where: '차일 · 신나는 날' },
   journey: { title: '다섯 개의 그림자', where: '여정' },
   tension: { title: '두 번째 종', where: '긴장' },
   battle: { title: '곡괭이와 밧줄', where: '전투' },
   sad: { title: '세 개의 무덤', where: '슬픔' },
+  holy: { title: '성역의 빛', where: '용사 · 성역과 막사' },
   maou: { title: '왕이 홀로 선 밤', where: '마왕' },
+  throne: { title: '검은 옥좌', where: '마왕 · 옥좌와 결재' },
+  dominion: { title: '군림', where: '마왕 · 소환 지휘전' },
   ending: { title: '숲의 끝에서', where: '엔딩' },
 };
 

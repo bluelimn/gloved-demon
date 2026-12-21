@@ -1,4 +1,5 @@
 import { bondState } from '../game/bonds';
+import { realmOf, UNREST_AT } from './council';
 import type { RouteId } from './routes';
 
 /**
@@ -23,8 +24,11 @@ export function deriveVars(route: RouteId, get: Get, cleared: readonly string[])
     }
     case 'hero':
       return { truce: num('hand') >= 0 || num('names') >= 3, weak_hand: num('h_tokens') < WEAK_HAND_TOKENS };
-    case 'maou':
-      return { can_let_go: num('king') >= 3 };
+    case 'maou': {
+      // 나라의 저울의 민심(지난 결재 mc1 ~ mc5): 바닥이면 골목이 술렁이고(unrest), 0이면 백성이 등을 돌린다(uprising)
+      const people = realmOf({ c1: num('mc1'), c2: num('mc2'), c3: num('mc3'), c4: num('mc4'), c5: num('mc5') }).people;
+      return { can_let_go: num('king') >= 3, unrest: people <= UNREST_AT, uprising: people === 0 };
+    }
     default:
       return {};
   }

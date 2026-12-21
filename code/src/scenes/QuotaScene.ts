@@ -98,7 +98,7 @@ export class QuotaScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-SPACE');
     });
     this.cameras.main.fadeIn(400, 0, 0, 0);
-    playBgm('village');
+    playBgm('jig');
     introPanel(
       this,
       `「${MINIGAMES.MG01.name}」`,

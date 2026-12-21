@@ -1,5 +1,6 @@
 import { bondState, closest, hasLeft, joined, type Companion } from '../game/bonds';
 import type { ChoiceRecord } from '../game/save';
+import { realmOf } from './council';
 import { ACTS, ENDINGS, type RouteId } from './routes';
 
 /**
@@ -252,12 +253,14 @@ function maouCards({ ending, get, cleared, endings }: AfterInput, early: boolean
   };
   cards.push({ title: '왕', text: first[ending] ?? first.maou_alone, portrait: 'maou' });
   if (early) return cards;
+  // 나라의 저울의 민심이 0이었다 — 그 밤 성문은 안에서 열렸다(mo19)
+  const uprising = realmOf({ c1: num(get, 'mc1'), c2: num(get, 'mc2'), c3: num(get, 'mc3'), c4: num(get, 'mc4'), c5: num(get, 'mc5') }).people === 0;
   cards.push({
     title: '마족',
     text:
       ending === 'maou_eternal'
-        ? '마족은 다시 성벽 위에 섰다. 무엇을 지키는지 묻지 않는다. 묻는 법을 잊었다.'
-        : '마족은 새 왕을 세우지 않았다. 마을마다 가장 오래 산 이와 가장 여린 이가 한자리에 앉아, 오래 다투고 더디게 정한다. 왕이 있을 때보다 매끄럽지 않다. 그래도 이제 어떤 이름도, 한 손에 함부로 지워지지 않는다.',
+        ? `마족은 다시 성벽 위에 섰다.${uprising ? ' 그 밤 안에서 성문을 열었던 손들이, 이제 맨 앞줄에 선다.' : ''} 무엇을 지키는지 묻지 않는다. 묻는 법을 잊었다.`
+        : `${uprising ? '그 밤 성문을 안에서 연 것은 마족 자신의 손이었다. 첫 자리에서 그 이야기는 부끄러움이 아니라 시작으로 불린다. ' : ''}마족은 새 왕을 세우지 않았다. 마을마다 가장 오래 산 이와 가장 여린 이가 한자리에 앉아, 오래 다투고 더디게 정한다. 왕이 있을 때보다 매끄럽지 않다. 그래도 이제 어떤 이름도, 한 손에 함부로 지워지지 않는다.`,
   });
   const baited = get('baited') === true;
   const erased = get('erased') === true;

@@ -7,7 +7,7 @@
 ~ mk = 0
 ~ baited = linden == 2
 ~ erased = song == 1
-@chapter mo01 # bg: bg.morhan_hall # bgm: maou # cg: cg.mo01
+@chapter mo01 # bg: bg.morhan_hall # bgm: throne # cg: cg.mo01
 백 년이 지났다.
 모르한의 안뜰에서 아이들이 노래를 불렀다. 돌 위에 분필로 금을 긋고, 금을 밟지 않으려 깡충거리며. # sfx: bell.slow
 아이들: 왕이 홀로 선 밤에— 횃불은 바다, 깃발은 숲—

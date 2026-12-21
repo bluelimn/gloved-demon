@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bondState, BOND_MAX } from '../game/bonds';
 import { afterPlan } from './after';
+import { optionBit } from './council';
 import { deriveVars } from './derived';
 
 const getter = (vars: Record<string, unknown>) => (k: string) => vars[k];
@@ -31,7 +32,15 @@ describe('접은 값(결말.md 2절)', () => {
   it('용사: 휴전은 누적 손 ≥ 0 또는 이름 ≥ 3, 「약한 손」은 증표 < 20 · 마왕: 누적 왕 ≥ 3', () => {
     expect(deriveVars('hero', getter({ hand: -2, names: 3, h_tokens: 25 }), [])).toEqual({ truce: true, weak_hand: false });
     expect(deriveVars('hero', getter({ hand: -1, names: 0, h_tokens: 10 }), [])).toEqual({ truce: false, weak_hand: true });
-    expect(deriveVars('maou', getter({ king: 3 }), [])).toEqual({ can_let_go: true });
+    expect(deriveVars('maou', getter({ king: 3 }), [])).toEqual({ can_let_go: true, unrest: false, uprising: false });
+  });
+
+  it('마왕: 결재로 민심이 1 이하면 골목이 술렁이고(unrest), 0이면 백성이 등을 돌린다(uprising)', () => {
+    // C1 에서 민심을 깎는 셋(할당량 · 전사의 몫 · 성 안의 입) → 2 − 3 = 0
+    const all = optionBit(0, 0) | optionBit(1, 0) | optionBit(2, 1);
+    expect(deriveVars('maou', getter({ mc1: all }), [])).toMatchObject({ unrest: true, uprising: true });
+    expect(deriveVars('maou', getter({ mc1: optionBit(0, 0) | optionBit(1, 1) | optionBit(2, 1) }), [])).toMatchObject({ unrest: true, uprising: false });
+    expect(deriveVars('maou', getter({ mc1: all, mc2: optionBit(0, 0) }), [])).toMatchObject({ unrest: true, uprising: false });
   });
 });
 
@@ -65,5 +74,12 @@ describe('「그 뒤의 일」 · 「걸어온 길」(결말.md 4 · 5절)', () 
     expect(plan.path.at(-2)).toMatchObject({ gold: true });
     expect(plan.path.at(-1)).toMatchObject({ dim: true });
     expect(plan.path.at(-1)?.text).toContain('일하는 손');
+  });
+
+  it('마왕: 민심이 0이었으면 「마족」 카드가 안에서 열린 성문을 기억한다', () => {
+    const mc1 = optionBit(0, 0) | optionBit(1, 0) | optionBit(2, 1);
+    const card = (vars: Record<string, unknown>) => afterPlan({ ...base, route: 'maou', ending: 'maou_stepdown', get: getter(vars) }).cards.find((c) => c.title === '마족')?.text ?? '';
+    expect(card({ mc1 })).toContain('성문을 안에서 연');
+    expect(card({})).not.toContain('성문을 안에서 연');
   });
 });

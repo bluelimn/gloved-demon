@@ -702,6 +702,10 @@ describe('마왕 소환 지휘전(셈하는 결계)', () => {
     expect(maouStart({ c1: optionBit(0, 2) }, 1).income).toBe(2);
     expect(realmEffects({ c1: optionBit(0, 2) }).protectHp).toBe(1);
     expect(new Battle(BATTLES.MB1, { difficulty: 'normal', seed: 1, extra: { c1: optionBit(0, 2) } }).unit('folk1').maxHp).toBe(3);
+    // 민심이 바닥(1 이하)이면 지킬 이들이 지쳐 있다(−1, 1 아래로는 내려가지 않는다)
+    const low = { c1: optionBit(0, 0) | optionBit(1, 0) };
+    expect(realmEffects(low).protectHp).toBe(-1);
+    expect(new Battle(BATTLES.MB1, { difficulty: 'normal', seed: 1, extra: low }).unit('folk1').maxHp).toBe(1);
   });
 
   it('MB2: 길잡이 소년이 다리 기둥에 선 채 턴이 끝나면 다리가 끊어진다 · MB3: 열쇠 찬 짐꾼이 넘어지면 가까운 포로 둘이 풀린다', () => {

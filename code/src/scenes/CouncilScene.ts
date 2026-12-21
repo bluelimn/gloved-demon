@@ -74,7 +74,7 @@ export class CouncilScene extends Phaser.Scene {
     this.side = this.add.container(0, 0);
     this.footer = this.add.container(0, 0);
     this.refresh();
-    playBgm('maou');
+    playBgm('throne');
     this.cameras.main.fadeIn(400, 0, 0, 0);
   }
 
@@ -189,6 +189,7 @@ export class CouncilScene extends Phaser.Scene {
 
   private effect(g: Gauge, v: number): string {
     const def = GAUGES.find((x) => x.id === g)!;
+    if (g === 'people' && v === 0) return '백성이 등을 돌린다 — 지킬 이들의 체력 −1';
     if (v >= 3) return def.up;
     if (v <= 1 && def.down !== '—') return def.down;
     return '보통';

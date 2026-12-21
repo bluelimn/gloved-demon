@@ -9,7 +9,7 @@ import type { MaouState, SkillId } from '../battle/types';
 export type Gauge = 'army' | 'people' | 'intel' | 'granary';
 export const GAUGES: Array<{ id: Gauge; name: string; icon: string; up: string; down: string }> = [
   { id: 'army', name: '군대', icon: 'icon.g_army', up: '소환 지휘전의 시작 마력 +2', down: '시작 마력 −1' },
-  { id: 'people', name: '민심', icon: 'icon.g_people', up: '지킬 이들의 체력 +1', down: '—' },
+  { id: 'people', name: '민심', icon: 'icon.g_people', up: '지킬 이들의 체력 +1', down: '지킬 이들의 체력 −1 · 골목이 술렁인다' },
   { id: 'intel', name: '첩보', icon: 'icon.g_intel', up: '적의 예고가 가려지지 않는다', down: '첫 턴에 적의 예고가 가려진다' },
   { id: 'granary', name: '창고', icon: 'icon.g_granary', up: '턴마다 마력 +1', down: '턴마다 마력 −1' },
 ];
@@ -308,8 +308,11 @@ export function maouStart(extra: Partial<Record<string, number>>, act: number): 
   });
 }
 
-/** 저울의 다른 효과: 첫 턴 예고 숨김(첩보 ≤ 1) · 지킬 이들 체력 +1(민심 ≥ 3) */
+/** 민심이 이만큼 이하면 골목이 술렁이고(대본 unrest) 지킬 이들이 지쳐 있다. 0이면 백성이 등을 돌린다(대본 uprising, 마왕 6막) */
+export const UNREST_AT = 1;
+
+/** 저울의 다른 효과: 첫 턴 예고 숨김(첩보 ≤ 1) · 지킬 이들 체력 +1(민심 ≥ 3) / −1(민심 ≤ 1) */
 export function realmEffects(extra: Partial<Record<string, number>>): { hideIntents: number; protectHp: number; intel: boolean } {
   const g = realmOf(extra);
-  return { hideIntents: g.intel <= 1 ? 1 : 0, protectHp: g.people >= 3 ? 1 : 0, intel: g.intel >= 3 };
+  return { hideIntents: g.intel <= 1 ? 1 : 0, protectHp: g.people >= 3 ? 1 : g.people <= UNREST_AT ? -1 : 0, intel: g.intel >= 3 };
 }

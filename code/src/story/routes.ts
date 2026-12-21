@@ -123,7 +123,7 @@ export const SHELF_VARS: Record<RouteId, Array<{ name: string; cleared: string }
 export const DERIVED_VARS: Record<RouteId, string[]> = {
   chail: ['elect', 'bonds_ok', 'true_ready'],
   hero: ['truce', 'weak_hand'],
-  maou: ['can_let_go'],
+  maou: ['can_let_go', 'unrest', 'uprising'],
   arthur: [],
   soen: [],
   kardan: [],

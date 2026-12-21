@@ -136,7 +136,7 @@
 -> return_fort
 
 = return_fort
-며칠 뒤, 동쪽 변경 요새의 마당. 성역에서 온 늙은 사제가 단상 위에서 이름을 불렀다. # bg: bg.fort_barracks # cg: none # bgm: village
+며칠 뒤, 동쪽 변경 요새의 마당. 성역에서 온 늙은 사제가 단상 위에서 이름을 불렀다. # bg: bg.fort_barracks # cg: none # bgm: holy
 늙은 사제: 정의가 지나간 자리에 남는 발자국이다. 많이 남긴 자가 더 멀리 간다.
 늙은 사제: 레온. 프리츠. 오토. 게르트. # sfx: crowd
 { h_tokens > 0:

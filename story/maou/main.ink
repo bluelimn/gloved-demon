@@ -99,6 +99,9 @@ VAR mb7 = 0
 VAR mb8 = 0
 // 접은 값(게임이 장마다 넣는다, story/derived.ts): 움켜쥔 것을 내려놓을 수 있나(누적 왕 ≥ 3)
 VAR can_let_go = false
+// 접은 값: 나라의 저울의 민심이 바닥(≤ 1) — 결재 뒤의 장에서 골목이 술렁인다 · 0 — 백성이 등을 돌린다(18 · 19장)
+VAR unrest = false
+VAR uprising = false
 // 다른 눈: 차일 95장 · 용사 24장
 VAR seen_ch95 = false
 VAR seen_h24 = false

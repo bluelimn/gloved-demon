@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { allImageKeys, loadAssets, trimTextures } from '../assets';
 import { BGM_KEYS, currentBgm, playBgm, type BgmKey } from '../audio';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { shelfSnapshot } from '../game/bookshelf';
 import { LORE, NAMES, SONGS } from '../game/codex';
 import { chapterTitle, CHAPTERS } from '../story/routes';
@@ -257,18 +257,21 @@ export class CollectionScene extends Phaser.Scene {
   private drawMusic(): void {
     const heard = shelfSnapshot().bgm;
     const keys = BGM_KEYS as readonly BgmKey[];
+    // 개발 모드(개발 서버 · 주소 끝 ?dev)에서는 아직 못 들은 곡도 들어 볼 수 있다
+    const isKnown = (k: BgmKey) => DEV_MODE || heard.includes(k);
     this.count.setText(`들어 본 곡 ${keys.filter((k) => heard.includes(k)).length} / ${keys.length}`);
     keys.forEach((key, i) => {
-      const x = 340 + (i % 2) * 600;
-      const y = 190 + Math.floor(i / 2) * 104;
-      const known = heard.includes(key);
+      // 세 줄 × 네 칸
+      const x = 222 + (i % 3) * 418;
+      const y = 196 + Math.floor(i / 3) * 104;
+      const known = isKnown(key);
       const playing = currentBgm() === key;
-      this.body!.add(this.add.rectangle(x, y, 560, 88, 0x1a1612, 0.92).setStrokeStyle(2, playing ? COLORS.majorHex : COLORS.border));
-      this.body!.add(addText(this, x - 250, y - 14, known ? `「${SONGS[key].title}」` : '「???」', { size: 'body', bold: true, color: known ? COLORS.quote : COLORS.dim, originY: 0.5 }));
-      this.body!.add(addText(this, x - 250, y + 22, known ? SONGS[key].where : '아직 들어 보지 못한 곡', { size: 'tiny', color: COLORS.silver, originY: 0.5 }));
+      this.body!.add(this.add.rectangle(x, y, 400, 88, 0x1a1612, 0.92).setStrokeStyle(2, playing ? COLORS.majorHex : COLORS.border));
+      this.body!.add(addText(this, x - 184, y - 14, known ? `「${SONGS[key].title}」` : '「???」', { size: 'small', bold: true, color: known ? COLORS.quote : COLORS.dim, originY: 0.5 }));
+      this.body!.add(addText(this, x - 184, y + 20, known ? SONGS[key].where : '아직 들어 보지 못한 곡', { size: 'tiny', color: COLORS.silver, originY: 0.5 }));
       if (known) {
         this.body!.add(
-          addButton(this, x + 200, y, playing ? '■ 듣는 중' : '▶ 듣기', () => (playBgm(key), this.draw()), { width: 140, height: 48, size: 'small', highlight: playing }),
+          addButton(this, x + 128, y, playing ? '■ 듣는 중' : '▶ 듣기', () => (playBgm(key), this.draw()), { width: 124, height: 48, size: 'tiny', highlight: playing }),
         );
       }
     });

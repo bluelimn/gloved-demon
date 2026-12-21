@@ -139,7 +139,7 @@ export class LiftScene extends Phaser.Scene {
       this.input.keyboard?.off('keyup-SPACE');
     });
     this.cameras.main.fadeIn(400, 0, 0, 0);
-    playBgm('village');
+    playBgm('jig');
     introPanel(
       this,
       `「${DEF.name}」`,
