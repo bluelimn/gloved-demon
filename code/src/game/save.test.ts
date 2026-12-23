@@ -82,3 +82,64 @@ describe('저장 슬롯·코드', () => {
     expect(shelf.isUnlocked('maou')).toBe(false);
   });
 });
+
+describe('다시 해 보기 · 업적', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubGlobal('localStorage', fakeStorage());
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('이야기에서 싸운 조건과 미니게임 최고 결과는 책장에 남고, 다시 해 본 결과로 덮이지 않는다', async () => {
+    const shelf = await import('./bookshelf');
+    shelf.recordBattle('B02', 1, 2, { warriors: 2 });
+    shelf.recordBattle('B02', 1, 3);
+    shelf.recordMinigame('MG01', 1);
+    shelf.recordMinigame('MG01', 0);
+    expect(shelf.markAchievements(['a', 'b'])).toEqual(['a', 'b']);
+    expect(shelf.markAchievements(['b', 'c'])).toEqual(['c']);
+    shelf.resetShelfCache();
+    expect(shelf.battleRecord('B02')).toMatchObject({ wins: 2, best: 3, extra: { warriors: 2 } });
+    expect(shelf.minigameBest('MG01')).toBe(1);
+    expect(shelf.totalStars()).toBe(3);
+    expect(shelf.shelfSnapshot().achv).toEqual(['a', 'b', 'c']);
+  });
+
+  it('모든 전투 · 디펜스전 · 미니게임이 「다시 해 보기」 목록에 한 번씩 있다', async () => {
+    const { REPLAY_GROUPS, MINIGAME_SCENES } = await import('./replay');
+    const { BATTLES } = await import('../battle/maps');
+    const { DEFENSES } = await import('../defense/maps');
+    const ids = REPLAY_GROUPS.flatMap((g) => g.entries.map((e) => e.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect([...ids].sort()).toEqual([...Object.keys(BATTLES), ...Object.keys(DEFENSES), ...Object.keys(MINIGAME_SCENES)].sort());
+  });
+
+  it('다시 할 때의 조건: 이야기 기록 위에 고른 변형을 얹고, 기록이 없으면 기본값', async () => {
+    const { REPLAY_GROUPS, replayExtra, isRecordedVariant } = await import('./replay');
+    const b23 = REPLAY_GROUPS.flatMap((g) => g.entries).find((e) => e.id === 'B23')!;
+    const [plain, planted] = b23.variants!;
+    expect(replayExtra(b23, undefined, planted)).toEqual({ skill: 1, sluice: 1, mound: 1 });
+    expect(replayExtra(b23, { skill: 2, sluice: 0, mound: 0 }, planted)).toEqual({ skill: 2, sluice: 1, mound: 1 });
+    expect(isRecordedVariant({ skill: 2, sluice: 0, mound: 0 }, plain)).toBe(true);
+    expect(isRecordedVariant({ skill: 2, sluice: 0, mound: 0 }, planted)).toBe(false);
+  });
+
+  it('업적과 「전장의 기록」은 책장만으로 판정한다', async () => {
+    const shelf = await import('./bookshelf');
+    const { earnedNow, LORE_MARK } = await import('./achievements');
+    const { BATTLES } = await import('../battle/maps');
+    const { DEFENSES } = await import('../defense/maps');
+    expect(earnedNow(shelf.shelfSnapshot())).toEqual([]);
+    const fights = [...Object.keys(BATTLES), ...Object.keys(DEFENSES)];
+    fights.slice(0, 20).forEach((id) => shelf.recordBattle(id, 1, 3));
+    shelf.recordMinigame('MG05', 2);
+    let now = earnedNow(shelf.shelfSnapshot());
+    expect(now).toEqual(expect.arrayContaining(['stars_50', 'mg_MG05', `${LORE_MARK}20`, `${LORE_MARK}40`]));
+    expect(now).not.toContain('stars_100');
+    expect(now).not.toContain('all_3');
+    fights.slice(20).forEach((id) => shelf.recordBattle(id, 1, 3));
+    now = earnedNow(shelf.shelfSnapshot());
+    expect(now).toEqual(expect.arrayContaining(['stars_150', 'all_3', 'wins_all', 'defense_3', `${LORE_MARK}183`]));
+    expect(now).not.toContain('first_end');
+  });
+});

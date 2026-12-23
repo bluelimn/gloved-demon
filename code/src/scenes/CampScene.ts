@@ -12,6 +12,8 @@ import { addText } from '../ui/text';
 import { tokenPlaceholder } from '../ui/token';
 import { fitCamera } from '../viewport';
 import { introPanel, resultPanel } from './minigameUi';
+import { announceAchievements } from '../ui/achievementToast';
+import { recordMinigame } from '../game/bookshelf';
 import { returnToStory, type SubFrom } from './sub';
 
 const W = GAME_WIDTH;
@@ -314,6 +316,8 @@ export class CampScene extends Phaser.Scene {
 
   private finish(): void {
     const r = this.g.result;
+    recordMinigame('MG04', r);
+    announceAchievements(this);
     const s = this.g.spots[this.g.picked!];
     const goods = ASPECTS.filter((a) => truthOf(s, a)).map((a) => ADVISORS[a].label);
     const bads = ASPECTS.filter((a) => !truthOf(s, a)).map((a) => ADVISORS[a].label);

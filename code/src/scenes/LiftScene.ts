@@ -12,7 +12,9 @@ import { addText } from '../ui/text';
 import { propPlaceholder } from '../ui/token';
 import { fitCamera } from '../viewport';
 import { introPanel, resultPanel } from './minigameUi';
-import { returnToStory, type SubFrom } from './sub';
+import { announceAchievements } from '../ui/achievementToast';
+import { recordMinigame } from '../game/bookshelf';
+import { offStory, quitSub, returnToStory, type SubFrom } from './sub';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
@@ -228,6 +230,8 @@ export class LiftScene extends Phaser.Scene {
 
   private finish(): void {
     const r = this.g.result;
+    recordMinigame('MG05', r);
+    announceAchievements(this);
     const weak = this.g.history.filter((x) => x.kind === 'weak').length;
     resultPanel(this, `「${DEF.name}」 끝`, DEF.results[r], `눈길 ${this.g.stares} · 헛힘 ${weak} · 걸린 시간 ${Math.round(this.g.time)}초`, [
       ['계속', () => returnToStory(this, this.launch.from ?? 'story', { result: r })],
@@ -253,10 +257,10 @@ export class LiftScene extends Phaser.Scene {
     );
     const from = this.launch.from ?? 'story';
     const buttons: Array<[string, () => void]> =
-      from === 'practice'
+      offStory(from)
         ? [
             ['다시', () => this.scene.restart(this.launch)],
-            ['그만두기', () => this.scene.start('Title')],
+            ['그만두기', () => quitSub(this, from)],
           ]
         : [['계속', () => returnToStory(this, from, { result: 0 })]];
     buttons.forEach(([label, tap], i) => {

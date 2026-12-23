@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { loadAssets } from '../assets';
 import { playBgm, playSfx } from '../audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { announceAchievements } from '../ui/achievementToast';
 import { markArtSeen } from '../game/bookshelf';
 import { loadSave, rewindTo, storeSave } from '../game/save';
 import { ENDINGS } from '../story/routes';
@@ -69,6 +70,7 @@ export class EndingScene extends Phaser.Scene {
       });
       this.cameras.main.fadeIn(1200, 0, 0, 0);
       playBgm('ending');
+      this.time.delayedCall(3200, () => announceAchievements(this));
     });
   }
 }

@@ -3,14 +3,16 @@ import { playBgm, playSfx } from '../audio';
 import { BATTLES } from '../battle/maps';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { DEFENSES } from '../defense/maps';
-import { battleRecord, shelfSnapshot, starText } from '../game/bookshelf';
+import { battleRecord, shelfSnapshot, totalStars } from '../game/bookshelf';
 import { loadSave, rewindTo, storeSave } from '../game/save';
+import { activeSlot, hasSlot, setActiveSlot, SLOT_COUNT } from '../game/storage';
 import { ACTS, CHAPTERS, ENDINGS, ROUTES, routeChapters } from '../story/routes';
 import { addButton } from '../ui/button';
 import { openDialog } from '../ui/dom';
 import { installScroll, ScrollPane } from '../ui/scroll';
 import { addText } from '../ui/text';
 import { fitCamera } from '../viewport';
+import { openReplay } from './ReplayScene';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
@@ -151,22 +153,19 @@ export class FlowScene extends Phaser.Scene {
       R(addText(this, rx, ry, ROUTES[route].side ? '이 선택들은 본편에서 열쇠가 된다.' : '이 선택들은 본편에서 다시 불린다.', { size: 'tiny', color: COLORS.silver, wrap: 340 }));
       ry += 50;
     }
-    // 전투 기록: 두 줄로 나눠 좁게
+    // 전투 기록: 합계만 보이고, 이름 · 별 · 다시 싸우기는 「다시 해 보기」 화면에서(아래 단추 줄)
+    const fights = [...Object.keys(BATTLES), ...Object.keys(DEFENSES)];
+    const won = fights.filter((id) => (battleRecord(id)?.wins ?? 0) > 0).length;
     R(addText(this, rx, ry + 4, '전투 기록', { size: 'small', bold: true, color: COLORS.accent }));
     ry += 38;
-    const fights = Object.entries({ ...BATTLES, ...DEFENSES } as Record<string, { name: string }>);
-    fights.forEach(([id], i) => {
-      const r = battleRecord(id);
-      const col = i % 2;
-      const rowAt = ry + Math.floor(i / 2) * 24;
-      R(addText(this, rx + col * 175, rowAt, `${id} ${r ? `이김 ${r.wins}${r.best ? ` · ${starText(r.best)}` : ''}` : '—'}`, { size: 'tiny', color: r ? COLORS.text : COLORS.dim }));
-    });
-    ry += Math.ceil(fights.length / 2) * 24;
+    R(addText(this, rx, ry, `이긴 싸움 ${won} / ${fights.length} · 별 ${totalStars()} / ${fights.length * 3}\n아래 「다시 해 보기」에서 다시 싸울 수 있다.`, { size: 'tiny', color: COLORS.text, lineSpacing: 6 }));
+    ry += 60;
     right.setContentHeight(ry - TOP + 12);
 
     if (left.max > 0 || right.max > 0) {
       addText(this, W / 2 - 100, H - 50, '끌어서 위아래로 넘긴다', { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5 }).setDepth(DEPTH.chrome);
     }
+    addButton(this, W - 380, H - 50, '다시 해 보기 ▶', () => openReplay(this, { scene: 'Flow', data: { back } }), { width: 240, height: 56, size: 'small' }).setDepth(DEPTH.chrome);
     addButton(this, W - 140, H - 50, '닫기', () => this.scene.start(back), { width: 200, height: 56, highlight: true, sfx: 'ui.back' }).setDepth(DEPTH.chrome);
     this.cameras.main.fadeIn(400, 0, 0, 0);
   }
@@ -190,17 +189,49 @@ export class FlowScene extends Phaser.Scene {
   private async rewind(chapter: string): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    const ok = await openDialog({
-      title: `${CHAPTERS[chapter]?.title ?? chapter} — 여기서 다시`,
-      message: '이 장의 큰 선택 직전으로 돌아갑니다.\n이 저장본에서 그 뒤에 한 진행은 지워집니다(본 결말 · 모음은 남습니다).',
-      ok: '여기서 다시',
+    const title = `${CHAPTERS[chapter]?.title ?? chapter} — 여기서 다시`;
+    const how = await openDialog({
+      title,
+      message:
+        '이 장의 큰 선택 직전으로 돌아갑니다.\n' +
+        '「이 저장본에서」: 이 저장본에서 그 뒤에 한 진행은 지워집니다(본 결말 · 모음은 남습니다).\n' +
+        '「다른 칸에 복사해서」: 지금 저장본은 그대로 두고, 고른 칸에서 다시 시작합니다.',
+      cancel: '그만두기',
+      choices: [
+        { label: '다른 칸에 복사해서', value: 'copy' },
+        { label: '이 저장본에서', value: 'here' },
+      ],
     });
+    const slot = how === 'copy' ? await this.pickSlot(title) : activeSlot();
     this.busy = false;
-    if (ok === null || !this.scene.isActive()) return;
+    if (how === null || slot === null || !this.scene.isActive()) return;
     const s = loadSave();
     if (!s || !rewindTo(s, chapter)) return;
-    storeSave(s);
+    if (how === 'copy') s.name = `${s.name} (사본)`;
+    storeSave(s, slot);
+    setActiveSlot(slot);
     playSfx('choice.major');
     this.scene.start('Story');
+  }
+
+  /** 복사해 둘 칸(지금 칸 말고). 차 있으면 덮어쓸지 한 번 더 묻는다. 그만두면 null */
+  private async pickSlot(title: string): Promise<number | null> {
+    const here = activeSlot();
+    const others = Array.from({ length: SLOT_COUNT }, (_, i) => i + 1).filter((n) => n !== here);
+    const label = (n: number) => {
+      const s = loadSave(n);
+      return s ? `${n}번 칸 — ${s.name} · ${CHAPTERS[s.chapter]?.title ?? s.chapter}` : `${n}번 칸 — 비어 있음`;
+    };
+    const pick = await openDialog({
+      title,
+      message: '어느 칸에 복사할까요?',
+      cancel: '그만두기',
+      choices: others.map((n) => ({ label: label(n), value: String(n) })),
+    });
+    if (pick === null) return null;
+    const n = Number(pick);
+    if (!hasSlot(n)) return n;
+    const ok = await openDialog({ title: `${n}번 칸 덮어쓰기`, message: `${label(n)}\n이 칸의 기록이 지워집니다. 덮어쓸까요?`, ok: '덮어쓰기', cancel: '그만두기' });
+    return ok === null ? null : n;
   }
 }

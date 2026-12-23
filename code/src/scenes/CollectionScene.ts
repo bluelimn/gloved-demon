@@ -2,6 +2,8 @@ import * as Phaser from 'phaser';
 import { allImageKeys, loadAssets, trimTextures } from '../assets';
 import { BGM_KEYS, currentBgm, playBgm, type BgmKey } from '../audio';
 import { COLORS, DEV_MODE, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { ACHIEVEMENTS, starsOf } from '../game/achievements';
+import { announceAchievements } from '../ui/achievementToast';
 import { shelfSnapshot } from '../game/bookshelf';
 import { LORE, NAMES, SONGS } from '../game/codex';
 import { chapterTitle, CHAPTERS } from '../story/routes';
@@ -9,16 +11,18 @@ import { speakerNameOf } from '../story/speakers';
 import { addButton } from '../ui/button';
 import { addText } from '../ui/text';
 import { fitCamera } from '../viewport';
+import { openReplay } from './ReplayScene';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
 
-type Tab = 'art' | 'music' | 'names' | 'lore';
+type Tab = 'art' | 'music' | 'names' | 'lore' | 'achv';
 const TABS: Array<[Tab, string]> = [
   ['art', '그림'],
   ['music', '음악'],
   ['names', '이름 수첩'],
   ['lore', '사전'],
+  ['achv', '업적'],
 ];
 
 const PER_PAGE = 8;
@@ -126,7 +130,7 @@ function artLabel(key: string): string {
 }
 
 /**
- * 모음(설계서 16.2 · 16.5): 게임에서 본 그림, 들어 본 곡, 이름 수첩, 사전.
+ * 모음(설계서 16.2 · 16.5 · 16.12): 게임에서 본 그림, 들어 본 곡, 이름 수첩, 사전, 업적. 오른쪽 아래에서 「다시 해 보기」.
  * 모두 책장(이 기기)에 쌓이므로 슬롯을 지워도 남는다.
  */
 export class CollectionScene extends Phaser.Scene {
@@ -153,11 +157,13 @@ export class CollectionScene extends Phaser.Scene {
     addText(this, 40, 24, '모음', { size: 'heading', bold: true, color: COLORS.accent });
     this.count = addText(this, W - 40, 40, '', { size: 'small', color: COLORS.silver, originX: 1 });
     addButton(this, 110, H - 44, '돌아가기', () => this.scene.start('Title'), { width: 180, height: 52, sfx: 'ui.back' });
+    addButton(this, W - 130, H - 44, '다시 해 보기 ▶', () => openReplay(this, { scene: 'Collection', data: { tab: this.tab } }), { width: 220, height: 52, size: 'small' });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       if (this.tab === 'music') playBgm('title');
     });
     this.draw();
     this.cameras.main.fadeIn(400, 0, 0, 0);
+    announceAchievements(this);
   }
 
   private draw(): void {
@@ -165,7 +171,7 @@ export class CollectionScene extends Phaser.Scene {
     this.tabBar = this.add.container(0, 0);
     TABS.forEach(([id, label], i) => {
       this.tabBar!.add(
-        addButton(this, W / 2 + (i - 1.5) * 200, 96, label, () => this.switchTab(id), { width: 184, height: 50, size: 'small', highlight: id === this.tab }),
+        addButton(this, W / 2 + (i - (TABS.length - 1) / 2) * 200, 96, label, () => this.switchTab(id), { width: 184, height: 50, size: 'small', highlight: id === this.tab }),
       );
     });
     this.body?.destroy();
@@ -174,7 +180,8 @@ export class CollectionScene extends Phaser.Scene {
     if (this.tab === 'art') void this.drawArt(seq);
     else if (this.tab === 'music') this.drawMusic();
     else if (this.tab === 'names') this.drawNames();
-    else this.drawLore();
+    else if (this.tab === 'lore') this.drawLore();
+    else this.drawAchv();
   }
 
   private switchTab(tab: Tab): void {
@@ -307,21 +314,48 @@ export class CollectionScene extends Phaser.Scene {
   // ───────── 사전 ─────────
 
   private drawLore(): void {
-    const cleared = shelfSnapshot().cleared;
-    const open = (chapter: string) => cleared.includes(chapter);
-    this.count.setText(`열린 항목 ${LORE.filter((l) => open(l.chapter)).length} / ${LORE.length}`);
+    const shelf = shelfSnapshot();
+    const stars = starsOf(shelf);
+    const open = (l: (typeof LORE)[number]) => (l.stars ? stars >= l.stars : shelf.cleared.includes(l.chapter ?? ''));
+    const next = LORE.filter((l) => l.stars && stars < l.stars).sort((a, b) => a.stars! - b.stars!)[0];
+    const fields = LORE.filter((l) => l.stars);
+    this.count.setText(
+      `열린 항목 ${LORE.filter(open).length} / ${LORE.length} · 전장의 기록 ${fields.filter(open).length} / ${fields.length}${next ? ` — 다음은 별 ${next.stars}개` : ''}`,
+    );
     const { items, pages } = this.slice(LORE, 12);
     items.forEach((l, i) => {
       const x = 230 + (i % 3) * 410;
       const y = 200 + Math.floor(i / 3) * 128;
-      const has = open(l.chapter);
+      const has = open(l);
       this.body!.add(this.add.rectangle(x, y, 396, 118, has ? 0x2a2621 : 0x1a1714, 0.95).setStrokeStyle(has ? 2 : 1, has ? COLORS.accentHex : 0x3a352e));
       if (has) {
         this.body!.add(addText(this, x - 182, y - 44, l.title, { size: 'small', bold: true, color: COLORS.quote }));
         this.body!.add(addText(this, x - 182, y - 12, l.text, { size: 'tiny', color: COLORS.silver, wrap: 364, lineSpacing: 2 }));
       } else {
-        this.body!.add(addText(this, x, y, '???', { size: 'heading', color: COLORS.dim, originX: 0.5, originY: 0.5 }));
+        this.body!.add(addText(this, x, y - (l.stars ? 10 : 0), '???', { size: 'heading', color: COLORS.dim, originX: 0.5, originY: 0.5 }));
+        if (l.stars) this.body!.add(addText(this, x, y + 30, `전장의 기록 — 별 ${l.stars}개에 열린다`, { size: 'tiny', color: COLORS.dim, originX: 0.5, originY: 0.5 }));
       }
+    });
+    if (pages > 1) this.pager(pages, H - 44);
+  }
+
+  // ───────── 업적 ─────────
+
+  private drawAchv(): void {
+    const shelf = shelfSnapshot();
+    const got = (id: string) => shelf.achv.includes(id);
+    this.count.setText(`딴 업적 ${ACHIEVEMENTS.filter((a) => got(a.id)).length} / ${ACHIEVEMENTS.length}`);
+    const { items, pages } = this.slice(ACHIEVEMENTS, 12);
+    items.forEach((a, i) => {
+      const x = 340 + (i % 2) * 600;
+      const y = 172 + Math.floor(i / 2) * 78;
+      const has = got(a.id);
+      this.body!.add(this.add.rectangle(x, y, 580, 70, has ? 0x2a2621 : 0x1a1714, 0.95).setStrokeStyle(has ? 2 : 1, has ? COLORS.accentHex : 0x3a352e));
+      this.body!.add(addText(this, x - 272, y - 26, has ? `◆ ${a.title}` : a.title, { size: 'small', bold: true, color: has ? COLORS.quote : COLORS.text }));
+      this.body!.add(addText(this, x - 250, y + 6, a.how, { size: 'tiny', color: COLORS.silver, wrap: 400 }));
+      const p = a.progress?.(shelf);
+      const right = has ? '✓ 땄다' : p ? `${p[0]} / ${p[1]}` : '';
+      if (right) this.body!.add(addText(this, x + 272, y, right, { size: 'tiny', bold: has, color: has ? COLORS.good : COLORS.dim, originX: 1, originY: 0.5 }));
     });
     if (pages > 1) this.pager(pages, H - 44);
   }

@@ -5,6 +5,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { Defense, DEF } from '../defense/engine';
 import { DEFENSES } from '../defense/maps';
 import { ABILITIES, FOES, TOWERS, type AbilityId, type Ally, type Barricade, type DefFx, type Foe, type Pt, type SpotDef, type Tower, type TowerKind, type Zone } from '../defense/types';
+import { announceAchievements } from '../ui/achievementToast';
 import { recordBattle, starText } from '../game/bookshelf';
 import { DIFFICULTY_NAMES, fxOn, getOptions, setOptions } from '../options';
 import { burst } from '../ui/ambience';
@@ -18,7 +19,7 @@ import { PROP_ART, propPlaceholder, tokenPlaceholder } from '../ui/token';
 import { fitCamera } from '../viewport';
 import type { BattleOutcome } from './BattleScene';
 import { resultPanel } from './minigameUi';
-import { returnToStory, type SubFrom } from './sub';
+import { offStory, quitSub, returnToStory, type SubFrom } from './sub';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
@@ -1019,7 +1020,10 @@ export class DefenseScene extends Phaser.Scene {
     root.add(addPanel(this, W / 2, H / 2, 480, 360, { alpha: 0.97 }));
     const items: Array<[string, () => void]> = [
       ['처음부터 다시', () => this.scene.restart({ ...this.launch })],
-      [this.launch.from === 'practice' ? '연습 그만두기' : '타이틀로(이 전투부터 이어짐)', () => (this.launch.from === 'practice' ? this.scene.start('Title') : (this.scene.stop('Story'), this.scene.start('Title')))],
+      [
+        this.launch.from === 'replay' ? '그만두기' : this.launch.from === 'practice' ? '연습 그만두기' : '타이틀로(이 전투부터 이어짐)',
+        () => (offStory(this.launch.from) ? quitSub(this, this.launch.from) : (this.scene.stop('Story'), this.scene.start('Title'))),
+      ],
       [
         '닫기',
         () => {
@@ -1086,7 +1090,8 @@ export class DefenseScene extends Phaser.Scene {
     this.bar.removeAll(true);
     const d = this.d;
     if (r.win) {
-      recordBattle(this.launch.id, r.code, r.stars);
+      recordBattle(this.launch.id, r.code, r.stars, this.launch.from === 'story' ? (this.launch.extra ?? {}) : undefined);
+      announceAchievements(this);
       playBgm(null);
       await (d.map.winFx === 'sword' ? this.swordBreaks() : this.spiritsFall());
       const lost = d.lost.length ? ` · 쓰러진 이: ${d.lost.map((id) => this.allyName(id)).join(', ')}` : '';
@@ -1109,7 +1114,7 @@ export class DefenseScene extends Phaser.Scene {
         },
       ]);
     }
-    if (this.launch.from === 'practice') buttons.push(['그만두기', () => this.scene.start('Title')]);
+    if (offStory(this.launch.from)) buttons.push(['그만두기', () => quitSub(this, this.launch.from)]);
     resultPanel(
       this,
       '디펜스전 패배',

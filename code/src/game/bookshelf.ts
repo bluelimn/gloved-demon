@@ -7,6 +7,7 @@ import { storage } from './storage';
  *  - endings: 본 엔딩  - cleared: 끝낸 장  - unlocked: 이름의 벽에 새겨진 주인공
  *  - battles: 전투 기록(이긴 횟수·가장 많이 딴 별·본 결과) — 엔딩 목록 옆 「전투 기록」(설계서 6.5 · 16.6)
  *  - names · art · bgm: 이름 수첩 · 본 그림 · 들어 본 곡 — 모음 화면(설계서 16.2 · 16.5)
+ *  - minigames · achv: 미니게임 최고 결과(「다시 해 보기」) · 딴 업적(모음의 업적)
  * 읽은 문장은 자주 바뀌므로 모아 두었다가 2초 뒤에 한 번에 쓴다.
  */
 export interface BattleRecord {
@@ -15,6 +16,8 @@ export interface BattleRecord {
   best: number | null;
   /** 이겨 본 결과 번호(예: B01 의 1 = 탈출, 2 = 원작의 길) */
   codes: number[];
+  /** 이야기에서 마지막으로 싸울 때 넘겨받은 값(구한 전사 수 · 용사 레벨 등) — 「다시 해 보기」가 같은 조건으로 연다 */
+  extra?: Record<string, number>;
 }
 
 /** 별 표시(★★☆) */
@@ -39,6 +42,10 @@ interface Shelf {
   art: string[];
   /** 들어 본 배경음악(모음 화면의 음악) */
   bgm: string[];
+  /** 미니게임마다 가장 좋았던 결과 번호(MINIGAMES 의 results 순서) */
+  minigames: Record<string, number>;
+  /** 딴 업적(achievements.ts 의 id) */
+  achv: string[];
 }
 
 const KEY = 'glove-bookshelf';
@@ -62,6 +69,7 @@ function load(): Shelf {
         wins: typeof r.wins === 'number' ? r.wins : 0,
         best: typeof r.best === 'number' ? Math.max(1, Math.min(3, r.best)) : typeof r.best === 'string' ? (OLD_RANK[r.best] ?? null) : null,
         codes: arr(r.codes, isNum),
+        ...(r.extra && typeof r.extra === 'object' ? { extra: numbers(r.extra) } : {}),
       };
     }
     return {
@@ -75,10 +83,19 @@ function load(): Shelf {
       names: arr(o.names, isStr),
       art: arr(o.art, isStr),
       bgm: arr(o.bgm, isStr),
+      minigames: o.minigames && typeof o.minigames === 'object' ? numbers(o.minigames) : {},
+      achv: arr(o.achv, isStr),
     };
   } catch {
-    return { v: 1, read: [], seen: [], endings: [], cleared: [], unlocked: [...DEFAULT_UNLOCKED], battles: {}, names: [], art: [], bgm: [] };
+    return { v: 1, read: [], seen: [], endings: [], cleared: [], unlocked: [...DEFAULT_UNLOCKED], battles: {}, names: [], art: [], bgm: [], minigames: {}, achv: [] };
   }
+}
+
+/** 숫자 값만 남긴 사본 */
+function numbers(o: object): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o)) if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+  return out;
 }
 
 function current(): Shelf {
@@ -163,18 +180,46 @@ export function unlock(ids: string[]): string[] {
   return fresh;
 }
 
-/** 이긴 전투를 기록한다(별은 더 많이 딴 쪽만 남긴다) */
-export function recordBattle(id: string, code: number, stars?: number): void {
+/** 이긴 전투를 기록한다(별은 더 많이 딴 쪽만 남긴다). extra = 이야기에서 넘겨받은 값(이야기에서 싸웠을 때만) */
+export function recordBattle(id: string, code: number, stars?: number, extra?: Record<string, number>): void {
   const s = current();
   const r = (s.battles[id] ??= { wins: 0, best: null, codes: [] });
   r.wins += 1;
   if (stars && (!r.best || stars > r.best)) r.best = stars;
   if (!r.codes.includes(code)) r.codes.push(code);
+  if (extra) r.extra = numbers(extra);
   flushShelf();
 }
 
 export function battleRecord(id: string): BattleRecord | null {
   return current().battles[id] ?? null;
+}
+
+/** 모든 전투(디펜스전 포함)에서 딴 별의 합 */
+export function totalStars(): number {
+  return Object.values(current().battles).reduce((n, r) => n + (r.best ?? 0), 0);
+}
+
+/** 미니게임 결과를 기록한다(더 좋은 결과만 남긴다) */
+export function recordMinigame(id: string, result: number): void {
+  const s = current();
+  if (s.minigames[id] !== undefined && s.minigames[id] >= result) return;
+  s.minigames[id] = result;
+  flushShelf();
+}
+
+export function minigameBest(id: string): number | null {
+  return current().minigames[id] ?? null;
+}
+
+/** 새로 딴 업적만 새기고 돌려준다 */
+export function markAchievements(ids: string[]): string[] {
+  const s = current();
+  const fresh = ids.filter((id) => !s.achv.includes(id));
+  if (!fresh.length) return [];
+  s.achv.push(...fresh);
+  flushShelf();
+  return fresh;
 }
 
 /** 이름 수첩에 새긴다. 처음 새긴 것이면 true */

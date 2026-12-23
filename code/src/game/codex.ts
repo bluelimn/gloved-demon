@@ -3,7 +3,7 @@ import type { BgmKey } from '../audio';
 /**
  * 모음 화면의 자료(설계서 16.2 · 16.5).
  *  - NAMES: 이름 수첩. 대본의 `@name id` 로 새겨진다(책장, 루트 · 슬롯과 상관없이 쌓임).
- *  - LORE: 사전. 그 장을 끝내면 열린다.
+ *  - LORE: 사전. 그 장을 끝내면 열린다(「전장의 기록」은 전투 별 합계로).
  *  - SONGS: 음악 모음. 한 번 들은 곡만 다시 들을 수 있다.
  * 원작에 없는 인물 · 설명은 게임 오리지널(설계서 15.2: AI 초안, 플레이하며 고친다).
  */
@@ -88,7 +88,9 @@ export interface LoreEntry {
   title: string;
   text: string;
   /** 이 장을 끝내면 열린다 */
-  chapter: string;
+  chapter?: string;
+  /** 전투 별이 이만큼 모이면 열린다(「전장의 기록」) */
+  stars?: number;
 }
 
 export const LORE: LoreEntry[] = [
@@ -184,6 +186,14 @@ export const LORE: LoreEntry[] = [
   { id: 'hero_cloak', title: '용사의 망토', text: '마지막 밤, 왕을 스친 값싼 칼의 주인에게 둘린 망토. 떨림은 용맹으로, 무지는 겸손으로 다시 쓰였다.', chapter: 'h24' },
   { id: 'black_wave', title: '검은 파도', text: '왕이 손을 저으면 일어나는 어둠의 물결. 한 줄을 통째로 쓸어 낸다. 백 년 동안 꺼내지 않던 마법.', chapter: 'mo17' },
   { id: 'last_council', title: '마지막 결재', text: '대군이 올라오기 전, 옥좌 앞의 마지막 청원 셋. 성벽에 누구를 세울지를, 왕은 그날 정했다.', chapter: 'mo17' },
+  // 「전장의 기록」: 전투 별 합계로 열린다(전투 59 + 디펜스 2 = 별 183)
+  { id: 'field_alley', title: '전장의 기록 · 무너진 골목', text: '불길이 지나간 다음 날, 골목에는 곡괭이 자국과 밧줄에 쓸린 기둥이 남았다. 누가 누구를 끌어냈는지는 아무도 적지 않았다.', stars: 20 },
+  { id: 'field_quarry', title: '전장의 기록 · 버려진 채석장', text: '돌을 다 캐 가고 버린 자리. 세 갈래로 갈라진 틈은 바람이 지나는 길이 되었고, 그날 뒤로는 짐승도 그 틈을 비켜 다닌다.', stars: 40 },
+  { id: 'field_stockade', title: '전장의 기록 · 무너진 목책', text: '통나무 목책은 반나절 만에 무너졌다. 무너뜨린 쪽의 장부에는 증표 몇 개가, 무너진 쪽의 기억에는 이름 몇 개가 남았다.', stars: 60 },
+  { id: 'field_bridge', title: '전장의 기록 · 협곡의 밧줄 다리', text: '소환수들이 밤새 붙들고 있던 다리. 건너간 이들은 그 다리가 왜 끊어지지 않았는지 끝내 몰랐다.', stars: 90 },
+  { id: 'field_dam', title: '전장의 기록 · 마른 저수지의 둑', text: '서넛이 설 외길이 수천을 막아 냈다. 둑 아래 진창에는 지금도 굄돌 셋이 비스듬히 박혀 있다.', stars: 120 },
+  { id: 'field_river', title: '전장의 기록 · 옛 물길', text: '말라붙은 물길에 그날은 물 대신 죽은 자들이 흘렀다. 밤새 손본 수문이 먼저 물을 채워, 그 강은 끝내 성벽에 닿지 않았다.', stars: 150 },
+  { id: 'field_yard', title: '전장의 기록 · 마지막 밤의 마당', text: '모르한 성문 안의 돌마당. 그 밤 거기 선 사람은 누구의 이야기냐에 따라 달랐지만, 날이 밝자 마당을 쓴 것은 늘 같은 일꾼들이었다.', stars: 183 },
 ];
 
 export const SONGS: Record<BgmKey, { title: string; where: string }> = {

@@ -13,6 +13,8 @@ interface DialogOptions {
   ok?: string;
   cancel?: string | null;
   copy?: boolean;
+  /** 확인 단추 대신 고를 단추들(누르면 그 value 를 돌려준다). 마지막 것이 강조된다 */
+  choices?: Array<{ label: string; value: string }>;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, style: Partial<CSSStyleDeclaration>, text?: string): HTMLElementTagNameMap[K] {
@@ -114,9 +116,19 @@ export function openDialog(opts: DialogOptions): Promise<string | null> {
       cancel.onclick = () => close(null);
       row.append(cancel);
     }
-    const ok = button(opts.ok ?? '확인', true);
-    ok.onclick = () => close(field ? field.value : '');
-    row.append(ok);
+    if (opts.choices?.length) {
+      // 단추가 여럿이면 줄을 바꿔 쌓는다(좁은 화면)
+      Object.assign(row.style, { flexWrap: 'wrap', gap: '8px 0' });
+      opts.choices.forEach((c, i) => {
+        const b = button(c.label, i === opts.choices!.length - 1);
+        b.onclick = () => close(c.value);
+        row.append(b);
+      });
+    } else {
+      const ok = button(opts.ok ?? '확인', true);
+      ok.onclick = () => close(field ? field.value : '');
+      row.append(ok);
+    }
     box.append(row);
 
     for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup', 'wheel']) {

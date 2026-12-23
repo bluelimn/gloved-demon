@@ -9,6 +9,7 @@ import { LUCK } from '../battle/rules';
 import { SKILLS, type Target } from '../battle/skills';
 import { ITEMS, PROPS, type AttackShape, type Fx, type Intent, type Pos, type PropKind, type SkillId, type Unit } from '../battle/types';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { announceAchievements } from '../ui/achievementToast';
 import { recordBattle, starText } from '../game/bookshelf';
 import { DIFFICULTY_NAMES, ENEMY_PACE, fxOn, getOptions, setOptions } from '../options';
 import { addButton } from '../ui/button';
@@ -21,9 +22,9 @@ import { addText } from '../ui/text';
 import { delay, showToast } from '../ui/toast';
 import { boardTexture, ITEM_ART, itemPlaceholder, PROP_ART, propPlaceholder, tokenPlaceholder } from '../ui/token';
 import { currentZoom, fitCamera } from '../viewport';
-import { returnToStory, type SubFrom } from './sub';
+import { offStory, returnToStory, type SubFrom } from './sub';
 
-/** 전투 화면을 여는 값. story = 이야기에서 불림(끝나면 이야기로 돌아감), practice = 시험용 「전투 연습」 */
+/** 전투 화면을 여는 값. story = 이야기에서 불림(끝나면 이야기로 돌아감), practice = 시험용 「전투 연습」, replay = 「다시 해 보기」 */
 export interface BattleLaunch {
   id: string;
   extra?: Record<string, number>;
@@ -2222,9 +2223,10 @@ export class BattleScene extends Phaser.Scene {
     this.selected = null;
     this.refreshPanels();
     if (r.win) {
-      recordBattle(this.launch.id, r.code, r.stars);
+      recordBattle(this.launch.id, r.code, r.stars, this.launch.from === 'story' ? (this.launch.extra ?? {}) : undefined);
       playSfx('win');
       playBgm(null);
+      announceAchievements(this);
     } else {
       this.launch.losses = (this.launch.losses ?? 0) + 1;
       playSfx('lose');
@@ -2251,7 +2253,7 @@ export class BattleScene extends Phaser.Scene {
     const buttons: Array<[string, () => void, boolean]> = [];
     if (r.win) {
       buttons.push(['계속', () => this.leave({ id: this.launch.id, code: r.code, stars: r.stars }), true]);
-      if (this.launch.from === 'practice') buttons.push(['다시 하기', () => this.restart(), false]);
+      if (offStory(this.launch.from)) buttons.push(['다시 하기', () => this.restart(), false]);
     } else {
       buttons.push(['처음부터 다시', () => this.restart(), true]);
       if ((this.launch.losses ?? 0) >= 2 && s.difficulty !== 'story') {
@@ -2264,7 +2266,7 @@ export class BattleScene extends Phaser.Scene {
           false,
         ]);
       }
-      if (this.launch.from === 'practice') buttons.push(['그만두기', () => this.leave(null), false]);
+      if (offStory(this.launch.from)) buttons.push(['그만두기', () => this.leave(null), false]);
     }
     buttons.forEach(([label, tap, hi], i) => {
       const x = W / 2 + (i - (buttons.length - 1) / 2) * 250;
@@ -2315,7 +2317,10 @@ export class BattleScene extends Phaser.Scene {
           }),
       ],
       ['처음부터 다시', () => this.restart()],
-      [this.launch.from === 'practice' ? '연습 그만두기' : '타이틀로(전투 전부터 이어짐)', () => (this.launch.from === 'practice' ? this.leave(null) : this.toTitle())],
+      [
+        this.launch.from === 'replay' ? '그만두기' : this.launch.from === 'practice' ? '연습 그만두기' : '타이틀로(전투 전부터 이어짐)',
+        () => (offStory(this.launch.from) ? this.leave(null) : this.toTitle()),
+      ],
       ['닫기', close],
     ];
     items.forEach(([label, onTap], i) =>

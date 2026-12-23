@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { playBgm, playSfx } from '../audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { announceAchievements } from '../ui/achievementToast';
 import { isSeen } from '../game/bookshelf';
 import { loadSave } from '../game/save';
 import { chapterTitle, CHAPTERS, isRouteId, ROUTES, type RouteId } from '../story/routes';
@@ -106,6 +107,7 @@ export class ChapterEndScene extends Phaser.Scene {
       sfx: 'ui.back',
     });
     this.cameras.main.fadeIn(600, 0, 0, 0);
+    this.time.delayedCall(900, () => announceAchievements(this));
   }
 
   /** 오른쪽 「이 장의 흔적」: 숫자 없이 방향만. 차일은 장갑 문양이 쌓인 쪽 빛깔로 */

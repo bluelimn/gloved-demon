@@ -11,7 +11,9 @@ import { backdropPlaceholder } from '../ui/placeholder';
 import { addText } from '../ui/text';
 import { fitCamera } from '../viewport';
 import { introPanel, resultPanel } from './minigameUi';
-import { returnToStory, type SubFrom } from './sub';
+import { announceAchievements } from '../ui/achievementToast';
+import { recordMinigame } from '../game/bookshelf';
+import { offStory, quitSub, returnToStory, type SubFrom } from './sub';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
@@ -162,6 +164,8 @@ export class QuotaScene extends Phaser.Scene {
 
   private finish(): void {
     const r = this.game2.result;
+    recordMinigame('MG01', r);
+    announceAchievements(this);
     const g = this.game2.history;
     const count = (k: QuotaJudge['kind']) => g.filter((x) => x.kind === k).length;
     resultPanel(
@@ -196,7 +200,7 @@ export class QuotaScene extends Phaser.Scene {
     );
     const buttons: Array<[string, () => void]> = [['다시 파기', restart()]];
     if (losses >= 2 && getOptions().difficulty !== 'story') buttons.push(['「이야기」 난이도로 다시', restart(() => setOptions({ difficulty: 'story' }))]);
-    if (this.launch.from === 'practice') buttons.push(['그만두기', () => this.scene.start('Title')]);
+    if (offStory(this.launch.from)) buttons.push(['그만두기', () => quitSub(this, this.launch.from)]);
     buttons.forEach(([label, tap], i) => {
       const x = W / 2 + (i - (buttons.length - 1) / 2) * 250;
       root.add(addButton(this, x, H / 2 + 100, label, tap, { width: 230, height: 60, highlight: i === 0 }));

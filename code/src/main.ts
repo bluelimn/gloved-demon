@@ -22,6 +22,7 @@ import { InterludeScene } from './scenes/InterludeScene';
 import { CouncilScene } from './scenes/CouncilScene';
 import { LiftScene } from './scenes/LiftScene';
 import { QuotaScene } from './scenes/QuotaScene';
+import { ReplayScene } from './scenes/ReplayScene';
 import { NameWallScene } from './scenes/NameWallScene';
 import { SlotScene } from './scenes/SlotScene';
 import { StoryScene } from './scenes/StoryScene';
@@ -84,6 +85,7 @@ async function start(): Promise<void> {
       EndingScene,
       FlowScene,
       CollectionScene,
+      ReplayScene,
       ArtCheckScene,
     ],
   });
