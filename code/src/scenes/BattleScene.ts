@@ -215,6 +215,8 @@ export class BattleScene extends Phaser.Scene {
   private alive = false;
   /** 큰 판: 판 층(깊이 1.5 이상, 정보판 · 창 제외)만 비추는 카메라. 작은 판에서는 없다 */
   private boardCam: Phaser.Cameras.Scene2D.Camera | null = null;
+  /** 큰 판: 판 카메라보다 나중에 그려 창 · 알림(깊이 30 이상)을 판 위에 얹는 카메라. 화면 카메라와 같은 자리 · 확대 */
+  private topCam: Phaser.Cameras.Scene2D.Camera | null = null;
   /** 판 카메라의 확대(1 = BIG_TILE 칸) · 보고 있는 가운데(세계 좌표) · 판 크기 */
   private boardScale = 1;
   private boardFocus = { x: 0, y: 0 };
@@ -250,6 +252,7 @@ export class BattleScene extends Phaser.Scene {
     this.held = new Map();
     this.holdDanger = false;
     this.boardCam = null;
+    this.topCam = null;
     this.boardScale = 1;
     this.uiObjs = new WeakSet();
     this.dragged = false;
@@ -341,6 +344,7 @@ export class BattleScene extends Phaser.Scene {
 
   private setupBoardCam(bw: number, bh: number): void {
     this.boardCam = this.cameras.add(0, 0, 1, 1, false, 'board');
+    this.topCam = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, 'top');
     this.boardSize = { w: bw, h: bh };
     this.boardScale = 1;
     // 처음에는 아군 쪽을 본다
@@ -383,20 +387,25 @@ export class BattleScene extends Phaser.Scene {
     cam.centerOn(this.boardFocus.x, this.boardFocus.y);
   }
 
-  /** 판 층(말 · 칸 · 판 위 효과)은 판 카메라만, 바탕 · 정보판 · 단추 줄 · 창 · 자막은 화면 카메라만 비춘다 */
+  /**
+   * 판 층(말 · 칸 · 판 위 효과)은 판 카메라만, 바탕 · 정보판 · 단추 줄 · 자막은 화면 카메라만,
+   * 결과 · 메뉴 · 도움말 · 필살기 창과 알림(깊이 30 이상)은 맨 위 카메라만 비춘다.
+   * 카메라는 화면 → 판 → 맨 위 순서로 그려져, 창이 떠도 판을 감추지 않고 그 위에 얹는다.
+   */
   private assignLayers(): void {
     const board = this.boardCam;
-    if (!board) return;
+    const top = this.topCam;
+    if (!board || !top) return;
     const main = this.cameras.main;
-    let overlay = false;
+    top.setViewport(main.x, main.y, main.width, main.height);
+    top.setZoom(main.zoom);
+    top.setScroll(main.scrollX, main.scrollY);
     for (const o of this.children.list) {
       const d = (o as unknown as { depth: number }).depth;
-      const ui = d < 1.5 || d === 9 || d === 10 || d >= 30 || this.uiObjs.has(o);
-      o.cameraFilter = ui ? board.id : main.id;
-      if (d >= 30 && (o as unknown as { visible: boolean }).visible) overlay = true;
+      if (d >= 30) o.cameraFilter = board.id | main.id;
+      else if (d < 1.5 || d === 9 || d === 10 || this.uiObjs.has(o)) o.cameraFilter = board.id | top.id;
+      else o.cameraFilter = main.id | top.id;
     }
-    // 판 카메라는 화면 카메라보다 나중에 그려진다 — 결과 · 메뉴 · 도움말 · 필살기 창이 떠 있는 동안은 판을 감춰 창이 판 밑에 깔리지 않게
-    board.setVisible(!overlay);
   }
 
   /** 판 위에 놓지만 판과 함께 움직이지 않는 것(자막 · 띠)으로 표시한다 */
@@ -509,6 +518,7 @@ export class BattleScene extends Phaser.Scene {
   private async open(): Promise<void> {
     this.cameras.main.fadeIn(400, 0, 0, 0);
     this.boardCam?.fadeIn(400, 0, 0, 0);
+    this.topCam?.fadeIn(400, 0, 0, 0);
     this.holdEnemy(this.battle.opening);
     this.sync();
     await this.playEnemy(this.battle.opening, false);
@@ -825,6 +835,7 @@ export class BattleScene extends Phaser.Scene {
   private addDangerNumbers(): void {
     const s = this.battle.s;
     const hidden = this.intentsHidden();
+    const sums = new Map<string, { p: Pos; dmg: number; n: number }>();
     for (const i of s.intents) {
       const e = s.units.find((u) => u.id === i.by);
       if (!e || e.gone) continue;
@@ -835,10 +846,19 @@ export class BattleScene extends Phaser.Scene {
       }
       if (e.down || e.bound > 0) continue;
       for (const p of i.tiles) {
-        const x = this.ox + (p.x + 1) * this.tw - 6;
-        const y = this.oy + p.y * this.th + 4;
-        this.preview.add(addText(this, x, y, `${i.dmg}`, { size: 'tiny', bold: true, color: '#ffd0c4', originX: 1 }));
+        const k = `${p.x},${p.y}`;
+        const t = sums.get(k);
+        if (t) {
+          t.dmg += i.dmg;
+          t.n += 1;
+        } else sums.set(k, { p, dmg: i.dmg, n: 1 });
       }
+    }
+    // 같은 칸을 여럿이 노리면 피해를 합쳐 하나로(겹쳐 찍으면 숫자 하나로 읽힌다)
+    for (const { p, dmg, n } of sums.values()) {
+      const x = this.ox + (p.x + 1) * this.tw - 6;
+      const y = this.oy + p.y * this.th + 4;
+      this.preview.add(addText(this, x, y, `${dmg}`, { size: n > 1 ? 'small' : 'tiny', bold: true, color: n > 1 ? '#ff8f7a' : '#ffd0c4', originX: 1 }));
     }
     if (s.nextEvent) {
       for (const p of s.nextEvent.tiles) {
@@ -1656,6 +1676,7 @@ export class BattleScene extends Phaser.Scene {
     if (!fxOn()) return;
     this.cameras.main.shake(ms, power);
     this.boardCam?.shake(ms, power);
+    this.topCam?.shake(ms, power);
   }
 
   /** 흙먼지(부딪힘 · 떨어짐 · 쓰러짐) */
@@ -2260,6 +2281,7 @@ export class BattleScene extends Phaser.Scene {
     if (!this.alive) return;
     this.alive = false;
     this.boardCam?.fadeOut(300, 0, 0, 0);
+    this.topCam?.fadeOut(300, 0, 0, 0);
     returnToStory(this, this.launch.from, outcome);
   }
 

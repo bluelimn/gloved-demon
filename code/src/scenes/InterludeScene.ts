@@ -194,11 +194,19 @@ export class InterludeScene extends Phaser.Scene {
     box.on('pointerup', () => this.toggle(a));
     l.add(box);
     this.icon(l, a, x + 40, y + CARD.h / 2, 56);
-    l.add(addText(this, x + 78, y + 8, a.name, { size: 'small', bold: true, color: placed ? COLORS.quote : COLORS.text }));
-    l.add(addText(this, x + 78, y + 34, a.desc, { size: 'tiny', color: COLORS.silver, wrap: CARD.w - 88, lineSpacing: 0 }));
+    const title = addText(this, x + 78, y + 8, a.name, { size: 'small', bold: true, color: placed ? COLORS.quote : COLORS.text });
+    l.add(title);
     const slot = placed ? this.def.slots[at] : null;
-    const tag = slot ? `✓ ${this.dayName(slot.day)} ${this.whenName(slot.when)}` : a.gain;
-    l.add(addText(this, x + CARD.w - 8, y + 10, tag, { size: 'tiny', color: slot ? COLORS.good : '#c9a870', originX: 1 }));
+    // 고른 칸은 날만 적는다(낮 · 저녁은 위 구역 제목이 이미 말한다)
+    const tag = addText(this, x + CARD.w - 8, y + 10, slot ? `✓ ${this.dayName(slot.day)}` : a.gain, { size: 'tiny', color: slot ? COLORS.good : '#c9a870', originX: 1 });
+    // 제목 오른쪽에 자리가 모자라면 제목 아래 줄로 내리고 설명도 그만큼 내린다
+    const below = tag.x - tag.displayWidth < title.x + title.displayWidth + 10;
+    if (below) {
+      title.setY(y + 5);
+      tag.setOrigin(0, 0).setPosition(x + 78, y + 30);
+    }
+    l.add(tag);
+    l.add(addText(this, x + 78, y + (below ? 49 : 34), a.desc, { size: 'tiny', color: COLORS.silver, wrap: CARD.w - 88, lineSpacing: 0 }));
   }
 
   private toggle(a: InterludeActivity): void {
