@@ -4,6 +4,11 @@
     "total": 56
   },
   "images": {
+    "bg.cart_road": {
+      "file": "bg/bg.cart_road.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.dorenhatten": {
       "file": "bg/bg.dorenhatten.webp",
       "w": 1536,
@@ -29,8 +34,18 @@
       "w": 1536,
       "h": 922
     },
+    "bg.old_temple": {
+      "file": "bg/bg.old_temple.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.orc_forest": {
       "file": "bg/bg.orc_forest.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.ore_pit": {
+      "file": "bg/bg.ore_pit.webp",
       "w": 1536,
       "h": 922
     },
@@ -59,8 +74,18 @@
       "w": 1536,
       "h": 922
     },
+    "bg.zaflan_city": {
+      "file": "bg/bg.zaflan_city.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.zaflan_far": {
       "file": "bg/bg.zaflan_far.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.zaflan_plaza": {
+      "file": "bg/bg.zaflan_plaza.webp",
       "w": 1536,
       "h": 922
     },
@@ -389,6 +414,21 @@
       "w": 1536,
       "h": 922
     },
+    "cg.h04": {
+      "file": "cg/cg.h04.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.h04b": {
+      "file": "cg/cg.h04b.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.h04c": {
+      "file": "cg/cg.h04c.webp",
+      "w": 1536,
+      "h": 922
+    },
     "cg.maou_p1": {
       "file": "cg/cg.maou_p1.webp",
       "w": 1536,
@@ -414,8 +454,48 @@
       "w": 1536,
       "h": 922
     },
+    "icon.act_alley": {
+      "file": "icon/icon.act_alley.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.act_clues": {
+      "file": "icon/icon.act_clues.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.act_drill": {
+      "file": "icon/icon.act_drill.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.act_forge": {
+      "file": "icon/icon.act_forge.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.act_help": {
+      "file": "icon/icon.act_help.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.act_listen": {
+      "file": "icon/icon.act_listen.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.act_market": {
+      "file": "icon/icon.act_market.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.bait": {
       "file": "icon/icon.bait.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.barracks": {
+      "file": "icon/icon.barracks.webp",
       "w": 160,
       "h": 160
     },
@@ -429,13 +509,78 @@
       "w": 160,
       "h": 160
     },
+    "icon.crest_belluen": {
+      "file": "icon/icon.crest_belluen.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.crest_karso": {
+      "file": "icon/icon.crest_karso.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.crest_sanctuary": {
+      "file": "icon/icon.crest_sanctuary.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.crest_zaflan": {
+      "file": "icon/icon.crest_zaflan.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.crush": {
       "file": "icon/icon.crush.webp",
       "w": 160,
       "h": 160
     },
+    "icon.day": {
+      "file": "icon/icon.day.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.ditch": {
       "file": "icon/icon.ditch.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_canal": {
+      "file": "icon/icon.il_canal.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_crowbar": {
+      "file": "icon/icon.il_crowbar.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_hood": {
+      "file": "icon/icon.il_hood.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_poster": {
+      "file": "icon/icon.il_poster.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_ring": {
+      "file": "icon/icon.il_ring.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_stars": {
+      "file": "icon/icon.il_stars.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_whetstone": {
+      "file": "icon/icon.il_whetstone.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.level": {
+      "file": "icon/icon.level.webp",
       "w": 160,
       "h": 160
     },
@@ -459,6 +604,11 @@
       "w": 160,
       "h": 160
     },
+    "icon.night": {
+      "file": "icon/icon.night.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.pickaxe": {
       "file": "icon/icon.pickaxe.webp",
       "w": 160,
@@ -469,6 +619,66 @@
       "w": 160,
       "h": 160
     },
+    "icon.rep": {
+      "file": "icon/icon.rep.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_appraise": {
+      "file": "icon/icon.sk_appraise.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_blade": {
+      "file": "icon/icon.sk_blade.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_combo": {
+      "file": "icon/icon.sk_combo.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_firstaid": {
+      "file": "icon/icon.sk_firstaid.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_honed": {
+      "file": "icon/icon.sk_honed.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_locked": {
+      "file": "icon/icon.sk_locked.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_ring": {
+      "file": "icon/icon.sk_ring.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_sluice": {
+      "file": "icon/icon.sk_sluice.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_taunt": {
+      "file": "icon/icon.sk_taunt.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_trap": {
+      "file": "icon/icon.sk_trap.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_unknown": {
+      "file": "icon/icon.sk_unknown.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.stakes": {
       "file": "icon/icon.stakes.webp",
       "w": 160,
@@ -476,6 +686,11 @@
     },
     "icon.throw": {
       "file": "icon/icon.throw.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.token": {
+      "file": "icon/icon.token.webp",
       "w": 160,
       "h": 160
     },
@@ -521,6 +736,11 @@
     },
     "portrait.arthur.shaken": {
       "file": "portrait/portrait.arthur.shaken.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.bernhard.base": {
+      "file": "portrait/portrait.bernhard.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -589,6 +809,16 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.escort.base": {
+      "file": "portrait/portrait.escort.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.gr.base": {
+      "file": "portrait/portrait.gr.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.hero_captain.base": {
       "file": "portrait/portrait.hero_captain.base.webp",
       "w": 800,
@@ -629,6 +859,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.hess.cough": {
+      "file": "portrait/portrait.hess.cough.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.innkeeper.base": {
       "file": "portrait/portrait.innkeeper.base.webp",
       "w": 800,
@@ -636,6 +871,11 @@
     },
     "portrait.kardan.base": {
       "file": "portrait/portrait.kardan.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.kardan.chained": {
+      "file": "portrait/portrait.kardan.chained.webp",
       "w": 800,
       "h": 1200
     },
@@ -754,8 +994,18 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.smith_old.base": {
+      "file": "portrait/portrait.smith_old.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.soen.base": {
       "file": "portrait/portrait.soen.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.soen.fade": {
+      "file": "portrait/portrait.soen.fade.webp",
       "w": 800,
       "h": 1200
     },
@@ -781,6 +1031,11 @@
     },
     "portrait.valen_elder.base": {
       "file": "portrait/portrait.valen_elder.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.yan.base": {
+      "file": "portrait/portrait.yan.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -974,6 +1229,11 @@
       "w": 256,
       "h": 256
     },
+    "token.bernhard": {
+      "file": "token/token.bernhard.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.chail": {
       "file": "token/token.chail.webp",
       "w": 256,
@@ -1001,6 +1261,16 @@
     },
     "token.elder_war": {
       "file": "token/token.elder_war.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.escort": {
+      "file": "token/token.escort.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.gr": {
+      "file": "token/token.gr.webp",
       "w": 256,
       "h": 256
     },
@@ -1129,6 +1399,11 @@
       "w": 256,
       "h": 256
     },
+    "token.smith_old": {
+      "file": "token/token.smith_old.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.soen": {
       "file": "token/token.soen.webp",
       "w": 256,
@@ -1146,6 +1421,11 @@
     },
     "token.valen_elder": {
       "file": "token/token.valen_elder.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.yan": {
+      "file": "token/token.yan.webp",
       "w": 256,
       "h": 256
     },
@@ -1189,6 +1469,11 @@
       "w": 256,
       "h": 256
     },
+    "ui.barracks_board": {
+      "file": "map/ui.barracks_board.webp",
+      "w": 1536,
+      "h": 1024
+    },
     "ui.frame_button": {
       "file": "ui/ui.frame_button.webp",
       "w": 712,
@@ -1213,6 +1498,11 @@
       "file": "ui/ui.glove_crest.webp",
       "w": 512,
       "h": 512
+    },
+    "ui.interlude_board": {
+      "file": "map/ui.interlude_board.webp",
+      "w": 1536,
+      "h": 1024
     },
     "ui.parchment": {
       "file": "map/ui.parchment.webp",

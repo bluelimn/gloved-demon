@@ -234,9 +234,10 @@
   "map.d02": { "kind": "map", "art": "map.d02" },
   "map.mg03_street": { "kind": "map", "art": "map.mg03_street" },
   "ui.parchment": { "kind": "map", "art": "ui.parchment" },
-  "ui.barracks_board": { "kind": "map", "art": "ui.barracks_board" },
+  "ui.barracks_board": { "kind": "map", "art": "ui.barracks_board", "cutout": true },
   "ui.set_crests": {
     "kind": "sheet",
+    "solid": true,
     "art": "ui.set_crests",
     "grid": [2, 2],
     "size": 160,
@@ -244,14 +245,16 @@
   },
   "ui.set_skills": {
     "kind": "sheet",
+    "solid": true,
     "art": "ui.set_skills",
     "grid": [3, 3],
     "size": 160,
     "keys": ["icon.sk_blade", "icon.sk_combo", "icon.sk_taunt", "icon.sk_honed", "icon.sk_trap", "icon.sk_firstaid", "icon.sk_appraise", "icon.sk_locked", "icon.sk_unknown"]
   },
-  "ui.interlude_board": { "kind": "map", "art": "ui.interlude_board" },
+  "ui.interlude_board": { "kind": "map", "art": "ui.interlude_board", "cutout": true },
   "ui.set_interlude": {
     "kind": "sheet",
+    "solid": true,
     "art": "ui.set_interlude",
     "grid": [3, 3],
     "size": 160,
@@ -259,6 +262,7 @@
   },
   "ui.set_hero": {
     "kind": "sheet",
+    "solid": true,
     "art": "ui.set_hero",
     "grid": [2, 2],
     "size": 160,
@@ -354,6 +358,7 @@
   },
   "ui.set_interlude2": {
     "kind": "sheet",
+    "solid": true,
     "art": "ui.set_interlude2",
     "grid": [3, 3],
     "size": 160,
@@ -361,6 +366,7 @@
   },
   "ui.set_m5skills": {
     "kind": "sheet",
+    "solid": true,
     "art": "ui.set_m5skills",
     "grid": [3, 3],
     "size": 160,
@@ -452,6 +458,7 @@
   },
   "ui.set_m6": {
     "kind": "sheet",
+    "solid": true,
     "art": "ui.set_m6",
     "grid": [3, 3],
     "size": 160,
@@ -690,6 +697,7 @@
   },
   "ui.set_m7spell": {
     "kind": "sheet",
+    "solid": true,
     "art": "ui.set_m7spell",
     "grid": [3, 3],
     "size": 160,
@@ -697,6 +705,7 @@
   },
   "ui.set_council": {
     "kind": "sheet",
+    "solid": true,
     "art": "ui.set_council",
     "grid": [3, 3],
     "size": 160,
@@ -757,6 +766,7 @@
   },
   "ui.set_m8": {
     "kind": "sheet",
+    "solid": true,
     "art": "ui.set_m8",
     "grid": [4, 3],
     "size": 160,

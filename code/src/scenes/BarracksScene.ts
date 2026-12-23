@@ -237,14 +237,23 @@ export class BarracksScene extends Phaser.Scene {
     b.removeAll(true);
     const colW = BOARD.w / 3;
     const tierY = [BOARD.y + 170, BOARD.y + 316, BOARD.y + 436];
+    const art = this.textures.exists('ui.barracks_board');
+    const CREST = 48;
     NATION_ORDER.forEach((n, i) => {
       const def = NATIONS[n];
       const cx = BOARD.x + colW * i + colW / 2;
       const open = this.h.rep[n] >= 1;
-      this.crest(b, n, cx - 70, BOARD.y + 50, 48);
-      b.add(addText(this, cx - 38, BOARD.y + 26, `${def.name} 「${def.branch}」`, { size: 'small', bold: true, color: def.color }));
-      b.add(addText(this, cx - 38, BOARD.y + 56, open ? def.crest : '평판 1부터 열린다', { size: 'tiny', color: open ? COLORS.silver : COLORS.bad }));
-      if (i > 0) b.add(this.add.rectangle(BOARD.x + colW * i, BOARD.y + 20, 1, BOARD.h - 40, COLORS.border, 0.6).setOrigin(0.5, 0));
+      // 게시판 그림의 두꺼운 윗테 · 장식 위에서도 읽히게 어두운 이름판을 깐다
+      if (art) b.add(this.add.rectangle(cx, BOARD.y + 51, colW - 48, 60, 0x0d0b09, 0.78).setStrokeStyle(1, COLORS.border, 0.7));
+      const title = addText(this, 0, BOARD.y + 26, `${def.name} 「${def.branch}」`, { size: 'small', bold: true, color: def.color });
+      const sub = addText(this, 0, BOARD.y + 56, open ? def.crest : '평판 1부터 열린다', { size: 'tiny', color: open ? COLORS.silver : COLORS.bad });
+      // 방패 + 글자를 한 덩어리로 칸 가운데에
+      const left = cx - (CREST + 10 + Math.max(title.displayWidth, sub.displayWidth)) / 2;
+      this.crest(b, n, left + CREST / 2, BOARD.y + 50, CREST);
+      title.setX(left + CREST + 10);
+      sub.setX(left + CREST + 10);
+      b.add([title, sub]);
+      if (i > 0 && !art) b.add(this.add.rectangle(BOARD.x + colW * i, BOARD.y + 20, 1, BOARD.h - 40, COLORS.border, 0.6).setOrigin(0.5, 0));
 
       const g = this.add.graphics();
       b.add(g);

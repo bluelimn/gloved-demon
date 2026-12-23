@@ -243,6 +243,38 @@ def remove_flat_background(img: Image.Image, props: bool = False) -> Image.Image
     return out
 
 
+def fill_enclosed(img: Image.Image) -> Image.Image:
+    """
+    바탕을 지운 뒤, 바깥(그림 가장자리)과 이어지지 않은 안쪽 투명 구멍을 다시 메운다.
+    메달 아이콘 · 게시판처럼 속이 꽉 찬 그림에서 밝은 하이라이트(해 · 별빛 · 금속 광택)가 바탕으로 지워진 것을 되돌린다.
+    """
+    a = np.asarray(img.getchannel("A"))
+    clear = a < 128
+    reached = np.zeros_like(clear)
+    reached[0, :] = clear[0, :]
+    reached[-1, :] = clear[-1, :]
+    reached[:, 0] = clear[:, 0]
+    reached[:, -1] = clear[:, -1]
+    while True:
+        grown = reached.copy()
+        grown[1:, :] |= reached[:-1, :]
+        grown[:-1, :] |= reached[1:, :]
+        grown[:, 1:] |= reached[:, :-1]
+        grown[:, :-1] |= reached[:, 1:]
+        grown &= clear
+        if (grown == reached).all():
+            break
+        reached = grown
+    holes = clear & ~reached
+    if not holes.any():
+        return img
+    # 구멍 둘레의 반투명 테(흐림)까지 함께 메운다
+    fill = np.asarray(Image.fromarray((holes * 255).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(5))) > 0
+    out = img.copy()
+    out.putalpha(Image.fromarray(np.where(fill, 255, a).astype(np.uint8), "L"))
+    return out
+
+
 def fit_center(img: Image.Image, size: tuple[int, int], anchor_bottom: bool = False, pad: float = 0.04) -> Image.Image:
     """투명한 테두리를 잘라 내고 size 안에 비율을 지켜 넣는다(가운데, 또는 아래 가운데)."""
     bbox = img.getchannel("A").point(lambda v: 255 if v > 30 else 0).getbbox()
@@ -306,11 +338,14 @@ def split_sheet(src: Path, spec: dict, name: str) -> list[tuple[str, Image.Image
     묶음 그림을 칸대로 잘라 (키, 그림) 목록으로. as = portrait 이면 초상화 규격(아래 가운데 정렬).
     칸 경계에 그림이 걸쳐 있으면(잘렸을 수 있음) 경고하고, 칸 가장자리의 작은 조각은 지운다. boxes 로 칸 대신 네모를 줄 수 있다.
     화면 그림: opaque = 바탕을 지우지 않고 칸을 inset 만큼 안쪽으로 잘라 size×size(전투판 바닥),
-    trim = 그림 둘레에 맞춰 잘라 비율을 지킴(늘려 쓰는 틀), size = 정사각 칸 크기(기본 256).
+    trim = 그림 둘레에 맞춰 잘라 비율을 지킴(늘려 쓰는 틀), size = 정사각 칸 크기(기본 256),
+    solid = 바탕을 지운 뒤 안쪽 구멍을 다시 메움(메달 아이콘처럼 속이 꽉 찬 그림).
     """
     opaque = bool(spec.get("opaque"))
     raw = Image.open(src)
     sheet = raw.convert("RGBA") if opaque else remove_flat_background(raw, props=spec.get("as") != "portrait")
+    if spec.get("solid"):
+        sheet = fill_enclosed(sheet)
     cols, rows = spec["grid"]
     cw, ch = sheet.width / cols, sheet.height / rows
     boxes: dict = spec.get("boxes", {})
@@ -675,7 +710,8 @@ def main() -> int:
         if kind in ("cg", "bg"):
             out = make_scene(src, dest, WEBP_Q[kind], frame=bool(spec.get("frame")), focus=spec.get("focus"))
         elif kind == "map":
-            out = raw.convert("RGB")
+            # cutout = 둘레의 밝은 단색 바탕을 지운다(게시판처럼 판 모양이 네모가 아닌 그림)
+            out = fill_enclosed(remove_flat_background(raw)) if spec.get("cutout") else raw.convert("RGB")
             if out.width > MAP_MAX_W:
                 out = out.resize((MAP_MAX_W, round(out.height * MAP_MAX_W / out.width)), Image.LANCZOS)
             save_webp(out, dest, WEBP_Q["map"])

@@ -1,4 +1,9 @@
 {
+  "bg.cart_road": {
+    "file": "bg.cart_road.png",
+    "sha": "1e88ce3c429138a9",
+    "since": "2026-12-23"
+  },
   "bg.dorenhatten": {
     "file": "bg.dorenhatten.png",
     "sha": "846766c9292f1c83",
@@ -24,10 +29,20 @@
     "sha": "a251208b1be5622a",
     "since": "2026-12-17"
   },
+  "bg.old_temple": {
+    "file": "bg.old_temple.png",
+    "sha": "f5947a07c76c0d05",
+    "since": "2026-12-23"
+  },
   "bg.orc_forest": {
     "file": "bg.orc_forest.png",
     "sha": "d12eeec85d0ed00d",
     "since": "2026-12-17"
+  },
+  "bg.ore_pit": {
+    "file": "bg.ore_pit.png",
+    "sha": "b6a3b61796603ba7",
+    "since": "2026-12-23"
   },
   "bg.quarry": {
     "file": "bg.quarry.png",
@@ -54,10 +69,20 @@
     "sha": "6ae1b7e924291bfe",
     "since": "2026-12-17"
   },
+  "bg.zaflan_city": {
+    "file": "bg.zaflan_city.png",
+    "sha": "8930bdd1ce9bd9e0",
+    "since": "2026-12-23"
+  },
   "bg.zaflan_far": {
     "file": "bg.zaflan_far.png",
     "sha": "18f734a5d0853fab",
     "since": "2026-12-19"
+  },
+  "bg.zaflan_plaza": {
+    "file": "bg.zaflan_plaza.png",
+    "sha": "f6566ad791140b12",
+    "since": "2026-12-23"
   },
   "cg.arthur_p1": {
     "file": "cg.arthur_p1.png",
@@ -143,6 +168,21 @@
     "file": "cg.h03.png",
     "sha": "c5313b95b376681a",
     "since": "2026-12-20"
+  },
+  "cg.h04": {
+    "file": "cg.h04.png",
+    "sha": "760b396eea226543",
+    "since": "2026-12-23"
+  },
+  "cg.h04b": {
+    "file": "cg.h04b.png",
+    "sha": "36e124f03eb47e2e",
+    "since": "2026-12-23"
+  },
+  "cg.h04c": {
+    "file": "cg.h04c.png",
+    "sha": "bbf65d88ac970c8c",
+    "since": "2026-12-23"
   },
   "cg.maou_p1": {
     "file": "cg.maou_p1.png",
@@ -264,6 +304,11 @@
     "sha": "cec52df7186e324e",
     "since": "2026-12-11"
   },
+  "portrait.gr.base": {
+    "file": "portrait.gr.base.png",
+    "sha": "b2cae12a4253c3ad",
+    "since": "2026-12-23"
+  },
   "portrait.hero_captain.base": {
     "file": "portrait.hero_captain.base.png",
     "sha": "05e1ab5a7fcf1393",
@@ -274,10 +319,20 @@
     "sha": "cf1c4497dde18952",
     "since": "2026-12-19"
   },
+  "portrait.hess.cough": {
+    "file": "portrait.hess.cough.png",
+    "sha": "72a1a686c5ffaeee",
+    "since": "2026-12-23"
+  },
   "portrait.kardan.base": {
     "file": "portrait.kardan.base.png",
     "sha": "db77d2f4c6baaa02",
     "since": "2026-12-11"
+  },
+  "portrait.kardan.chained": {
+    "file": "portrait.kardan.chained.png",
+    "sha": "27936cce418c1aea",
+    "since": "2026-12-23"
   },
   "portrait.linden_father.base": {
     "file": "portrait.linden_father.base.png",
@@ -379,10 +434,20 @@
     "sha": "c2a81debe10c9c37",
     "since": "2026-12-17"
   },
+  "portrait.set_zaflan": {
+    "file": "portrait.set_zaflan.png",
+    "sha": "a854e6581fed0455",
+    "since": "2026-12-23"
+  },
   "portrait.soen.base": {
     "file": "portrait.soen.base.png",
     "sha": "432e63fdb551af74",
     "since": "2026-12-11"
+  },
+  "portrait.soen.fade": {
+    "file": "portrait.soen.fade.png",
+    "sha": "a09783d8879b3a5b",
+    "since": "2026-12-23"
   },
   "portrait.soen.sad": {
     "file": "portrait.soen.sad.png",
@@ -444,6 +509,11 @@
     "sha": "b802c39120e5c613",
     "since": "2026-12-17"
   },
+  "ref.gr": {
+    "file": "ref.gr.png",
+    "sha": "7acd100e48710246",
+    "since": "2026-12-23"
+  },
   "ref.hess_odel": {
     "file": "ref.hess_odel.png",
     "sha": "54583903db8844a2",
@@ -479,25 +549,60 @@
     "sha": "fe9011793e70c140",
     "since": "2026-12-12"
   },
+  "ui.barracks_board": {
+    "file": "ui.barracks_board.png",
+    "sha": "4f8ee2305c0db0da",
+    "since": "2026-12-23"
+  },
   "ui.glove_crest": {
     "file": "ui.glove_crest.png",
     "sha": "a122968f51e2d3ff",
     "since": "2026-12-17"
+  },
+  "ui.interlude_board": {
+    "file": "ui.interlude_board.png",
+    "sha": "3f107d0e70508fdf",
+    "since": "2026-12-23"
   },
   "ui.parchment": {
     "file": "ui.parchment.png",
     "sha": "0042c0705b1591e5",
     "since": "2026-12-13"
   },
+  "ui.set_crests": {
+    "file": "ui.set_crests.png",
+    "sha": "20e4f9ac530cc579",
+    "since": "2026-12-23"
+  },
   "ui.set_frames": {
     "file": "ui.set_frames.png",
     "sha": "ec7877c9a0ccb538",
     "since": "2026-12-12"
   },
+  "ui.set_hero": {
+    "file": "ui.set_hero.png",
+    "sha": "23cd7b65dec53d42",
+    "since": "2026-12-23"
+  },
   "ui.set_icons": {
     "file": "ui.set_icons.png",
     "sha": "a1b0cbbc9f36026e",
     "since": "2026-12-12"
+  },
+  "ui.set_interlude": {
+    "file": "ui.set_interlude.png",
+    "sha": "d9da44c7193478e7",
+    "since": "2026-12-23"
+  },
+  "ui.set_interlude2": {
+    "file": "ui.set_interlude2.png",
+    "sha": "0473a548522d764e",
+    "since": "2026-12-23"
+  },
+  "ui.set_skills": {
+    "file": "ui.set_skills.png",
+    "sha": "19e59c2fb22fefa0",
+    "since": "2026-12-23"
   },
   "ui.stone_wall": {
     "file": "ui.stone_wall.png",
