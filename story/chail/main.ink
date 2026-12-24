@@ -250,6 +250,8 @@ VAR pried_bar = false
 VAR b10 = 0
 // 38장 장갑 이름: 0 = 그냥 장갑 · 1 = 지혜의 손 · 2 = 물길을 여는 손(결산에서 한 줄)
 VAR glove_name = 0
+// 38장 MG08 장부 읽기(38장 안에서만 읽는다)
+VAR mg_ledger = -1
 // 여정 지도 J40 · 사건 카드(묶음 east). 지도는 오갈 수 있으므로 노드마다 한 번만 보는 장면(v40_…)
 VAR j40 = "drain"
 VAR v40_edge = false
@@ -324,6 +326,9 @@ VAR v66_elf = false
 VAR v66_dwarf = false
 VAR v66_pool = false
 VAR asked66 = 0
+// 이름을 물은 무리(비트 합: 노인 1 · 오크 2 · 엘프 4 · 드워프 8) — 대본은 읽지 않고 MG06 수레 맞추기에 넘긴다 · MG06 결과(66장 안에서만 읽는다)
+VAR ask66 = 0
+VAR mg_cart = -1
 // 66장 장갑의 이름: 1 = 헤라클레스의 일손 · 2 = 그냥 일손 · 3 = 아직(결산에서 한 줄)
 VAR glove4 = 0
 // 4막 결산(act4/tally.ink): act4_gather · act4_pour · act4_count · act4_work
@@ -379,6 +384,9 @@ VAR c7 = 0
 VAR c7b = 0
 // 85장 테오를 제 발로 돌려보냈나
 VAR teo_back = false
+// 81장 MG07 이름 부르기(81장 안에서만 읽는다) · 97장 MG10 경계에 심는 숲(대본은 읽지 않는다 — 「그 뒤의 일」의 「세상」이 읽는다)
+VAR mg_names = -1
+VAR mg_forest = -1
 // 막간 I03 「밤새 심어 둔 것」(88장): 고른 할 일의 비트 합 → 전투에 넘기는 심어 둔 것
 VAR il_eve = 0
 VAR eve_sluice = 0

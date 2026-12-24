@@ -10,6 +10,7 @@ import { BootScene } from './scenes/BootScene';
 import { BattleScene } from './scenes/BattleScene';
 import { BellScene } from './scenes/BellScene';
 import { CampScene } from './scenes/CampScene';
+import { CartScene } from './scenes/CartScene';
 import { ChapterEndScene } from './scenes/ChapterEndScene';
 import { BarracksScene } from './scenes/BarracksScene';
 import { CollectionScene } from './scenes/CollectionScene';
@@ -17,10 +18,14 @@ import { DefenseScene } from './scenes/DefenseScene';
 import { EndingScene } from './scenes/EndingScene';
 import { AfterScene } from './scenes/AfterScene';
 import { FlowScene } from './scenes/FlowScene';
+import { ForestScene } from './scenes/ForestScene';
+import { GateScene } from './scenes/GateScene';
 import { JourneyScene } from './scenes/JourneyScene';
 import { InterludeScene } from './scenes/InterludeScene';
 import { CouncilScene } from './scenes/CouncilScene';
+import { LedgerScene } from './scenes/LedgerScene';
 import { LiftScene } from './scenes/LiftScene';
+import { NamesScene } from './scenes/NamesScene';
 import { QuotaScene } from './scenes/QuotaScene';
 import { ReplayScene } from './scenes/ReplayScene';
 import { NameWallScene } from './scenes/NameWallScene';
@@ -76,6 +81,11 @@ async function start(): Promise<void> {
       BellScene,
       CampScene,
       LiftScene,
+      CartScene,
+      LedgerScene,
+      NamesScene,
+      GateScene,
+      ForestScene,
       JourneyScene,
       BarracksScene,
       InterludeScene,

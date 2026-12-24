@@ -112,6 +112,9 @@ describe('다시 해 보기 · 업적', () => {
     const ids = REPLAY_GROUPS.flatMap((g) => g.entries.map((e) => e.id));
     expect(new Set(ids).size).toBe(ids.length);
     expect([...ids].sort()).toEqual([...Object.keys(BATTLES), ...Object.keys(DEFENSES), ...Object.keys(MINIGAME_SCENES)].sort());
+    const { MINIGAMES } = await import('../story/routes');
+    expect(Object.keys(MINIGAME_SCENES).sort()).toEqual(Object.keys(MINIGAMES).filter((id) => MINIGAMES[id].scene).sort());
+    for (const [id, scene] of Object.entries(MINIGAME_SCENES)) expect(scene, id).toBe(MINIGAMES[id].scene);
   });
 
   it('다시 할 때의 조건: 이야기 기록 위에 고른 변형을 얹고, 기록이 없으면 기본값', async () => {

@@ -106,7 +106,10 @@ function play(route: RouteId, shelf: Shelf, goal: (outcome: string) => boolean):
       case 'defense':
         return setTo(Object.keys(DEFENSES[id].results).map(Number));
       case 'minigame': {
-        const outs = b.args.slice(2).map((kv) => kv.split('='));
+        const outs = b.args
+          .slice(2)
+          .map((kv) => kv.split('='))
+          .filter(([k]) => !MINIGAMES[id]?.ins?.includes(k));
         return [2, 1, 0].map((x) => () => {
           if (varName) r.setVar(varName, x);
           for (const [k, v] of outs) r.setVar(v, MINIGAMES[id]?.outs?.[k]?.skip ?? 0);

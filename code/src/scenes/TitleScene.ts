@@ -229,6 +229,7 @@ export class TitleScene extends Phaser.Scene {
         `38장 · 수문 퍼즐전(막간에서 물길을 익혔나)  ${record('B10')}`,
         (['그냥', '물길'] as const).map((label, n): Go => [label, 'Battle', { id: 'B10', from: 'practice', extra: { skill: 1, sluice: n } }]),
       ],
+      ['MG08 「장부 읽기」', '38장 · 용사 5장 · 미니게임(틀린 줄 찾기)', (['차일', '루카'] as const).map((label, n): Go => [label, 'Ledger', { from: 'practice', extra: { book: n } }])],
       [`B11 「${BATTLES.B11.name}」`, `42장 · 붙잡고 꺾기  ${record('B11')}`, [['시작', 'Battle', { id: 'B11', from: 'practice', extra: { skill: 1 } }]]],
       [`B12 「${BATTLES.B12.name}」`, `44장 · 지붕 받침돌  ${record('B12')}`, [['시작', 'Battle', { id: 'B12', from: 'practice', extra: { skill: 1 } }]]],
       [`B13 「${BATTLES.B13.name}」`, `48장 · 큰 판 빼내기(짐수레)  ${record('B13')}`, [['시작', 'Battle', { id: 'B13', from: 'practice', extra: { skill: 1 } }]]],
@@ -243,6 +244,7 @@ export class TitleScene extends Phaser.Scene {
         `62장 · 보스전(심어 둔 일)  ${record('B17')}`,
         ([1, 2, 3] as const).map((n): Go => [`덫 ${n}`, 'Battle', { id: 'B17', from: 'practice', extra: { traps: n } }]),
       ],
+      ['MG06 「수레 맞추기」', '66장 · 미니게임(두드려 보고 여미기)', [['시작', 'Cart', { from: 'practice' }]]],
       [`B18 「${BATTLES.B18.name}」`, `만약 · 여울목 지키기(행렬 넷)  ${record('B18')}`, [['시작', 'Battle', { id: 'B18', from: 'practice' }]]],
       [`SM1 「${BATTLES.SM1.name}」`, `샘 외전 · 업고 돌아가기  ${record('SM1')}`, [['시작', 'Battle', { id: 'SM1', from: 'practice' }]]],
       [`DW1 「${BATTLES.DW1.name}」`, `드위크 외전 · 광맥 읽기  ${record('DW1')}`, [['시작', 'Battle', { id: 'DW1', from: 'practice' }]]],
@@ -264,7 +266,9 @@ export class TitleScene extends Phaser.Scene {
         (['모두', '마족만'] as const).map((label, n): Go => [label, 'Battle', { id: 'MB5', from: 'practice', extra: { demons: n } }]),
       ],
       [`MB6 「${BATTLES.MB6.name}」`, `마왕 5막 · 큰 판(외성 · 공성 망치)  ${record('MB6')}`, [['시작', 'Battle', { id: 'MB6', from: 'practice' }]]],
+      ['MG09 「결계 긋기」', '마왕 5막 · 미니게임(둘러 그어 셈하기)', [['시작', 'Gate', { from: 'practice' }]]],
       // 6막(M8): 차일 · 외전 둘 · 용사 · 마왕
+      ['MG07 「이름 부르기」', '81장 · 미니게임(이름과 얼굴)', [['시작', 'Names', { from: 'practice' }]]],
       [`B21 「${BATTLES.B21.name}」`, `85장 · 잠입(축 풀기)  ${record('B21')}`, [['시작', 'Battle', { id: 'B21', from: 'practice', extra: { skill: 1 } }]]],
       [`B22 「${BATTLES.B22.name}」`, `87장 · 돌파(수문과 물을 탄 빛)  ${record('B22')}`, [['시작', 'Battle', { id: 'B22', from: 'practice', extra: { skill: 1 } }]]],
       [
@@ -277,6 +281,7 @@ export class TitleScene extends Phaser.Scene {
         `91장 · 큰 판(실잡이의 보루)  ${record('B24')}`,
         (['도움 없이', '도움 다섯'] as const).map((label, n): Go => [label, 'Battle', { id: 'B24', from: 'practice', extra: { help: n ? 31 : 0, axle: n } }]),
       ],
+      ['MG10 「경계에 심는 숲」', '97장 · 미니게임(묘목 심기)', [['시작', 'Forest', { from: 'practice' }]]],
       [`BD1 「${BATTLES.BD1.name}」`, `발데릭 외전 · 목 지키기(수레의 천)  ${record('BD1')}`, [['시작', 'Battle', { id: 'BD1', from: 'practice' }]]],
       [`TE1 「${BATTLES.TE1.name}」`, `테오 외전 · 업어 나르기  ${record('TE1')}`, [['시작', 'Battle', { id: 'TE1', from: 'practice' }]]],
       [`H14 「${BATTLES.H14.name}」`, `용사 22장 · 신병을 대열 뒤로  ${record('H14')}`, [['시작', 'Battle', { id: 'H14', from: 'practice', extra: { lv: 7, sk: 0 } }]]],

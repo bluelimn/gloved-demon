@@ -63,6 +63,11 @@ export const ACHIEVEMENTS: Achievement[] = [
   minigame('MG03', '아무도 두고 오지 않는다'),
   minigame('MG05', '바퀴를 든 손'),
   minigame('MG04', '좋은 잠자리'),
+  minigame('MG06', '소리로 고른 조각'),
+  minigame('MG07', '부르면 돌아보는 이름'),
+  minigame('MG08', '장부를 읽는 눈'),
+  minigame('MG09', '셀 것만 센다'),
+  minigame('MG10', '벽 대신, 숲'),
   // 모음
   { id: 'names_all', title: '모든 이름', how: '이름 수첩을 모두 채운다', ...count(NAMES.length, (s) => NAMES.filter((n) => s.names.includes(n.id)).length) },
   { id: 'lore_all', title: '사전을 덮다', how: '장마다 열리는 사전 항목을 모두 연다', ...count(chapterLore.length, (s) => chapterLore.filter((l) => s.cleared.includes(l.chapter ?? '')).length) },

@@ -20,7 +20,7 @@ const ROW = 74;
 const DEPTH = { content: 0, cover: 5, chrome: 6 };
 const FIGHTS = Object.keys(BATTLES).length + Object.keys(DEFENSES).length;
 /** 미니게임이 이야기의 어디쯤인지 */
-const MINIGAME_PLACE: Record<string, string> = { MG01: '1장 · 저장고 길의 도랑', MG03: '3장 · 불타는 밤의 골목', MG05: '15장 · 도랑에 빠진 수레', MG04: '17장 · 숲길의 야영지' };
+const MINIGAME_PLACE: Record<string, string> = { MG01: '1장 · 저장고 길의 도랑', MG03: '3장 · 불타는 밤의 골목', MG05: '15장 · 도랑에 빠진 수레', MG04: '17장 · 숲길의 야영지', MG06: '66장 · 물웅덩이의 수레', MG08: '38장 · 젖은 장부 / 용사 5장 · 서기실', MG07: '81장 · 피란 행렬', MG09: '마왕 5막 · 외성 문 앞', MG10: '97장 · 옛 전선의 벌판' };
 
 /** 「다시 해 보기」를 연 곳(끝나면 그리로) · 보던 자리 */
 let back: { scene: string; data?: object } = { scene: 'Title' };
@@ -100,7 +100,7 @@ export class ReplayScene extends Phaser.Scene {
 
     const go = (extra?: Record<string, number>) => () => {
       if (!tap()) return;
-      this.scene.start(e.scene, { id: e.id, from: 'replay', ...(isGame ? {} : { extra }) });
+      this.scene.start(e.scene, { id: e.id, from: 'replay', extra });
     };
     const recorded = rec?.extra;
     const buttons = e.variants?.length

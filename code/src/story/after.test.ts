@@ -55,6 +55,15 @@ describe('「그 뒤의 일」 · 「걸어온 길」(결말.md 4 · 5절)', () 
     expect(alive.cards[3].portrait).toBe('gr');
   });
 
+  it('97장 「경계에 심는 숲」의 결과가 「세상」의 첫 문장만 바꾼다(안 했거나 건너뛰면 보통)', () => {
+    const world = (mg_forest?: number) => afterPlan({ ...base, route: 'chail', ending: 'work_hands', get: getter({ ...HIGH, mg_forest }) }).cards.at(-1)!.text;
+    expect(world(2)).toContain('두 세상의 아이들이 그 그늘 아래에서 저도 모르게 마주쳐 노는 숲');
+    expect(world(0)).toContain('듬성듬성');
+    expect(world(1)).toBe(world(undefined));
+    expect(world(-1)).toBe(world(1));
+    expect(world(1)).toContain('한 뼘씩 자란다. 세 나라의 왕들은');
+  });
+
   it('이른 엔딩은 짧다 · 걸어온 길은 막 결산 → 큰 선택(만약은 금빛) → 엔딩, 다른 눈의 큰 결말이 흐리게 붙는다', () => {
     expect(afterPlan({ ...base, route: 'chail', ending: 'unfallen_wall', get: getter({}) }).cards).toHaveLength(2);
     const plan = afterPlan({

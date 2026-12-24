@@ -486,6 +486,7 @@ export function actOf(chapter: string): ActDef | null {
  * 미니게임(설계서 6.9). scene = 따로 여는 놀이 화면. 말장난(MG02)은 선택지에 붙는 제한 시간(@timed)이라 화면이 없다.
  * results = 0·1·2 결과 이름. 「미니게임 건너뛰기」를 켜면 1(보통)로 처리한다.
  * outs = 결과 말고 대본에 돌려주는 값(`@minigame ID 결과변수 이름=변수`): 나올 수 있는 값들과 건너뛸 때의 값.
+ * ins = 대본이 미니게임에 넘기는 값(같은 꼴 `이름=변수`, 변수를 읽기만 하고 되돌려 쓰지 않는다).
  */
 export interface MinigameDef {
   name: string;
@@ -493,6 +494,7 @@ export interface MinigameDef {
   scene: string | null;
   results: [string, string, string];
   outs?: Record<string, { values: number[]; skip: number }>;
+  ins?: string[];
 }
 
 export const MINIGAMES: Record<string, MinigameDef> = {
@@ -525,6 +527,43 @@ export const MINIGAMES: Record<string, MinigameDef> = {
     how: '누르고 있으면 장갑의 힘이 찬다. 초록 칸에서 손을 떼 바퀴를 세 단 들되, 너무 세게 들어 사람들의 눈길을 끌지 않는다',
     scene: 'Lift',
     results: ['못 들었다', '들었지만 눈길을 끌었다', '아무도 모르게'],
+  },
+  // 66장 물웅덩이(minigame/cart.ts). ask = 여정에서 이름을 물은 무리(비트 합: 노인 1 · 오크 2 · 엘프 4 · 드워프 8) — 그 무리의 조각은 성한지 미리 안다
+  MG06: {
+    name: '수레 맞추기',
+    how: '부서진 수레 넷에서 성한 조각을 골라 빈 수레에 맞추고, 이음매를 알맞은 힘으로 여민다. 금 간 조각은 길게 눌러 두드려 봐야 안다',
+    scene: 'Cart',
+    results: ['몇 걸음 만에 삐걱', '금 하나를 안고 굴렀다', '덜컹 소리 하나 없이'],
+    ins: ['ask'],
+  },
+  // 81장 피란 행렬(minigame/names.ts). 실패가 없다
+  MG07: {
+    name: '이름 부르기',
+    how: '행렬 여덟의 이름을 듣고, 자리가 바뀐 뒤 불리는 이름의 주인을 찾는다',
+    scene: 'Names',
+    results: ['얼굴만 남았다', '몇 이름이 엇갈렸다', '모두 제 이름으로'],
+  },
+  // 38장 젖은 지시서 · 용사 5장 서기의 장부(minigame/ledger.ts). 결과는 그 장의 한두 줄만 바꾼다
+  MG08: {
+    name: '장부 읽기',
+    how: '장부 열 줄에서 틀린 세 줄을 짚는다. 번진 칸은 길게 눌러 읽고, 맞는 줄을 세 번 짚으면 들킨다',
+    scene: 'Ledger',
+    results: ['다 읽지 못했다', '한두 줄을 짚었다', '세 줄을 모두 짚었다'],
+  },
+  // 마왕 5막 외성(minigame/gate.ts). grey = 회색 마족을 셈 밖에 두어 들여보냈나(1)
+  MG09: {
+    name: '결계 긋기',
+    how: '외성 문으로 오는 이들을 손가락으로 둘러 그어 셈에 넣는다. 셈 밖의 정찰병은 결계를 지나가고, 많이 셀수록 결계가 얇아진다',
+    scene: 'Gate',
+    results: ['찢어졌다', '버텼지만 얇았다', '넉넉히 버텼다'],
+    outs: { grey: { values: [0, 1], skip: 1 } },
+  },
+  // 97장 경계의 숲(minigame/forest.ts). 실패 · 제한 시간이 없다. 결과는 「그 뒤의 일」의 「세상」 한 줄만 바꾼다(story/after.ts)
+  MG10: {
+    name: '경계에 심는 숲',
+    how: '네 손이 건넨 묘목을 맞는 땅에 심어, 두 세상 사이를 잇는 그늘 길을 낸다',
+    scene: 'Forest',
+    results: ['듬성듬성한 숲', '이어진 그늘 길', '네 손이 함께 심은 숲'],
   },
 };
 

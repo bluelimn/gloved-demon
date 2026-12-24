@@ -80,6 +80,9 @@ VAR mb3 = 0
 VAR mb4 = 0
 VAR mb5 = 0
 VAR mb6 = 0
+// 5막 1장 MG09 결계 긋기: 결과 · 회색 마족을 셈 밖에 두어 들여보냈나(13장 안에서만 읽는다)
+VAR mg_gate = -1
+VAR mg_grey = 0
 // 다른 눈(책장): 차일 77장을 봤으면 mo15 에 줄이 하나 더 나온다
 VAR seen_ch77 = false
 // 막 결산(act*/tally.ink)

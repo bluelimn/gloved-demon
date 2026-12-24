@@ -4,7 +4,7 @@
  * 조건(구한 전사 수 · 용사 레벨 등)은 이야기에서 마지막으로 싸웠을 때의 값을 쓰고(책장의 BattleRecord.extra),
  * 그 기록이 없으면 base 를 쓴다. variants 가 있으면 그 값만 바꿔 고를 수 있다.
  */
-export type ReplayScene = 'Battle' | 'Defense' | 'Quota' | 'Bell' | 'Camp' | 'Lift';
+export type ReplayScene = 'Battle' | 'Defense' | 'Quota' | 'Bell' | 'Camp' | 'Lift' | 'Cart' | 'Names' | 'Gate' | 'Ledger' | 'Forest';
 
 export interface ReplayVariant {
   label: string;
@@ -30,8 +30,8 @@ const glove = { skill: 1 };
 const hero = (lv: number) => ({ lv, sk: 0 });
 
 /** 미니게임 ID → 화면 */
-export const MINIGAME_SCENES: Record<string, ReplayScene> = { MG01: 'Quota', MG03: 'Bell', MG04: 'Camp', MG05: 'Lift' };
-const minigame = (id: string): ReplayEntry => ({ id, scene: MINIGAME_SCENES[id] });
+export const MINIGAME_SCENES: Record<string, ReplayScene> = { MG01: 'Quota', MG03: 'Bell', MG04: 'Camp', MG05: 'Lift', MG06: 'Cart', MG07: 'Names', MG08: 'Ledger', MG09: 'Gate', MG10: 'Forest' };
+const minigame = (id: string, variants?: ReplayVariant[]): ReplayEntry => ({ id, scene: MINIGAME_SCENES[id], variants });
 
 /** 이야기 순서. 막 이름은 ROUTES 의 span 과 같다 */
 export const REPLAY_GROUPS: ReplayGroup[] = [
@@ -51,17 +51,20 @@ export const REPLAY_GROUPS: ReplayGroup[] = [
       battle('B08', glove),
       battle('B09', glove),
       battle('B10', glove, vary('sluice', ['그냥', '물길'])),
+      // 38장 차일의 젖은 장부 · 용사 5장 서기의 장부(같은 놀이, 다른 장부)
+      minigame('MG08', vary('book', ['차일', '루카'])),
       battle('B11', glove),
       battle('B12', glove),
       battle('B13', glove),
       battle('B13w', glove),
     ],
   },
-  { title: '차일 4막 「더 큰 손」', entries: [battle('B14'), battle('B15'), battle('B16'), battle('B17', undefined, vary('traps', ['덫 1', '덫 2', '덫 3'], (n) => n + 1)), battle('B18')] },
+  { title: '차일 4막 「더 큰 손」', entries: [battle('B14'), battle('B15'), battle('B16'), battle('B17', undefined, vary('traps', ['덫 1', '덫 2', '덫 3'], (n) => n + 1)), minigame('MG06'), battle('B18')] },
   { title: '차일 5막 「왕이 아닌 손」', entries: [battle('B19', undefined, vary('sam', ['샘과', '혼자'], (n) => 1 - n)), battle('B20', glove)] },
   {
     title: '차일 6막 「일하는 손」',
     entries: [
+      minigame('MG07'),
       battle('B21', glove),
       battle('B22', glove),
       battle('B23', glove, [
@@ -72,6 +75,7 @@ export const REPLAY_GROUPS: ReplayGroup[] = [
         { label: '도움 없이', extra: { help: 0, axle: 0 } },
         { label: '도움 다섯', extra: { help: 31, axle: 1 } },
       ]),
+      minigame('MG10'),
     ],
   },
   {
@@ -92,6 +96,7 @@ export const REPLAY_GROUPS: ReplayGroup[] = [
       battle('MB4'),
       battle('MB5', undefined, vary('demons', ['모두', '마족만'])),
       battle('MB6'),
+      minigame('MG09'),
       battle('MB7'),
       battle('MB8', undefined, vary('sem', ['셈 좁음', '셈 넓음'], (n) => (n ? 3 : 0))),
     ],

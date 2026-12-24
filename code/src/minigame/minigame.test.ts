@@ -3,6 +3,11 @@ import { BELL, BellGame, TRAPPED_IDS, type BellEvent, type Lane } from './bell';
 import { ADVISORS, ASPECTS, CAMP_LAYOUTS, CampGame, HEEDED_VALUES, scoreOf, type Aspect } from './camp';
 import { needleAt, QUOTA, QuotaGame } from './quota';
 import { LIFT, LiftGame } from './lift';
+import { CART, CartGame, PILES } from './cart';
+import { NAMES_GAME, NamesGame, REFUGEES } from './names';
+import { LEDGER, LEDGER_BOOKS, LedgerGame } from './ledger';
+import { GATE, GateGame, type GateKind } from './gate';
+import { FOREST, FOREST_LAYOUTS, ForestGame, GIVERS, type Giver, type Ground } from './forest';
 
 describe('MG05 바퀴 들기', () => {
   /** 다시 잡을 수 있을 때까지 기다렸다가, 힘 막대가 x 가 될 때까지 누르고 있다가 뗀다 */
@@ -282,5 +287,310 @@ describe('MG03 두 번째 종', () => {
     const g = new BellGame('normal');
     run(g, toTrapped, 0.55, 0.4);
     expect(g.hits).toBeGreaterThanOrEqual(1);
+  });
+});
+
+/** 시드가 있는 난수(테스트가 매번 같게) */
+const seeded = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+
+describe('MG07 이름 부르기', () => {
+  /** 듣기를 끝까지 흘려보낸다 */
+  const listenAll = (g: NamesGame) => {
+    for (let i = 0; i < 200 && g.phase !== 'call'; i++) g.advance(0.5);
+  };
+
+  it('들은 대로 짚으면 「모두 제 이름으로」 — 자리가 섞일 때 아무도 제자리에 남지 않는다', () => {
+    for (const d of ['story', 'normal', 'hard'] as const) {
+      const g = new NamesGame(d, seeded(7));
+      const before = [...g.seats];
+      listenAll(g);
+      expect(g.seats.every((id, i) => before[i] !== id), d).toBe(true);
+      while (!g.done) expect(g.pick(g.seats.indexOf(g.calling!.id))).toBe('right');
+      expect(g.result, d).toBe(2);
+    }
+  });
+
+  it('아무나 짚어도 끝난다(실패가 없다). 많이 엇갈리면 「얼굴만 남았다」, 몇 번이면 「몇 이름이 엇갈렸다」', () => {
+    const rand = seeded(3);
+    const g = new NamesGame('normal', seeded(11));
+    listenAll(g);
+    let taps = 0;
+    while (!g.done && taps++ < 1000) g.pick(Math.floor(rand() * REFUGEES.length));
+    expect(g.done).toBe(true);
+    expect(g.wrong).toBeGreaterThan(NAMES_GAME.fair);
+    expect(g.result).toBe(0);
+
+    const two = new NamesGame('normal', seeded(5));
+    listenAll(two);
+    const wrongSeat = (x: NamesGame) => x.seats.findIndex((id) => id !== x.calling!.id && !x.found.has(id));
+    two.pick(wrongSeat(two));
+    two.pick(wrongSeat(two));
+    while (!two.done) two.pick(two.seats.indexOf(two.calling!.id));
+    expect(two.result).toBe(1);
+  });
+
+  it('같은 이름에서 여러 번 틀리면 주인이 손을 든다 · 듣기는 조금 들어야 넘길 수 있다', () => {
+    const g = new NamesGame('normal', seeded(9));
+    expect(g.skip()).toBeNull();
+    g.advance(NAMES_GAME.minListen);
+    expect(g.skip()).toBe('next');
+    listenAll(g);
+    const right = g.seats.indexOf(g.calling!.id);
+    const wrong = (right + 1) % REFUGEES.length;
+    g.pick(wrong);
+    expect(g.hint).toBeNull();
+    g.pick(wrong);
+    expect(g.hint).toBe(right);
+    g.pick(right);
+    expect(g.hint).toBeNull();
+    // 「어려움」은 모두 보기 없이 바로 부르기로
+    const hard = new NamesGame('hard', seeded(1));
+    for (let i = 0; i < REFUGEES.length - 1; i++) hard.advance(NAMES_GAME.listen.hard);
+    expect(hard.advance(NAMES_GAME.listen.hard)).toBe('call');
+  });
+});
+
+describe('MG06 수레 맞추기', () => {
+  /** 눈금이 초록 칸 한가운데에 올 때까지 기다렸다 여민다 */
+  const fastenMid = (g: CartGame, at = (g.green[0] + g.green[1]) / 2) => {
+    let guard = 0;
+    while (g.seam !== null && guard++ < 50) {
+      while (Math.abs(g.needle - at) > 0.01 && guard++ < 50000) g.advance(0.002);
+      g.fasten();
+    }
+  };
+  /** 아는 것만 믿는 손: 모르는 조각은 두드려 보고, 성한 것만 놓는다 */
+  const careful = (g: CartGame) => {
+    for (const p of g.pieces) {
+      if (g.freeSlot(p.kind) < 0) continue;
+      if (!p.known) {
+        g.startTap(p.id);
+        g.advance(g.inspectTime);
+      }
+      if (p.cracked) continue;
+      g.place(p.id);
+      fastenMid(g);
+    }
+  };
+
+  it('두드려 보고 성한 것만 놓아 알맞게 여미면 「덜컹 소리 하나 없이」(어느 난이도든 시간 안에)', () => {
+    for (const d of ['story', 'normal', 'hard'] as const) {
+      const g = new CartGame(d, 0, seeded(21));
+      careful(g);
+      expect(g.finished, d).toBe(true);
+      expect(g.crackedIn, d).toBe(0);
+      expect(g.result, d).toBe(2);
+    }
+  });
+
+  it('두드려 보지 않고 앞에서부터 놓으면 금 간 조각이 든다 · 이름을 물은 무리의 조각은 처음부터 안다', () => {
+    // 섞지 않으면(난수가 늘 끝) 금 간 조각이 더미 앞에 있다
+    const g = new CartGame('normal', 0, () => 0.999);
+    for (const p of g.pieces) {
+      if (g.freeSlot(p.kind) < 0) continue;
+      g.place(p.id);
+      fastenMid(g);
+    }
+    expect(g.finished).toBe(true);
+    expect(g.crackedIn).toBe(PILES.reduce((n, p) => n + Math.min(p.need, p.cracked), 0));
+    expect(g.result).toBe(0);
+    const asked = new CartGame('normal', 1 | 8);
+    expect(asked.pieces.filter((p) => p.known).map((p) => p.kind)).toEqual(Array(10).fill(0).map((_, i) => (i < 5 ? 'wheel' : 'fitting')));
+    expect(asked.startTap(0)).toBe(false);
+  });
+
+  it('너무 세게 여미면 그 조각에 금이 가고, 빼내고 다른 조각을 놓을 수 있다 · 헐거우면 다시', () => {
+    const g = new CartGame('normal', 15, seeded(4));
+    const sound = g.pieces.filter((p) => p.kind === 'axle' && !p.cracked);
+    const slot = g.place(sound[0].id)!;
+    fastenMid(g, 0.2);
+    expect(g.seams).toContain('loose');
+    expect(g.seam).toBe(slot);
+    fastenMid(g, 0.97);
+    expect(g.seams.at(-1)).toBe('over');
+    expect(g.crackedIn).toBe(1);
+    expect(g.remove(slot)).toBe(true);
+    expect(g.place(sound[1].id)).toBe(slot);
+    fastenMid(g);
+    expect(g.crackedIn).toBe(0);
+  });
+
+  it('시간이 다 되면 실패(결과 0)', () => {
+    const g = new CartGame('normal');
+    g.advance(CART.time.normal);
+    expect(g.failed).toBe(true);
+    expect(g.result).toBe(0);
+  });
+});
+
+describe('MG08 장부 읽기', () => {
+  it('두 장부 모두 열 줄에 틀린 줄 셋 — 틀린 줄은 셈법과 칸을 맞춰 보면 드러난다', () => {
+    const weight: Record<string, number> = { 농기구: 2, 소금: 1, 천: 1, 봉인: 5 };
+    for (const l of LEDGER_BOOKS.revnen.lines) {
+      const [, item, qty, w] = l.cells;
+      expect(parseInt(qty) * weight[item] !== Number(w), l.cells.join(' ')).toBe(!!l.wrong);
+    }
+    const per: Record<string, number> = { 뿔: 2, 송곳니: 2 };
+    for (const l of LEDGER_BOOKS.clerk.lines) {
+      const [date, , token, count] = l.cells;
+      const [kind, n] = token.split(' ');
+      const day = parseInt(date.split(' ')[1]);
+      const ok = parseInt(n) / per[kind] === parseInt(count.split(' ')[1]) && day >= 2 && day <= 6;
+      expect(!ok, l.cells.join(' ')).toBe(!!l.wrong);
+    }
+    for (const b of Object.values(LEDGER_BOOKS)) {
+      expect(b.lines).toHaveLength(10);
+      expect(b.lines.filter((l) => l.wrong)).toHaveLength(3);
+      expect(b.widths.reduce((a, x) => a + x, 0)).toBeCloseTo(1);
+    }
+  });
+
+  it('틀린 줄 셋을 짚으면 「세 줄을 모두」, 맞는 줄을 세 번 짚으면 실패, 시간이 다 되면 짚은 만큼', () => {
+    const g = new LedgerGame('revnen', 'normal');
+    const wrong = g.book.lines.map((l, i) => (l.wrong ? i : -1)).filter((i) => i >= 0);
+    wrong.forEach((i) => expect(g.mark(i)).toBe('found'));
+    expect(g.done).toBe(true);
+    expect(g.result).toBe(2);
+
+    const caught = new LedgerGame('clerk', 'normal');
+    const right = caught.book.lines.map((l, i) => (l.wrong ? -1 : i)).filter((i) => i >= 0);
+    for (let i = 0; i < LEDGER.mistakes; i++) expect(caught.mark(right[i])).toBe('mistake');
+    expect(caught.caught).toBe(true);
+    expect(caught.mark(wrong[0])).toBeNull();
+
+    const late = new LedgerGame('clerk', 'hard');
+    late.mark(late.book.lines.findIndex((l) => l.wrong));
+    late.advance(LEDGER.time.hard);
+    expect(late.done).toBe(true);
+    expect(late.result).toBe(1);
+    expect(new LedgerGame('revnen').result).toBe(0);
+  });
+
+  it('번진 칸은 문질러야 읽히고, 손을 떼면 처음부터 다시 문지른다', () => {
+    const g = new LedgerGame('revnen', 'normal');
+    const line = g.book.lines.findIndex((l) => l.blur.length > 0);
+    const col = g.book.lines[line].blur[0];
+    expect(g.startRub(line, 0 === col ? 1 : 0)).toBe(false);
+    expect(g.startRub(line, col)).toBe(true);
+    g.advance(g.rubTime / 2);
+    g.stopRub();
+    expect(g.blurred(line, col)).toBe(true);
+    g.startRub(line, col);
+    expect(g.advance(g.rubTime)).toEqual({ line, col });
+    expect(g.blurred(line, col)).toBe(false);
+  });
+});
+
+describe('MG09 결계 긋기', () => {
+  /** 들어서는 대로 고른 종류만 셈에 넣는다(두건 쓴 정찰병은 칼날이 번쩍일 때만 알아본다) */
+  const play = (d: 'story' | 'normal' | 'hard', pick: (k: GateKind) => boolean, seed = 1) => {
+    const g = new GateGame(d, seeded(seed));
+    while (!g.done) {
+      for (const e of g.advance(0.05)) {
+        const w = g.walkers[e.id];
+        if (e.what === 'enter' && pick(w.kind) && !(w.hooded && w.kind === 'scout')) g.toggle([e.id]);
+      }
+      if (pick('scout')) for (const w of g.walkers) if (w.kind === 'scout' && w.state === 'walk' && !w.counted && g.glinting(w)) g.toggle([w.id]);
+    }
+    return g;
+  };
+
+  it('정찰병만 세면 「넉넉히 버텼다」, 아무도 안 세면 찢어진다, 다 세면 얇다 — 어느 난이도든', () => {
+    for (const d of ['story', 'normal', 'hard'] as const) {
+      expect(play(d, (k) => k === 'scout').result, d).toBe(2);
+      expect(play(d, () => false).result, d).toBe(0);
+      const all = play(d, () => true);
+      expect(all.result, d).toBe(1);
+      expect(all.greyIn, d).toBe(false);
+      expect(all.shut, d).toBe(7);
+    }
+  });
+
+  it('두건 쓴 정찰병은 칼날이 번쩍여야 알아본다 · 하나만 놓치면 「버텼지만 얇았다」 · 회색 마족은 셈 밖이면 들어온다', () => {
+    const g = new GateGame('normal', seeded(2));
+    let missed = false;
+    while (!g.done)
+      for (const e of g.advance(0.05)) {
+        const w = g.walkers[e.id];
+        if (e.what !== 'enter' || w.kind !== 'scout') continue;
+        if (w.hooded && !missed) missed = true;
+        else g.toggle([e.id]);
+      }
+    expect(g.breach).toBe(1);
+    expect(g.result).toBe(1);
+    expect(g.greyIn).toBe(true);
+    expect(g.walkers.filter((w) => w.hooded)).toHaveLength(0);
+    // 칼날은 두건 쓴 정찰병에게만, 이따금
+    const h = new GateGame('normal', seeded(3));
+    let seen = 0;
+    while (!h.done) {
+      for (const e of h.advance(0.05)) if (e.what === 'enter' && h.walkers[e.id].kind === 'scout' && !h.walkers[e.id].hooded) h.toggle([e.id]);
+      for (const w of h.walkers)
+        if (h.glinting(w)) {
+          expect(w.kind).toBe('scout');
+          seen += 1;
+        }
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(GATE.cost.scout).toBeGreaterThan(GATE.cost.other);
+  });
+});
+
+describe('MG10 경계에 심는 숲', () => {
+  const byGround = Object.fromEntries(Object.entries(GIVERS).map(([g, d]) => [d.ground, g])) as Record<Ground, Giver>;
+
+  it('모든 벌판에 묘목이 닿는 일곱 칸의 그늘 길이 있고, 네 손의 나무가 다 들면 「네 손이 함께 심은 숲」', () => {
+    FOREST_LAYOUTS.forEach((_, L) => {
+      const g = new ForestGame(L);
+      // 묘목이 닿는 길을 찾는다(깊이 우선)
+      const best: Array<[number, number]> = [];
+      const left = { ...g.left };
+      const path: Array<[number, number]> = [];
+      const go = (r: number, c: number): boolean => {
+        const giver = byGround[g.grid[r][c]];
+        if (left[giver] <= 0 || path.some(([y, x]) => y === r && x === c)) return false;
+        left[giver] -= 1;
+        path.push([r, c]);
+        const kinds = new Set(path.map(([y, x]) => byGround[g.grid[y][x]]));
+        if (c === FOREST.cols - 1 && kinds.size === 4) return (best.push(...path), true);
+        for (const [dr, dc] of [[0, 1], [1, 0], [-1, 0]])
+          if (r + dr >= 0 && r + dr < FOREST.rows && c + dc < FOREST.cols && go(r + dr, c + dc)) return true;
+        path.pop();
+        left[giver] += 1;
+        return false;
+      };
+      expect([...Array(FOREST.rows).keys()].some((r) => go(r, 0)), `벌판 ${L}`).toBe(true);
+      for (const [r, c] of best) expect(g.plant(r, c, byGround[g.grid[r][c]])).toBe('sprout');
+      expect(g.bridge?.size).toBe(FOREST.cols);
+      expect(g.result).toBe(2);
+    });
+  });
+
+  it('맞지 않는 땅에서는 시들고(다시 심을 수 있다), 이어지지 않으면 「듬성듬성」, 묘목이 다 떨어지면 끝', () => {
+    const g = new ForestGame(0);
+    const water = g.grid.flat().indexOf('water');
+    const [r, c] = [Math.floor(water / FOREST.cols), water % FOREST.cols];
+    expect(g.plant(r, c, 'orc')).toBe('wither');
+    expect(g.withered).toBe(1);
+    expect(g.plant(r, c, 'soen')).toBe('sprout');
+    expect(g.plant(r, c, 'soen')).toBeNull();
+    g.finish();
+    expect(g.done).toBe(true);
+    expect(g.result).toBe(0);
+    const out = new ForestGame(1);
+    for (const k of Object.keys(out.left) as Giver[]) while (out.left[k] > 0) out.plant(0, 0, k) ?? (out.left[k] -= 1);
+    expect(out.done).toBe(true);
+  });
+
+  it('이어졌어도 네 손이 다 들지 않으면 「이어진 그늘 길」', () => {
+    // 벌판 0: 셋째 줄 잿빛으로 가다가 넷째 줄 돌밭 여울로 물길을 건너고, 맨흙을 따라 마족의 땅으로 — 물빛 버들 없이
+    const g = new ForestGame(0);
+    const cells: Array<[number, number, Giver]> = [[2, 0, 'orc'], [2, 1, 'orc'], [2, 2, 'orc'], [3, 2, 'orc'], [3, 3, 'dwarf'], [3, 4, 'elf'], [4, 4, 'elf'], [4, 5, 'elf']];
+    for (const [r, c, k] of cells) g.plant(r, c, k);
+    expect(g.bridge).toBeNull();
+    expect(g.plant(4, 6, 'dwarf')).toBe('sprout');
+    expect(g.bridge).not.toBeNull();
+    expect(g.handsInBridge.has('soen')).toBe(false);
+    expect(g.result).toBe(1);
   });
 });

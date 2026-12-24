@@ -46,13 +46,13 @@ function collectReads(node: Json, out: Set<string>): void {
       if (isObj(it) && typeof it['VAR?'] === 'string') {
         if (!isSelfUpdate(node, i, it['VAR?'])) out.add(it['VAR?']);
       } else if (typeof it === 'string' && it.startsWith('^@')) {
-        // 명령이 읽는 변수: 이름=변수(미니게임에 넘기는 값), @journey 지도 변수.
-        // 전투 · 디펜스전 · 통치 결재에 넘기는 값(skill=glove_skill · c1=mc1 등)은 판의 모양 · 저울 그림만 바꾸고 대본을 가르지 않는다 — 읽기로 치지 않는다
+        // 명령이 읽는 변수: 이름=변수(미니게임이 돌려주는 값), @journey 지도 변수.
+        // 전투 · 디펜스전 · 통치 결재 · 미니게임에 넘기는 값(skill=glove_skill · c1=mc1 · ask=ask66 등)은 판의 모양 · 저울 그림만 바꾸고 대본을 가르지 않는다 — 읽기로 치지 않는다
         const [cmd, ...args] = it.slice(2).trim().split(/\s+/);
         if (cmd !== 'battle' && cmd !== 'defense' && cmd !== 'council') {
           for (const a of args) {
-            const m = /^\w+=(\w+)$/.exec(a);
-            if (m) out.add(m[1]);
+            const m = /^(\w+)=(\w+)$/.exec(a);
+            if (m && !(cmd === 'minigame' && MINIGAMES[args[0]]?.ins?.includes(m[1]))) out.add(m[2]);
           }
         }
         if (cmd === 'journey' && args[1]) out.add(args[1]);
@@ -235,9 +235,11 @@ function exploreRoute(route: RouteId): Exploration {
       case 'minigame':
         if (!MINIGAMES[id]) fail(`미니게임 없음: ${id}`);
         for (const kv of b.args.slice(2)) {
-          const [k] = kv.split('=');
+          const [k, v] = kv.split('=');
           if (!/^\w+=\w+$/.test(kv)) fail(`돌려받는 값은 이름=변수: ${kv}`);
-          else if (!MINIGAMES[id]?.outs?.[k]) fail(`${id} 가 돌려주지 않는 값: ${k}`);
+          else if (MINIGAMES[id]?.ins?.includes(k)) {
+            if (r.getVar(v) === undefined) fail(`${id} 에 넘길 변수 없음: ${v}`);
+          } else if (!MINIGAMES[id]?.outs?.[k]) fail(`${id} 가 돌려주지 않는 값: ${k}`);
         }
         break;
       case 'battle':
@@ -297,6 +299,7 @@ function exploreRoute(route: RouteId): Exploration {
       let combos: Array<Array<[string, number]>> = [0, 1, 2].map((x) => [[varName, x]]);
       for (const kv of b.args.slice(2)) {
         const [k, v] = kv.split('=');
+        if (MINIGAMES[id]?.ins?.includes(k)) continue;
         const values = MINIGAMES[id]?.outs?.[k]?.values ?? [0];
         combos = combos.flatMap((c) => values.map((x): Array<[string, number]> => [...c, [v, x]]));
       }
@@ -500,7 +503,7 @@ describe.each([
   it('대본이 이름 수첩에 새기는 이름(설계서 16.2)', () => {
     const expected: Record<RouteId, string[]> = {
       chail: [
-        'arthur', 'baldric', 'bask', 'beno', 'berk', 'boy_soldier', 'brandt', 'deserter', 'dorin', 'dwik', 'eiris', 'gr', 'grab', 'hag', 'hashan', 'jorn', 'kardan', 'kvel', 'marde', 'mork', 'nia', 'orban', 'pei', 'roi', 'sam', 'sarai',
+        'arthur', 'baldric', 'bask', 'beno', 'berk', 'boy_soldier', 'brandt', 'deserter', 'dorin', 'dwik', 'eiris', 'gr', 'grab', 'gurt', 'hag', 'hashan', 'jorn', 'kardan', 'kvel', 'marde', 'mork', 'nera', 'nia', 'orban', 'osk', 'pei', 'roi', 'sam', 'sarai',
         'scattered', 'skal', 'soen', 'teo', 'ter', 'tobi', 'tun', 'twins', 'yan',
       ],
       arthur: ['kruk'],
