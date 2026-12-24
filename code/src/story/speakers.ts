@@ -99,9 +99,9 @@ const CAST: Record<string, { id: string; color: string; demon?: boolean }> = {
   // 외전 셋(막별/4막.md 7절). 도련님의 이름은 로리 — 「호빗 도련님」보다 뒤에 둔다
   로리: { id: 'young_master', color: '#c0c8b0' },
   '주인 어른': { id: 'hobbit_elder', color: '#c0b890' },
-  하그: { id: 'hag', color: '#b89a6a' },
+  보그문: { id: 'hag', color: '#b89a6a' },
   마르데: { id: 'marde', color: '#a8a07a' },
-  스칼: { id: 'skal', color: '#c08a5a' },
+  헬가: { id: 'skal', color: '#c08a5a' },
   크벨: { id: 'kvel', color: '#9aa07a' },
   툰: { id: 'tun', color: '#d0a070' },
   미라: { id: 'mira', color: '#d8b090' },

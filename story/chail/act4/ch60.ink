@@ -1,4 +1,4 @@
-// 60장. 물러설 수 없는 자리 — 원작 story/ch59_the_one_they_call_general.md · ch60_a_place_with_no_retreat.md
+// 60장. 물러설 수 없는 자리 — 원작 story/ch59_the_one_they_call_general.md · ch60_nowhere_to_retreat.md
 // 철벽 발데릭(@name baldric). 옛 채석장 절벽에 쇠갈고리를 박고 다섯을 차례로 올린다 — 작은 선택: 올릴 차례(에이리스 → 샘 → 드위크 · 원작 / 드위크를 먼저, 드위크 인연 +)
 // B16 「물러설 수 없는 자리」: 마른 저수지의 둑. 이기는 판이 아니라 빠져나가는 판(「벽은 끝내 이가 하나도 빠지지 않았다」)
 // 작은 선택: 발데릭의 말에 흔들린 아서에게(「아서, 지금은 여기만 봐요」, 아서 신뢰 + / 말없이 앞을 막는다, 손 +1)

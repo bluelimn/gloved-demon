@@ -1,4 +1,4 @@
-// 62장. 가장 약한 손이 여는 문 — 원작 story/ch61_what_was_called_a_weakness.md · ch62_the_weakest_hand_opens_the_gate.md
+// 62장. 가장 약한 손이 여는 문 — 원작 story/ch61_what_was_called_a_weakness.md · ch62_the_door_the_weakest_hand_opens.md
 // 잠입(제한 시간 선택 넷, 4막.md 6.4): 초병의 눈 · 반말 심부름 · 머릿수 · 흘러내린 소매. 틀린 답마다 들킨 정도(spot) +1, 셋이면 그날은 물러나 이튿날 다시(한 번만).
 //  들킨 정도 0 → 심어 둔 일 셋 · 1 → 둘 · 2 → 하나(traps, B17 의 헐거운 짐). 시간이 다 되면 마지막 선택지(1 · 2번은 그게 맞는 답).
 // B17 「가장 약한 손이 여는 문」(보스전) → 큰 선택 C5a 「언덕 위의 장군 앞에서」: 문만 닫고 나간다(원작) / 성벽을 쏟아붓는다 → ch62b

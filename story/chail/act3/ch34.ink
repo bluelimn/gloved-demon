@@ -1,4 +1,4 @@
-// 34장. 빌려 온 얼굴 — 원작 story/ch34_a_borrowed_face.md · ch35_rumors_arrive_first.md
+// 34장. 빌려 온 얼굴 — 원작 story/ch34_a_borrowed_face.md · ch35_the_rumor_that_arrived_first.md
 // 제한 시간 선택(@timed): 아서가 몰릴 때 화로 위로 잿빛 가루를 날린다(dust = 1 제때 · 0 늦음, 수치 없음)
 // 큰 선택 C4a 「정제소의 인부 앞에서」: 도가니만 가져간다(원작) / 그 사람을 업고 나간다 → ch34b(B09) → ch36
 // 작은 선택: 주막에서 「미안해요」(원작, 아서 신뢰 +) / 「소문이 빠르면 우리가 더 빨라야죠」(왕 +1)

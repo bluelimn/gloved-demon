@@ -1153,14 +1153,21 @@ export class BattleScene extends Phaser.Scene {
     if (!u.acted) items.push({ label: '대기', ok: true, tap: () => this.waitUnit(), icon: 'icon.wait' });
     const n = items.length;
     const gap = 8;
-    const bw = Math.min(180, (BAR_W - gap * (n - 1)) / n);
-    const total = n * bw + (n - 1) * gap;
+    // 기술이 많으면(용사 후반) 한 줄에 다 넣으면 단추가 좁아져 이름이 세 줄로 쪼개진다 — 두 줄로 놓는다
+    const rows = n >= 9 ? 2 : 1;
+    const perRow = Math.ceil(n / rows);
+    const bh = rows === 2 ? 56 : 84;
+    const bw = Math.min(180, (BAR_W - gap * (perRow - 1)) / perRow);
     items.forEach((it, i) => {
-      const x = cx - total / 2 + bw / 2 + i * (bw + gap);
+      const row = Math.floor(i / perRow);
+      const inRow = row === rows - 1 ? n - perRow * (rows - 1) : perRow;
+      const total = inRow * bw + (inRow - 1) * gap;
+      const x = cx - total / 2 + bw / 2 + (i - row * perRow) * (bw + gap);
+      const y = rows === 2 ? BAR_Y + (row === 0 ? -31 : 31) : BAR_Y;
       b.add(
-        addButton(this, x, BAR_Y, it.label, it.tap, {
+        addButton(this, x, y, it.label, it.tap, {
           width: bw,
-          height: 84,
+          height: bh,
           size: it.label.length > 7 ? 'tiny' : 'small',
           disabled: !it.ok,
           highlight: it.hi,
@@ -1400,6 +1407,9 @@ export class BattleScene extends Phaser.Scene {
       stack.set(k, n + 1);
       const c = this.center(p);
       const t = addText(this, c.x, c.y - this.th * 0.55 - n * 22, text, { size: 'tiny', bold: true, color, originX: 0.5, originY: 0.5 });
+      // 가장자리 칸의 글자는 판 안으로 밀어 넣는다(판 밖은 정보판 밑에 깔린다)
+      const half = (t.width + 12) / 2;
+      t.setX(Phaser.Math.Clamp(c.x, this.ox + half, this.ox + s.w * this.tw - half));
       const bg = this.add.rectangle(t.x, t.y, t.width + 12, t.height + 4, 0x000000, 0.7);
       this.preview.add([bg, t]);
     };

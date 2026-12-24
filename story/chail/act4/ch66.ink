@@ -1,4 +1,4 @@
-// 66장. 더 큰 손을 향해 — 원작 story/ch65_the_names_of_the_scattered.md · ch66_toward_a_greater_hand.md
+// 66장. 더 큰 손을 향해 — 원작 story/ch65_names_of_the_scattered.md · ch66_toward_a_greater_hand.md
 // 여정 지도 J66 「흩어진 이들」: 행렬 곁의 둔덕 → 무리 넷(뿔 부러진 마족 노인 — 바퀴, 반드시 · 오크 가족 — 축 · 숲을 잃은 엘프 — 짐칸 · 광맥을 잃은 드워프 — 짐) → 물웅덩이(반드시) → 갈림 어귀
 //  무리마다 조각을 받으며 이름을 물을 수 있다(이름 +1). 셋 이상 물으면 「흩어진 이들」 한 칸이 이름 수첩에 새겨진다(@name scattered). 사건 카드 없음.
 // 큰 선택 C5b 「누구에게 도움을 청할까」: 마왕께(원작) / 흩어진 이들부터 → ch66b(B18)

@@ -1,4 +1,4 @@
-// 56장. 눈 없이 걷는 것 — 원작 story/ch55_three_banners_in_one_place.md · ch56_that_which_walks_without_eyes.md
+// 56장. 눈 없이 걷는 것 — 원작 story/ch55_three_banners_as_one.md · ch56_that_which_walks_without_eyes.md
 // 세 깃발(쌍두 매 · 검은 모루 · 금빛 저울)과 그 위의 흰 깃발 — 「처음부터 하나였어요.」
 // B14 「눈 없이 걷는 것」: 배수 도랑으로 모두 빠져나간다. 쇠 두드리기 · 사슬 묶기가 처음 나온다(4막.md 6.1)
 // 작은 선택: 서른 걸음 뒤 반지를 빼는 샘에게(「잘했어요」 / 「반지, 한 번만 더요」 — 샘 밀어냄 · 반지 앓이의 복선)

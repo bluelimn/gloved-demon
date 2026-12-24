@@ -1,4 +1,4 @@
-// 40장. 돌아가는 길 — 원작 story/ch40_the_way_back.md · ch41_the_smell_of_battle.md
+// 40장. 돌아가는 길 — 원작 story/ch40_the_road_back.md · ch41_the_scent_of_the_front.md
 // 여정 지도 J40 「동쪽으로」: 성벽 밖 배수구 → 숲 가장자리(카드) → (사냥터, 카드) → 큰길(순찰 · 길 밑 물길) → 고갯길(피난민) → 빈 마을(쇠그릇) → 옛 전장 골짜기(부러진 검)
 // 사건 카드 묶음 east(story/cards.ts): 떨어진 짐 · 현상금 벽보 · 길 잃은 아이 · 버려진 덫 · 저녁 사냥
 

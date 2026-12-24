@@ -1,4 +1,4 @@
-// 64장. 여섯으로는 닿지 않는 — 원작 story/ch63_those_who_raised_hands_and_those_who_did_not.md · ch64_six_is_not_enough.md
+// 64장. 여섯으로는 닿지 않는 — 원작 story/ch63_the_one_who_drew_and_the_one_who_did_not.md · ch64_beyond_the_reach_of_six.md
 // 작은 선택: 든 자와 들지 않은 자(「두 분이 나란히 앉아 있다는 것 말고는」 · 원작, 에이리스 인연 + · 아서 신뢰 + / 「에이리스, 숨은 쪽이 할 말은 아니죠」 — 에이리스 밀어냄 / 「아서, 아직 다 말 안 했잖아요」, 왕 +1 · 아서 신뢰 -)
 //  · 망루에서 「창끝은 언제나 마족을 맨 먼저」 뒤(「탓하려는 게 아니란 거 알아요」 · 원작 / 「엘프도 드워프도 뒤에 숨었었죠」 — 에이리스 밀어냄, 손 -1)
 // 아서를 돌려보냈던 갈래(arthur_away): 에이리스의 첫 말이 더 차고, 화해의 끝줄이 한 칸 덜 간다

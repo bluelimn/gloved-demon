@@ -2817,9 +2817,9 @@ const DW1: MapDef = {
   ],
   units: () => [
     dwik({ x: 2, y: 4 }, 6, { vip: false }),
-    dwarf('hag', '하그', { x: 2, y: 3 }, 7, ['shove']),
+    dwarf('hag', '보그문', { x: 2, y: 3 }, 7, ['shove']),
     dwarf('marde', '마르데', { x: 1, y: 4 }, 3, [], { carryable: true }),
-    dwarf('skal', '스칼', { x: 3, y: 4 }, 5, ['cleave']),
+    dwarf('skal', '헬가', { x: 3, y: 4 }, 5, ['cleave']),
     dwarf('kvel', '크벨', { x: 1, y: 2 }, 5, ['carry', 'drop'], { move: 4 }),
     dwarf('tun', '툰', { x: 2, y: 5 }, 4, ['trip']),
     foe({ id: 'overseer', name: '갱도 감독', token: 'overseer', color: '#6f7f99', pos: { x: 8, y: 3 }, hp: 5, move: 2, skills: [], maxMorale: 4, ai: { shape: 'melee', dmg: 1, targets: ['marde'] } }),
