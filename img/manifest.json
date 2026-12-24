@@ -24,6 +24,11 @@
       "w": 1536,
       "h": 922
     },
+    "bg.karso_gate": {
+      "file": "bg/bg.karso_gate.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.liben_ash": {
       "file": "bg/bg.liben_ash.webp",
       "w": 1536,
@@ -31,6 +36,11 @@
     },
     "bg.morhan_wall": {
       "file": "bg/bg.morhan_wall.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.mountain_path": {
+      "file": "bg/bg.mountain_path.webp",
       "w": 1536,
       "h": 922
     },
@@ -204,6 +214,11 @@
       "w": 1280,
       "h": 768
     },
+    "cg.ch18": {
+      "file": "cg/cg.ch18.webp",
+      "w": 1536,
+      "h": 922
+    },
     "cg.ch20": {
       "file": "cg/cg.ch20.webp",
       "w": 1280,
@@ -218,6 +233,11 @@
       "file": "cg/cg.ch24.webp",
       "w": 1280,
       "h": 768
+    },
+    "cg.ch26": {
+      "file": "cg/cg.ch26.webp",
+      "w": 1536,
+      "h": 922
     },
     "cg.ch28": {
       "file": "cg/cg.ch28.webp",
@@ -489,6 +509,11 @@
       "w": 160,
       "h": 160
     },
+    "icon.badge": {
+      "file": "icon/icon.badge.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.bait": {
       "file": "icon/icon.bait.webp",
       "w": 160,
@@ -501,6 +526,26 @@
     },
     "icon.carry": {
       "file": "icon/icon.carry.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.cmd_advance": {
+      "file": "icon/icon.cmd_advance.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.cmd_cavalry": {
+      "file": "icon/icon.cmd_cavalry.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.cmd_summon": {
+      "file": "icon/icon.cmd_summon.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.cmd_volley": {
+      "file": "icon/icon.cmd_volley.webp",
       "w": 160,
       "h": 160
     },
@@ -629,8 +674,48 @@
       "w": 160,
       "h": 160
     },
+    "icon.sk_armor": {
+      "file": "icon/icon.sk_armor.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_ashblade": {
+      "file": "icon/icon.sk_ashblade.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.sk_blade": {
       "file": "icon/icon.sk_blade.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_bolt": {
+      "file": "icon/icon.sk_bolt.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_catch": {
+      "file": "icon/icon.sk_catch.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_chain": {
+      "file": "icon/icon.sk_chain.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_chainbind": {
+      "file": "icon/icon.sk_chainbind.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_clang": {
+      "file": "icon/icon.sk_clang.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_cleave": {
+      "file": "icon/icon.sk_cleave.webp",
       "w": 160,
       "h": 160
     },
@@ -654,8 +739,23 @@
       "w": 160,
       "h": 160
     },
+    "icon.sk_lull": {
+      "file": "icon/icon.sk_lull.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_pry": {
+      "file": "icon/icon.sk_pry.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.sk_ring": {
       "file": "icon/icon.sk_ring.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_shove": {
+      "file": "icon/icon.sk_shove.webp",
       "w": 160,
       "h": 160
     },
@@ -664,8 +764,18 @@
       "w": 160,
       "h": 160
     },
+    "icon.sk_snare": {
+      "file": "icon/icon.sk_snare.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.sk_taunt": {
       "file": "icon/icon.sk_taunt.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_temper": {
+      "file": "icon/icon.sk_temper.webp",
       "w": 160,
       "h": 160
     },
@@ -729,6 +839,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.arthur.borrowed": {
+      "file": "portrait/portrait.arthur.borrowed.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.arthur.hard": {
       "file": "portrait/portrait.arthur.hard.webp",
       "w": 800,
@@ -739,8 +854,28 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.bask.base": {
+      "file": "portrait/portrait.bask.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.beno.base": {
+      "file": "portrait/portrait.beno.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.bernhard.base": {
       "file": "portrait/portrait.bernhard.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.cage_elder.base": {
+      "file": "portrait/portrait.cage_elder.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.captive.base": {
+      "file": "portrait/portrait.captive.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -814,6 +949,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.foreman.base": {
+      "file": "portrait/portrait.foreman.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.gr.base": {
       "file": "portrait/portrait.gr.base.webp",
       "w": 800,
@@ -861,6 +1001,11 @@
     },
     "portrait.hess.cough": {
       "file": "portrait/portrait.hess.cough.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.hunter.base": {
+      "file": "portrait/portrait.hunter.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -929,6 +1074,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.officer.base": {
+      "file": "portrait/portrait.officer.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.old_soldier.base": {
       "file": "portrait/portrait.old_soldier.base.webp",
       "w": 800,
@@ -944,6 +1094,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.overseer.base": {
+      "file": "portrait/portrait.overseer.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.pei.base": {
       "file": "portrait/portrait.pei.base.webp",
       "w": 800,
@@ -956,6 +1111,11 @@
     },
     "portrait.priest.base": {
       "file": "portrait/portrait.priest.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.refugee_elder.base": {
+      "file": "portrait/portrait.refugee_elder.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1024,6 +1184,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.spear_hero.base": {
+      "file": "portrait/portrait.spear_hero.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.tobi.base": {
       "file": "portrait/portrait.tobi.base.webp",
       "w": 800,
@@ -1031,6 +1196,16 @@
     },
     "portrait.valen_elder.base": {
       "file": "portrait/portrait.valen_elder.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.wagoner.base": {
+      "file": "portrait/portrait.wagoner.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.wing_hero.base": {
+      "file": "portrait/portrait.wing_hero.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1064,6 +1239,11 @@
       "w": 256,
       "h": 256
     },
+    "prop.branch": {
+      "file": "prop/prop.branch.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.bush": {
       "file": "prop/prop.bush.webp",
       "w": 256,
@@ -1071,6 +1251,11 @@
     },
     "prop.cairn": {
       "file": "prop/prop.cairn.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.camo": {
+      "file": "prop/prop.camo.webp",
       "w": 256,
       "h": 256
     },
@@ -1086,6 +1271,16 @@
     },
     "prop.crack_mark": {
       "file": "prop/prop.crack_mark.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.crowd": {
+      "file": "prop/prop.crowd.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.dais": {
+      "file": "prop/prop.dais.webp",
       "w": 256,
       "h": 256
     },
@@ -1114,6 +1309,11 @@
       "w": 256,
       "h": 256
     },
+    "prop.grate": {
+      "file": "prop/prop.grate.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.hook": {
       "file": "prop/prop.hook.webp",
       "w": 256,
@@ -1121,6 +1321,11 @@
     },
     "prop.log": {
       "file": "prop/prop.log.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.orecart": {
+      "file": "prop/prop.orecart.webp",
       "w": 256,
       "h": 256
     },
@@ -1229,8 +1434,28 @@
       "w": 256,
       "h": 256
     },
+    "token.bask": {
+      "file": "token/token.bask.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.beno": {
+      "file": "token/token.beno.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.bernhard": {
       "file": "token/token.bernhard.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.cage_elder": {
+      "file": "token/token.cage_elder.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.captive": {
+      "file": "token/token.captive.webp",
       "w": 256,
       "h": 256
     },
@@ -1266,6 +1491,11 @@
     },
     "token.escort": {
       "file": "token/token.escort.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.foreman": {
+      "file": "token/token.foreman.webp",
       "w": 256,
       "h": 256
     },
@@ -1314,6 +1544,11 @@
       "w": 256,
       "h": 256
     },
+    "token.hunter": {
+      "file": "token/token.hunter.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.innkeeper": {
       "file": "token/token.innkeeper.webp",
       "w": 256,
@@ -1349,6 +1584,11 @@
       "w": 256,
       "h": 256
     },
+    "token.officer": {
+      "file": "token/token.officer.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.old_soldier": {
       "file": "token/token.old_soldier.webp",
       "w": 256,
@@ -1364,6 +1604,11 @@
       "w": 256,
       "h": 256
     },
+    "token.overseer": {
+      "file": "token/token.overseer.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.pei": {
       "file": "token/token.pei.webp",
       "w": 256,
@@ -1371,6 +1616,11 @@
     },
     "token.priest": {
       "file": "token/token.priest.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.refugee_elder": {
+      "file": "token/token.refugee_elder.webp",
       "w": 256,
       "h": 256
     },
@@ -1414,6 +1664,11 @@
       "w": 256,
       "h": 256
     },
+    "token.spear_hero": {
+      "file": "token/token.spear_hero.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.tobi": {
       "file": "token/token.tobi.webp",
       "w": 256,
@@ -1421,6 +1676,16 @@
     },
     "token.valen_elder": {
       "file": "token/token.valen_elder.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.wagoner": {
+      "file": "token/token.wagoner.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.wing_hero": {
+      "file": "token/token.wing_hero.webp",
       "w": 256,
       "h": 256
     },

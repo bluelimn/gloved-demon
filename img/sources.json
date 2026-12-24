@@ -320,7 +320,8 @@
     "art": "portrait.set_valley",
     "grid": [2, 2],
     "as": "portrait",
-    "keys": ["portrait.overseer.base", "portrait.wing_hero.base", "portrait.beno.base", "portrait.wagoner.base"]
+    "keys": ["portrait.overseer.base", "portrait.wing_hero.base", "portrait.beno.base", "portrait.wagoner.base"],
+    "face": { "portrait.beno.base": [0.52, 0.5, 0.46] }
   },
   "portrait.set_belluen": {
     "kind": "sheet",
@@ -334,7 +335,8 @@
     "art": "portrait.set_rear",
     "grid": [2, 2],
     "as": "portrait",
-    "keys": ["portrait.officer.base", "portrait.foreman.base", "portrait.cage_elder.base", "portrait.captive.base"]
+    "keys": ["portrait.officer.base", "portrait.foreman.base", "portrait.cage_elder.base", "portrait.captive.base"],
+    "boxes": { "portrait.cage_elder.base": [0, 0.5025, 0.5, 1] }
   },
   "portrait.set_orc": {
     "kind": "sheet",
