@@ -58,7 +58,7 @@ export class CouncilScene extends Phaser.Scene {
     this.leaving = false;
     this.cameras.main.setBackgroundColor('#0d0b09');
     const faces = this.def.petitions.map((p) => `portrait.${p.who}.base`);
-    void loadAssets(this, [this.def.backdrop, 'icon.seal', ...GAUGES.map((g) => g.icon), ...faces]).then(() => this.build());
+    void loadAssets(this, [this.def.backdrop, 'icon.seal', 'icon.throne', 'icon.petition', 'icon.sem', 'icon.research', ...GAUGES.map((g) => g.icon), ...faces]).then(() => this.build());
   }
 
   private build(): void {
@@ -66,7 +66,9 @@ export class CouncilScene extends Phaser.Scene {
     const bg = this.add.image(W / 2, H / 2, back);
     bg.setScale(Math.max(W / bg.width, H / bg.height));
     this.add.rectangle(0, 0, W, H, 0x0b0907, 0.76).setOrigin(0);
-    addText(this, 28, 14, `통치 결재 「${this.def.name}」`, { size: 'heading', bold: true, color: '#c8a8f0' });
+    const throne = this.textures.exists('icon.throne');
+    if (throne) this.add.image(48, 34, 'icon.throne').setDisplaySize(40, 40);
+    addText(this, throne ? 76 : 28, 14, `통치 결재 「${this.def.name}」`, { size: 'heading', bold: true, color: '#c8a8f0' });
     addText(this, 30, 60, this.def.place, { size: 'tiny', color: COLORS.silver });
     addText(this, 30, 82, this.def.intro, { size: 'tiny', color: COLORS.text, wrap: W - 80, lineSpacing: 2 });
     addPanel(this, SIDE.x, SIDE.y, SIDE.w, SIDE.h, { originX: 0, originY: 0, alpha: 0.9, stroke: COLORS.border, strokeWidth: 1, scale: 0.22 });
@@ -107,7 +109,9 @@ export class CouncilScene extends Phaser.Scene {
       face.setScale(92 / Math.max(face.width, face.height));
       l.add(face);
       l.add(addText(this, LIST.x + 56, y + 120, p.name, { size: 'tiny', bold: true, color: COLORS.quote, originX: 0.5 }));
-      l.add(addText(this, LIST.x + 112, y + 8, `${k + 1}. ${p.title}`, { size: 'small', bold: true, color: '#c8a8f0' }));
+      const scroll = this.textures.exists('icon.petition');
+      if (scroll) l.add(this.add.image(LIST.x + 125, y + 20, 'icon.petition').setDisplaySize(26, 26));
+      l.add(addText(this, LIST.x + (scroll ? 144 : 112), y + 8, `${k + 1}. ${p.title}`, { size: 'small', bold: true, color: '#c8a8f0' }));
       l.add(addText(this, LIST.x + 112, y + 36, p.text, { size: 'tiny', color: COLORS.text, wrap: LIST.w - 128, lineSpacing: 2 }));
       const n = p.options.length;
       const gap = 8;
@@ -172,7 +176,8 @@ export class CouncilScene extends Phaser.Scene {
     const semNow = this.sem();
     const widen = this.picks.some((j, k) => j !== null && this.def.petitions[k].options[j].sem);
     const semNext = Math.min(3, semNow + (widen ? 1 : 0));
-    c.add(addText(this, x, y, `셈 목록: ${SEM_NAMES[semNow]}${semNext !== semNow ? ` → ${SEM_NAMES[semNext]}` : ''}`, { size: 'tiny', bold: true, color: '#c8a8f0', wrap: SIDE.w - 32 }));
+    const semIcon = this.lineIcon(c, 'icon.sem', x, y);
+    c.add(addText(this, x + semIcon, y, `셈 목록: ${SEM_NAMES[semNow]}${semNext !== semNow ? ` → ${SEM_NAMES[semNext]}` : ''}`, { size: 'tiny', bold: true, color: '#c8a8f0', wrap: SIDE.w - 32 - semIcon }));
     y += 26;
     c.add(addText(this, x, y, `장막의 버팀 ${Math.max(3, 6 - semNext)} · 셈 밖의 손에는 장막 · 마법 · 결계 벽이 닿지 않는다`, { size: 'tiny', color: COLORS.dim, wrap: SIDE.w - 32 }));
     y += 46;
@@ -181,10 +186,18 @@ export class CouncilScene extends Phaser.Scene {
         const r = j === null ? undefined : this.def.petitions[k].options[j].research;
         return r ? [r] : [];
       });
-      c.add(addText(this, x, y, `먼저 익힐 것: ${research.length ? RESEARCH_NAMES[research[0]] : '아직 고르지 않음'}`, { size: 'tiny', bold: true, color: COLORS.quote, wrap: SIDE.w - 32 }));
+      const book = this.lineIcon(c, 'icon.research', x, y);
+      c.add(addText(this, x + book, y, `먼저 익힐 것: ${research.length ? RESEARCH_NAMES[research[0]] : '아직 고르지 않음'}`, { size: 'tiny', bold: true, color: COLORS.quote, wrap: SIDE.w - 32 - book }));
       y += 22;
       c.add(addText(this, x, y, '고르지 않은 쪽은 다음 막에 저절로 열린다.', { size: 'tiny', color: COLORS.dim, wrap: SIDE.w - 32 }));
     }
+  }
+
+  /** 저울 옆 한 줄 앞의 작은 아이콘(없으면 자리를 비우지 않는다). 글자를 밀어낼 너비를 돌려준다 */
+  private lineIcon(c: Phaser.GameObjects.Container, key: string, x: number, y: number): number {
+    if (!this.textures.exists(key)) return 0;
+    c.add(this.add.image(x + 12, y + 10, key).setDisplaySize(24, 24));
+    return 30;
   }
 
   private effect(g: Gauge, v: number): string {

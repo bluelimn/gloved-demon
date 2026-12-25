@@ -29,6 +29,11 @@
     "sha": "beeee1ef3d680157",
     "since": "2026-12-20"
   },
+  "bg.mill_inn": {
+    "file": "bg.mill_inn.png",
+    "sha": "9d92fdd87c94194a",
+    "since": "2026-12-25"
+  },
   "bg.morhan_wall": {
     "file": "bg.morhan_wall.png",
     "sha": "a251208b1be5622a",
@@ -59,6 +64,11 @@
     "sha": "3f268d57b35860d7",
     "since": "2026-12-18"
   },
+  "bg.refinery": {
+    "file": "bg.refinery.png",
+    "sha": "6e25bc27260e1220",
+    "since": "2026-12-25"
+  },
   "bg.village_ditch": {
     "file": "bg.village_ditch.png",
     "sha": "aff1e8ef98898802",
@@ -68,6 +78,11 @@
     "file": "bg.village_square.png",
     "sha": "de5fac22048dd90c",
     "since": "2026-12-17"
+  },
+  "bg.west_valley": {
+    "file": "bg.west_valley.png",
+    "sha": "1abc8ee4ad1cc063",
+    "since": "2026-12-25"
   },
   "bg.zaflan_camp": {
     "file": "bg.zaflan_camp.png",
@@ -614,6 +629,11 @@
     "sha": "0042c0705b1591e5",
     "since": "2026-12-13"
   },
+  "ui.set_council": {
+    "file": "ui.set_council.png",
+    "sha": "2e6b6c2880857596",
+    "since": "2026-12-25"
+  },
   "ui.set_crests": {
     "file": "ui.set_crests.png",
     "sha": "20e4f9ac530cc579",
@@ -653,6 +673,16 @@
     "file": "ui.set_m6.png",
     "sha": "d1517d7e296e9f30",
     "since": "2026-12-24"
+  },
+  "ui.set_m7spell": {
+    "file": "ui.set_m7spell.png",
+    "sha": "abd7b5581c9bc214",
+    "since": "2026-12-25"
+  },
+  "ui.set_m8": {
+    "file": "ui.set_m8.png",
+    "sha": "a85e6add94000b21",
+    "since": "2026-12-25"
   },
   "ui.set_skills": {
     "file": "ui.set_skills.png",

@@ -34,6 +34,11 @@
       "w": 1536,
       "h": 922
     },
+    "bg.mill_inn": {
+      "file": "bg/bg.mill_inn.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.morhan_wall": {
       "file": "bg/bg.morhan_wall.webp",
       "w": 1536,
@@ -64,6 +69,11 @@
       "w": 1536,
       "h": 922
     },
+    "bg.refinery": {
+      "file": "bg/bg.refinery.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.village_ditch": {
       "file": "bg/bg.village_ditch.webp",
       "w": 1536,
@@ -71,6 +81,11 @@
     },
     "bg.village_square": {
       "file": "bg/bg.village_square.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.west_valley": {
+      "file": "bg/bg.west_valley.webp",
       "w": 1536,
       "h": 922
     },
@@ -589,6 +604,31 @@
       "w": 160,
       "h": 160
     },
+    "icon.g_army": {
+      "file": "icon/icon.g_army.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.g_granary": {
+      "file": "icon/icon.g_granary.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.g_intel": {
+      "file": "icon/icon.g_intel.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.g_people": {
+      "file": "icon/icon.g_people.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_axle": {
+      "file": "icon/icon.il_axle.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.il_canal": {
       "file": "icon/icon.il_canal.webp",
       "w": 160,
@@ -604,6 +644,16 @@
       "w": 160,
       "h": 160
     },
+    "icon.il_map": {
+      "file": "icon/icon.il_map.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_mound": {
+      "file": "icon/icon.il_mound.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.il_poster": {
       "file": "icon/icon.il_poster.webp",
       "w": 160,
@@ -611,6 +661,16 @@
     },
     "icon.il_ring": {
       "file": "icon/icon.il_ring.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_sluice": {
+      "file": "icon/icon.il_sluice.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.il_soen": {
+      "file": "icon/icon.il_soen.webp",
       "w": 160,
       "h": 160
     },
@@ -654,6 +714,11 @@
       "w": 160,
       "h": 160
     },
+    "icon.petition": {
+      "file": "icon/icon.petition.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.pickaxe": {
       "file": "icon/icon.pickaxe.webp",
       "w": 160,
@@ -669,6 +734,21 @@
       "w": 160,
       "h": 160
     },
+    "icon.research": {
+      "file": "icon/icon.research.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.seal": {
+      "file": "icon/icon.seal.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sem": {
+      "file": "icon/icon.sem.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.sk_appraise": {
       "file": "icon/icon.sk_appraise.webp",
       "w": 160,
@@ -681,6 +761,11 @@
     },
     "icon.sk_ashblade": {
       "file": "icon/icon.sk_ashblade.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_axle": {
+      "file": "icon/icon.sk_axle.webp",
       "w": 160,
       "h": 160
     },
@@ -719,6 +804,11 @@
       "w": 160,
       "h": 160
     },
+    "icon.sk_climb": {
+      "file": "icon/icon.sk_climb.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.sk_combo": {
       "file": "icon/icon.sk_combo.webp",
       "w": 160,
@@ -746,6 +836,11 @@
     },
     "icon.sk_pry": {
       "file": "icon/icon.sk_pry.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sk_rally": {
+      "file": "icon/icon.sk_rally.webp",
       "w": 160,
       "h": 160
     },
@@ -784,13 +879,83 @@
       "w": 160,
       "h": 160
     },
+    "icon.sk_uncover": {
+      "file": "icon/icon.sk_uncover.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.sk_unknown": {
       "file": "icon/icon.sk_unknown.webp",
       "w": 160,
       "h": 160
     },
+    "icon.sk_unravel": {
+      "file": "icon/icon.sk_unravel.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sm_gargoyle": {
+      "file": "icon/icon.sm_gargoyle.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sm_guard": {
+      "file": "icon/icon.sm_guard.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sm_hound": {
+      "file": "icon/icon.sm_hound.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sm_wyvern": {
+      "file": "icon/icon.sm_wyvern.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sp_chains": {
+      "file": "icon/icon.sp_chains.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sp_gravity": {
+      "file": "icon/icon.sp_gravity.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sp_lance": {
+      "file": "icon/icon.sp_lance.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sp_unveil": {
+      "file": "icon/icon.sp_unveil.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sp_veil": {
+      "file": "icon/icon.sp_veil.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sp_wardwall": {
+      "file": "icon/icon.sp_wardwall.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.sp_wave": {
+      "file": "icon/icon.sp_wave.webp",
+      "w": 160,
+      "h": 160
+    },
     "icon.stakes": {
       "file": "icon/icon.stakes.webp",
+      "w": 160,
+      "h": 160
+    },
+    "icon.throne": {
+      "file": "icon/icon.throne.webp",
       "w": 160,
       "h": 160
     },

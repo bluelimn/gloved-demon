@@ -711,7 +711,18 @@
     "art": "ui.set_council",
     "grid": [3, 3],
     "size": 160,
-    "keys": ["icon.g_army", "icon.g_people", "icon.g_intel", "icon.g_granary", "icon.seal", "icon.sem", "icon.research", "icon.petition", "icon.throne"]
+    "keys": ["icon.g_army", "icon.g_people", "icon.g_intel", "icon.g_granary", "icon.seal", "icon.sem", "icon.research", "icon.petition", "icon.throne"],
+    "boxes": {
+      "icon.g_army": [0, 0, 0.3333, 0.3293],
+      "icon.g_people": [0.3333, 0, 0.6667, 0.3293],
+      "icon.g_intel": [0.6667, 0, 1, 0.3293],
+      "icon.g_granary": [0, 0.3293, 0.3333, 0.6563],
+      "icon.seal": [0.3333, 0.3293, 0.6667, 0.6563],
+      "icon.sem": [0.6667, 0.3293, 1, 0.6563],
+      "icon.research": [0, 0.6563, 0.3333, 1],
+      "icon.petition": [0.3333, 0.6563, 0.6667, 1],
+      "icon.throne": [0.6667, 0.6563, 1, 1]
+    }
   },
   "cg.ch81": { "kind": "cg", "novel": "81.png", "frame": true },
   "cg.ch83": { "kind": "cg", "novel": "84.png", "frame": true },
