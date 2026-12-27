@@ -350,7 +350,8 @@
     "art": "portrait.set_tokens",
     "grid": [2, 2],
     "as": "portrait",
-    "keys": ["portrait.maren.base", "portrait.gleaner.base", "portrait.tower_guard.base", "portrait.karso_dealer.base"]
+    "keys": ["portrait.maren.base", "portrait.gleaner.base", "portrait.tower_guard.base", "portrait.karso_dealer.base"],
+    "boxes": { "portrait.tower_guard.base": [0, 0.504, 0.5, 1], "portrait.karso_dealer.base": [0.5, 0.5048, 1, 1] }
   },
   "prop.set_evidence": {
     "kind": "sheet",

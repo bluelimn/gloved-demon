@@ -4,13 +4,33 @@
     "total": 56
   },
   "images": {
+    "bg.belluen_canal": {
+      "file": "bg/bg.belluen_canal.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.cage": {
+      "file": "bg/bg.cage.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.cart_road": {
       "file": "bg/bg.cart_road.webp",
       "w": 1536,
       "h": 922
     },
+    "bg.cistern": {
+      "file": "bg/bg.cistern.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.dorenhatten": {
       "file": "bg/bg.dorenhatten.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.dwarf_ruin": {
+      "file": "bg/bg.dwarf_ruin.webp",
       "w": 1536,
       "h": 922
     },
@@ -21,6 +41,11 @@
     },
     "bg.fort_barracks": {
       "file": "bg/bg.fort_barracks.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.grey_canyon": {
+      "file": "bg/bg.grey_canyon.webp",
       "w": 1536,
       "h": 922
     },
@@ -69,8 +94,23 @@
       "w": 1536,
       "h": 922
     },
+    "bg.rear_camp": {
+      "file": "bg/bg.rear_camp.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.refinery": {
       "file": "bg/bg.refinery.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.snow_pass": {
+      "file": "bg/bg.snow_pass.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.stone_mountain": {
+      "file": "bg/bg.stone_mountain.webp",
       "w": 1536,
       "h": 922
     },
@@ -264,10 +304,20 @@
       "w": 1280,
       "h": 768
     },
+    "cg.ch32": {
+      "file": "cg/cg.ch32.webp",
+      "w": 1536,
+      "h": 922
+    },
     "cg.ch34": {
       "file": "cg/cg.ch34.webp",
       "w": 1280,
       "h": 768
+    },
+    "cg.ch34b": {
+      "file": "cg/cg.ch34b.webp",
+      "w": 1536,
+      "h": 922
     },
     "cg.ch36": {
       "file": "cg/cg.ch36.webp",
@@ -299,10 +349,25 @@
       "w": 1280,
       "h": 768
     },
+    "cg.ch44b": {
+      "file": "cg/cg.ch44b.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.ch46": {
+      "file": "cg/cg.ch46.webp",
+      "w": 1536,
+      "h": 922
+    },
     "cg.ch48": {
       "file": "cg/cg.ch48.webp",
       "w": 1280,
       "h": 768
+    },
+    "cg.ch48b": {
+      "file": "cg/cg.ch48b.webp",
+      "w": 1536,
+      "h": 922
     },
     "cg.ch50": {
       "file": "cg/cg.ch50.webp",
@@ -434,10 +499,25 @@
       "w": 1280,
       "h": 768
     },
+    "cg.end_ledger": {
+      "file": "cg/cg.end_ledger.webp",
+      "w": 1536,
+      "h": 922
+    },
     "cg.end_workhands": {
       "file": "cg/cg.end_workhands.webp",
       "w": 1280,
       "h": 768
+    },
+    "cg.gr_g1": {
+      "file": "cg/cg.gr_g1.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.gr_g2": {
+      "file": "cg/cg.gr_g2.webp",
+      "w": 1536,
+      "h": 922
     },
     "cg.h01": {
       "file": "cg/cg.h01.webp",
@@ -1119,8 +1199,18 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.gleaner.base": {
+      "file": "portrait/portrait.gleaner.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.gr.base": {
       "file": "portrait/portrait.gr.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.gr_young.base": {
+      "file": "portrait/portrait.gr_young.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1179,6 +1269,16 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.isolde.base": {
+      "file": "portrait/portrait.isolde.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.karak.base": {
+      "file": "portrait/portrait.karak.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.kardan.base": {
       "file": "portrait/portrait.kardan.base.webp",
       "w": 800,
@@ -1186,6 +1286,11 @@
     },
     "portrait.kardan.chained": {
       "file": "portrait/portrait.kardan.chained.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.karso_dealer.base": {
+      "file": "portrait/portrait.karso_dealer.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1201,6 +1306,11 @@
     },
     "portrait.luka.anger": {
       "file": "portrait/portrait.luka.anger.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.luka.badge": {
+      "file": "portrait/portrait.luka.badge.webp",
       "w": 800,
       "h": 1200
     },
@@ -1231,6 +1341,11 @@
     },
     "portrait.maou.gentle": {
       "file": "portrait/portrait.maou.gentle.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.maren.base": {
+      "file": "portrait/portrait.maren.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1359,6 +1474,16 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.tower_guard.base": {
+      "file": "portrait/portrait.tower_guard.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.urga.base": {
+      "file": "portrait/portrait.urga.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.valen_elder.base": {
       "file": "portrait/portrait.valen_elder.base.webp",
       "w": 800,
@@ -1376,6 +1501,11 @@
     },
     "portrait.yan.base": {
       "file": "portrait/portrait.yan.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.young_master.base": {
+      "file": "portrait/portrait.young_master.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1444,6 +1574,11 @@
       "w": 256,
       "h": 256
     },
+    "prop.crucible": {
+      "file": "prop/prop.crucible.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.dais": {
       "file": "prop/prop.dais.webp",
       "w": 256,
@@ -1484,8 +1619,23 @@
       "w": 256,
       "h": 256
     },
+    "prop.iron_case": {
+      "file": "prop/prop.iron_case.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.ledger_paper": {
+      "file": "prop/prop.ledger_paper.webp",
+      "w": 256,
+      "h": 256
+    },
     "prop.log": {
       "file": "prop/prop.log.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.minecart": {
+      "file": "prop/prop.minecart.webp",
       "w": 256,
       "h": 256
     },
@@ -1521,6 +1671,16 @@
     },
     "prop.slot_ring": {
       "file": "prop/prop.slot_ring.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.sluice": {
+      "file": "prop/prop.sluice.webp",
+      "w": 256,
+      "h": 256
+    },
+    "prop.stack": {
+      "file": "prop/prop.stack.webp",
       "w": 256,
       "h": 256
     },
@@ -1664,8 +1824,18 @@
       "w": 256,
       "h": 256
     },
+    "token.gleaner": {
+      "file": "token/token.gleaner.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.gr": {
       "file": "token/token.gr.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.gr_young": {
+      "file": "token/token.gr_young.webp",
       "w": 256,
       "h": 256
     },
@@ -1719,8 +1889,23 @@
       "w": 256,
       "h": 256
     },
+    "token.isolde": {
+      "file": "token/token.isolde.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.karak": {
+      "file": "token/token.karak.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.kardan": {
       "file": "token/token.kardan.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.karso_dealer": {
+      "file": "token/token.karso_dealer.webp",
       "w": 256,
       "h": 256
     },
@@ -1741,6 +1926,11 @@
     },
     "token.maou": {
       "file": "token/token.maou.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.maren": {
+      "file": "token/token.maren.webp",
       "w": 256,
       "h": 256
     },
@@ -1839,6 +2029,16 @@
       "w": 256,
       "h": 256
     },
+    "token.tower_guard": {
+      "file": "token/token.tower_guard.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.urga": {
+      "file": "token/token.urga.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.valen_elder": {
       "file": "token/token.valen_elder.webp",
       "w": 256,
@@ -1856,6 +2056,11 @@
     },
     "token.yan": {
       "file": "token/token.yan.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.young_master": {
+      "file": "token/token.young_master.webp",
       "w": 256,
       "h": 256
     },

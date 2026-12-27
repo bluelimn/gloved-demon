@@ -1,13 +1,33 @@
 {
+  "bg.belluen_canal": {
+    "file": "bg.belluen_canal.png",
+    "sha": "2db63edfa05d7b53",
+    "since": "2026-12-27"
+  },
+  "bg.cage": {
+    "file": "bg.cage.png",
+    "sha": "e91243f49965348c",
+    "since": "2026-12-27"
+  },
   "bg.cart_road": {
     "file": "bg.cart_road.png",
     "sha": "1e88ce3c429138a9",
     "since": "2026-12-23"
   },
+  "bg.cistern": {
+    "file": "bg.cistern.png",
+    "sha": "3c306117ae45fe0a",
+    "since": "2026-12-27"
+  },
   "bg.dorenhatten": {
     "file": "bg.dorenhatten.png",
     "sha": "846766c9292f1c83",
     "since": "2026-12-18"
+  },
+  "bg.dwarf_ruin": {
+    "file": "bg.dwarf_ruin.png",
+    "sha": "788a458bb4e38ff4",
+    "since": "2026-12-27"
   },
   "bg.forest_camp": {
     "file": "bg.forest_camp.png",
@@ -18,6 +38,11 @@
     "file": "bg.fort_barracks.png",
     "sha": "9986407b498e9714",
     "since": "2026-12-20"
+  },
+  "bg.grey_canyon": {
+    "file": "bg.grey_canyon.png",
+    "sha": "2e22a80fd91b98f3",
+    "since": "2026-12-27"
   },
   "bg.karso_gate": {
     "file": "bg.karso_gate.png",
@@ -64,10 +89,25 @@
     "sha": "3f268d57b35860d7",
     "since": "2026-12-18"
   },
+  "bg.rear_camp": {
+    "file": "bg.rear_camp.png",
+    "sha": "88c62b5d016e87e2",
+    "since": "2026-12-27"
+  },
   "bg.refinery": {
     "file": "bg.refinery.png",
     "sha": "6e25bc27260e1220",
     "since": "2026-12-25"
+  },
+  "bg.snow_pass": {
+    "file": "bg.snow_pass.png",
+    "sha": "3aaab17c4e485d60",
+    "since": "2026-12-27"
+  },
+  "bg.stone_mountain": {
+    "file": "bg.stone_mountain.png",
+    "sha": "07ed3310046e1990",
+    "since": "2026-12-27"
   },
   "bg.village_ditch": {
     "file": "bg.village_ditch.png",
@@ -193,6 +233,46 @@
     "file": "cg.ch26.png",
     "sha": "be5006c10f82f7e9",
     "since": "2026-12-24"
+  },
+  "cg.ch32": {
+    "file": "cg.ch32.png",
+    "sha": "9e3a18aae1417f16",
+    "since": "2026-12-27"
+  },
+  "cg.ch34b": {
+    "file": "cg.ch34b.png",
+    "sha": "5aeead8a022a46ac",
+    "since": "2026-12-27"
+  },
+  "cg.ch44b": {
+    "file": "cg.ch44b.png",
+    "sha": "3134333c99c4589b",
+    "since": "2026-12-27"
+  },
+  "cg.ch46": {
+    "file": "cg.ch46.png",
+    "sha": "279673d984d02853",
+    "since": "2026-12-27"
+  },
+  "cg.ch48b": {
+    "file": "cg.ch48b.png",
+    "sha": "8cff1d0463230f74",
+    "since": "2026-12-27"
+  },
+  "cg.end_ledger": {
+    "file": "cg.end_ledger.png",
+    "sha": "5dee39b98321fba0",
+    "since": "2026-12-27"
+  },
+  "cg.gr_g1": {
+    "file": "cg.gr_g1.png",
+    "sha": "3c6ae1ac0b8b469b",
+    "since": "2026-12-27"
+  },
+  "cg.gr_g2": {
+    "file": "cg.gr_g2.png",
+    "sha": "478e19c02369c65c",
+    "since": "2026-12-27"
   },
   "cg.h01": {
     "file": "cg.h01.png",
@@ -364,6 +444,11 @@
     "sha": "72a1a686c5ffaeee",
     "since": "2026-12-23"
   },
+  "portrait.isolde.base": {
+    "file": "portrait.isolde.base.png",
+    "sha": "e947d9cbb01dcadc",
+    "since": "2026-12-27"
+  },
   "portrait.kardan.base": {
     "file": "portrait.kardan.base.png",
     "sha": "db77d2f4c6baaa02",
@@ -388,6 +473,11 @@
     "file": "portrait.luka.anger.png",
     "sha": "fc836e7b256f4e69",
     "since": "2026-12-19"
+  },
+  "portrait.luka.badge": {
+    "file": "portrait.luka.badge.png",
+    "sha": "8b4d40f88dbedfca",
+    "since": "2026-12-27"
   },
   "portrait.luka.base": {
     "file": "portrait.luka.base.png",
@@ -464,6 +554,11 @@
     "sha": "d04616b5a8d6cf21",
     "since": "2026-12-11"
   },
+  "portrait.set_orc": {
+    "file": "portrait.set_orc.png",
+    "sha": "61478efe4391817e",
+    "since": "2026-12-27"
+  },
   "portrait.set_quarry": {
     "file": "portrait.set_quarry.png",
     "sha": "adc037e1ca4c7593",
@@ -478,6 +573,11 @@
     "file": "portrait.set_rear.png",
     "sha": "782d5d8f9f89c28f",
     "since": "2026-12-24"
+  },
+  "portrait.set_tokens": {
+    "file": "portrait.set_tokens.png",
+    "sha": "30b8045ebb0bdd2f",
+    "since": "2026-12-27"
   },
   "portrait.set_valley": {
     "file": "portrait.set_valley.png",
@@ -523,6 +623,16 @@
     "file": "portrait.valen_elder.base.png",
     "sha": "b87a6a9e947eb934",
     "since": "2026-12-17"
+  },
+  "prop.set_evidence": {
+    "file": "prop.set_evidence.png",
+    "sha": "fba42fb5add1af90",
+    "since": "2026-12-27"
+  },
+  "prop.set_evidence_만약_배경제거가_제대로안되는경우_이걸쓰세요": {
+    "file": "prop.set_evidence_만약_배경제거가_제대로안되는경우_이걸쓰세요.png",
+    "sha": "908882c2ef7ddf8f",
+    "since": "2026-12-27"
   },
   "prop.set_field": {
     "file": "prop.set_field.png",
@@ -579,6 +689,11 @@
     "sha": "54583903db8844a2",
     "since": "2026-12-19"
   },
+  "ref.isolde": {
+    "file": "ref.isolde.png",
+    "sha": "1a8b31c80267ba8f",
+    "since": "2026-12-27"
+  },
   "ref.luka": {
     "file": "ref.luka.png",
     "sha": "19829deac425573c",
@@ -588,6 +703,11 @@
     "file": "ref.maou.png",
     "sha": "7464e6453f73dd9f",
     "since": "2026-12-17"
+  },
+  "ref.orc_clan": {
+    "file": "ref.orc_clan.png",
+    "sha": "8d2cf5322a659429",
+    "since": "2026-12-27"
   },
   "ref.sam": {
     "file": "ref.sam.png",
