@@ -4,6 +4,11 @@
     "sha": "2db63edfa05d7b53",
     "since": "2026-12-27"
   },
+  "bg.burnt_field": {
+    "file": "bg.burnt_field.png",
+    "sha": "f4d8e8346ada5a97",
+    "since": "2026-12-28"
+  },
   "bg.cage": {
     "file": "bg.cage.png",
     "sha": "e91243f49965348c",
@@ -18,6 +23,11 @@
     "file": "bg.cistern.png",
     "sha": "3c306117ae45fe0a",
     "since": "2026-12-27"
+  },
+  "bg.clerk_hall": {
+    "file": "bg.clerk_hall.png",
+    "sha": "067d154c3f194d1b",
+    "since": "2026-12-28"
   },
   "bg.dorenhatten": {
     "file": "bg.dorenhatten.png",
@@ -69,6 +79,11 @@
     "sha": "83723fce39cfb591",
     "since": "2026-12-24"
   },
+  "bg.old_mine": {
+    "file": "bg.old_mine.png",
+    "sha": "a969aa0008651374",
+    "since": "2026-12-28"
+  },
   "bg.old_temple": {
     "file": "bg.old_temple.png",
     "sha": "f5947a07c76c0d05",
@@ -98,6 +113,11 @@
     "file": "bg.refinery.png",
     "sha": "6e25bc27260e1220",
     "since": "2026-12-25"
+  },
+  "bg.ruined_tower": {
+    "file": "bg.ruined_tower.png",
+    "sha": "c13ad6189241b0da",
+    "since": "2026-12-28"
   },
   "bg.snow_pass": {
     "file": "bg.snow_pass.png",
@@ -299,6 +319,36 @@
     "sha": "bbf65d88ac970c8c",
     "since": "2026-12-23"
   },
+  "cg.h05": {
+    "file": "cg.h05.png",
+    "sha": "dc623f4dc5db2dec",
+    "since": "2026-12-28"
+  },
+  "cg.h08": {
+    "file": "cg.h08.png",
+    "sha": "2aa94c9ffd92ce53",
+    "since": "2026-12-28"
+  },
+  "cg.h09": {
+    "file": "cg.h09.png",
+    "sha": "ece0a01299e19417",
+    "since": "2026-12-28"
+  },
+  "cg.h10": {
+    "file": "cg.h10.png",
+    "sha": "e7aecab9483d6271",
+    "since": "2026-12-28"
+  },
+  "cg.h11": {
+    "file": "cg.h11.png",
+    "sha": "7aede9096e884ece",
+    "since": "2026-12-28"
+  },
+  "cg.h12": {
+    "file": "cg.h12.png",
+    "sha": "f082af838b868c53",
+    "since": "2026-12-28"
+  },
   "cg.maou_p1": {
     "file": "cg.maou_p1.png",
     "sha": "81c233df1d4f06b8",
@@ -363,6 +413,16 @@
     "file": "portrait.arthur.shaken.png",
     "sha": "0fd88ecbcad79e0b",
     "since": "2026-12-17"
+  },
+  "portrait.baldric.base": {
+    "file": "portrait.baldric.base.png",
+    "sha": "578ad03f390d52d1",
+    "since": "2026-12-28"
+  },
+  "portrait.brandt.base": {
+    "file": "portrait.brandt.base.png",
+    "sha": "9bb18cd397a77377",
+    "since": "2026-12-28"
   },
   "portrait.chail.base": {
     "file": "portrait.chail.base.png",
@@ -663,6 +723,11 @@
     "file": "ref.arthur.png",
     "sha": "14e9bf10e8dac11c",
     "since": "2026-12-17"
+  },
+  "ref.baldric": {
+    "file": "ref.baldric.png",
+    "sha": "b360f0e19e321d23",
+    "since": "2026-12-28"
   },
   "ref.chail": {
     "file": "ref.chail.png",

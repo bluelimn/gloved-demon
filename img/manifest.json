@@ -9,6 +9,11 @@
       "w": 1536,
       "h": 922
     },
+    "bg.burnt_field": {
+      "file": "bg/bg.burnt_field.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.cage": {
       "file": "bg/bg.cage.webp",
       "w": 1536,
@@ -21,6 +26,11 @@
     },
     "bg.cistern": {
       "file": "bg/bg.cistern.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.clerk_hall": {
+      "file": "bg/bg.clerk_hall.webp",
       "w": 1536,
       "h": 922
     },
@@ -74,6 +84,11 @@
       "w": 1536,
       "h": 922
     },
+    "bg.old_mine": {
+      "file": "bg/bg.old_mine.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.old_temple": {
       "file": "bg/bg.old_temple.webp",
       "w": 1536,
@@ -101,6 +116,11 @@
     },
     "bg.refinery": {
       "file": "bg/bg.refinery.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.ruined_tower": {
+      "file": "bg/bg.ruined_tower.webp",
       "w": 1536,
       "h": 922
     },
@@ -541,6 +561,36 @@
     },
     "cg.h04c": {
       "file": "cg/cg.h04c.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.h05": {
+      "file": "cg/cg.h05.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.h08": {
+      "file": "cg/cg.h08.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.h09": {
+      "file": "cg/cg.h09.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.h10": {
+      "file": "cg/cg.h10.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.h11": {
+      "file": "cg/cg.h11.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.h12": {
+      "file": "cg/cg.h12.webp",
       "w": 1536,
       "h": 922
     },
@@ -1099,6 +1149,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.baldric.base": {
+      "file": "portrait/portrait.baldric.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.bask.base": {
       "file": "portrait/portrait.bask.base.webp",
       "w": 800,
@@ -1111,6 +1166,11 @@
     },
     "portrait.bernhard.base": {
       "file": "portrait/portrait.bernhard.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.brandt.base": {
+      "file": "portrait/portrait.brandt.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1759,6 +1819,11 @@
       "w": 256,
       "h": 256
     },
+    "token.baldric": {
+      "file": "token/token.baldric.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.bask": {
       "file": "token/token.bask.webp",
       "w": 256,
@@ -1771,6 +1836,11 @@
     },
     "token.bernhard": {
       "file": "token/token.bernhard.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.brandt": {
+      "file": "token/token.brandt.webp",
       "w": 256,
       "h": 256
     },
