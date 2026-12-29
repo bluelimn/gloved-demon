@@ -422,7 +422,7 @@
   "bg.front_forge": { "kind": "bg", "art": "bg.front_forge" },
   "portrait.baldric.base": { "kind": "portrait", "art": "portrait.baldric.base" },
   "portrait.brandt.base": { "kind": "portrait", "art": "portrait.brandt.base" },
-  "portrait.chail.hood": { "kind": "portrait", "art": "portrait.chail.hood", "alphaFrom": "portrait.chail.base" },
+  "portrait.chail.hood": { "kind": "portrait", "art": "portrait.chail.hood", "darkBg": true },
   "portrait.hess.ash": { "kind": "portrait", "art": "portrait.hess.ash", "alphaFrom": "portrait.hess.base" },
   "portrait.luka.ash": { "kind": "portrait", "art": "portrait.luka.ash", "alphaFrom": "portrait.luka.base" },
   "portrait.set_camp": {

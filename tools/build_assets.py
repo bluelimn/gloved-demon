@@ -14,6 +14,7 @@
   - 표정 편집 그림(alphaFrom): ChatGPT 가 투명 배경을 검게 채워 돌려주므로, 기본 초상화의 투명 윤곽을 그대로 씌운다(기본 초상화가 단색 바탕이면 먼저 지운다).
     윤곽 안쪽(불투명)은 편집 그림의 색, 가장자리(반투명)는 기본 초상화의 색을 쓴다. 두 그림이 어긋나 있으면 경고한다.
     자세가 크게 바뀐(평균 차이 > 80) 밝은 단색 바탕 그림은 기본 윤곽 대신 그 바탕을 직접 지운다.
+  - 검은 바탕 그림(darkBg): 기본 윤곽을 씌우지 않고, 테두리에 이어진 새까만 바탕을 직접 지운다(인물의 크기 · 자리가 기본 초상화와 달라 윤곽이 맞지 않을 때).
   - 원본이 없는 키는 manifest 에 넣지 않는다 — 게임이 임시 그림(실루엣·어두운 바탕)을 대신 보여 준다.
   - 묶음 그림(sheet): 한 장에 여러 개를 그린 그림(소품 6개, 조연 4명)을 칸(grid)대로 잘라 keys 의 이름으로 낸다.
     ChatGPT 는 「투명 배경」을 체크무늬로 그려 오기도 하므로, 테두리에 이어진 밝은 무채색(체크무늬·회색)을 지운다.
@@ -173,6 +174,41 @@ def apply_base_alpha(edit: Image.Image, base: Image.Image, key: str) -> Image.Im
             warn(key, f"기본 초상화와 많이 다르다(평균 차이 {diff:.0f}) — 자세가 바뀌었는지 확인")
     rgb = np.where(solid[..., None], e, b[..., :3])
     return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
+
+
+def remove_dark_background(img: Image.Image, level: int = 12, gap: int = 15) -> Image.Image:
+    """
+    새까만 바탕(ChatGPT 가 투명 대신 검게 채운 바탕)을 투명하게. 테두리에 이어진 검은 곳만 지운다.
+    옷 틈 · 머리카락 사이의 검은 그림자로 새어 들지 않게, gap 픽셀보다 좁은 길은 끊고 따라간 뒤 그 둘레만 다시 넓힌다.
+    """
+    rgb = np.asarray(img.convert("RGB")).astype(np.int16)
+    black = rgb.max(-1) <= level
+
+    def from_border(mask: np.ndarray) -> np.ndarray:
+        reached = np.zeros_like(mask)
+        reached[0, :], reached[-1, :], reached[:, 0], reached[:, -1] = mask[0, :], mask[-1, :], mask[:, 0], mask[:, -1]
+        while True:
+            grown = reached.copy()
+            grown[1:, :] |= reached[:-1, :]
+            grown[:-1, :] |= reached[1:, :]
+            grown[:, 1:] |= reached[:, :-1]
+            grown[:, :-1] |= reached[:, 1:]
+            grown &= mask
+            if (grown == reached).all():
+                return reached
+            reached = grown
+
+    def as_l(mask: np.ndarray) -> Image.Image:
+        return Image.fromarray((mask * 255).astype(np.uint8), "L")
+
+    core = np.asarray(as_l(black).filter(ImageFilter.MinFilter(gap))) > 0
+    seed = from_border(core)
+    near = (np.asarray(as_l(seed).filter(ImageFilter.MaxFilter(gap + 2))) > 0) & black
+    gone = from_border(near)
+    mask = as_l(~gone).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+    out = img.convert("RGBA")
+    out.putalpha(mask)
+    return out
 
 
 def has_transparency(img: Image.Image) -> bool:
@@ -717,7 +753,10 @@ def main() -> int:
             save_webp(out, dest, WEBP_Q["map"])
         elif kind == "portrait":
             img = raw
-            if spec.get("alphaFrom"):
+            if spec.get("darkBg") and not has_transparency(raw.convert("RGBA")):
+                img = remove_dark_background(raw)
+                check_cutout(key, img)
+            elif spec.get("alphaFrom"):
                 base = art_path(spec["alphaFrom"])
                 if base is None:
                     warn(key, f"기본 초상화({spec['alphaFrom']})가 아직 없어서 쓰지 못했다")

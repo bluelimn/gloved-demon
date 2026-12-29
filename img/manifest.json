@@ -4,6 +4,16 @@
     "total": 56
   },
   "images": {
+    "bg.ash_field": {
+      "file": "bg/bg.ash_field.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.baldric_camp": {
+      "file": "bg/bg.baldric_camp.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.belluen_canal": {
       "file": "bg/bg.belluen_canal.webp",
       "w": 1536,
@@ -39,6 +49,16 @@
       "w": 1536,
       "h": 922
     },
+    "bg.dry_dam": {
+      "file": "bg/bg.dry_dam.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.dry_marsh": {
+      "file": "bg/bg.dry_marsh.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.dwarf_ruin": {
       "file": "bg/bg.dwarf_ruin.webp",
       "w": 1536,
@@ -49,8 +69,18 @@
       "w": 1536,
       "h": 922
     },
+    "bg.fork_valley": {
+      "file": "bg/bg.fork_valley.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.fort_barracks": {
       "file": "bg/bg.fort_barracks.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.frost_yard": {
+      "file": "bg/bg.frost_yard.webp",
       "w": 1536,
       "h": 922
     },
@@ -71,6 +101,11 @@
     },
     "bg.mill_inn": {
       "file": "bg/bg.mill_inn.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.mine_refuge": {
+      "file": "bg/bg.mine_refuge.webp",
       "w": 1536,
       "h": 922
     },
@@ -109,6 +144,11 @@
       "w": 1536,
       "h": 922
     },
+    "bg.quarry_cliff": {
+      "file": "bg/bg.quarry_cliff.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.rear_camp": {
       "file": "bg/bg.rear_camp.webp",
       "w": 1536,
@@ -131,6 +171,16 @@
     },
     "bg.stone_mountain": {
       "file": "bg/bg.stone_mountain.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.stream_camp": {
+      "file": "bg/bg.stream_camp.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "bg.three_banners": {
+      "file": "bg/bg.three_banners.webp",
       "w": 1536,
       "h": 922
     },
@@ -1189,6 +1239,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.chail.hood": {
+      "file": "portrait/portrait.chail.hood.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.chail.resolve": {
       "file": "portrait/portrait.chail.resolve.webp",
       "w": 800,
@@ -1209,8 +1264,18 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.cook.base": {
+      "file": "portrait/portrait.cook.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.demon_guard.base": {
       "file": "portrait/portrait.demon_guard.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.deserter.base": {
+      "file": "portrait/portrait.deserter.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1256,6 +1321,11 @@
     },
     "portrait.foreman.base": {
       "file": "portrait/portrait.foreman.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.frost_spear.base": {
+      "file": "portrait/portrait.frost_spear.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1454,6 +1524,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.recover.base": {
+      "file": "portrait/portrait.recover.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.refugee_elder.base": {
       "file": "portrait/portrait.refugee_elder.base.webp",
       "w": 800,
@@ -1494,6 +1569,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.smith_karso.base": {
+      "file": "portrait/portrait.smith_karso.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.smith_old.base": {
       "file": "portrait/portrait.smith_old.base.webp",
       "w": 800,
@@ -1529,6 +1609,11 @@
       "w": 800,
       "h": 1200
     },
+    "portrait.threader.base": {
+      "file": "portrait/portrait.threader.base.webp",
+      "w": 800,
+      "h": 1200
+    },
     "portrait.tobi.base": {
       "file": "portrait/portrait.tobi.base.webp",
       "w": 800,
@@ -1536,6 +1621,16 @@
     },
     "portrait.tower_guard.base": {
       "file": "portrait/portrait.tower_guard.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.undead.base": {
+      "file": "portrait/portrait.undead.base.webp",
+      "w": 800,
+      "h": 1200
+    },
+    "portrait.undead2.base": {
+      "file": "portrait/portrait.undead2.base.webp",
       "w": 800,
       "h": 1200
     },
@@ -1859,8 +1954,18 @@
       "w": 256,
       "h": 256
     },
+    "token.cook": {
+      "file": "token/token.cook.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.demon_guard": {
       "file": "token/token.demon_guard.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.deserter": {
+      "file": "token/token.deserter.webp",
       "w": 256,
       "h": 256
     },
@@ -1891,6 +1996,11 @@
     },
     "token.foreman": {
       "file": "token/token.foreman.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.frost_spear": {
+      "file": "token/token.frost_spear.webp",
       "w": 256,
       "h": 256
     },
@@ -2044,6 +2154,11 @@
       "w": 256,
       "h": 256
     },
+    "token.recover": {
+      "file": "token/token.recover.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.refugee_elder": {
       "file": "token/token.refugee_elder.webp",
       "w": 256,
@@ -2074,6 +2189,11 @@
       "w": 256,
       "h": 256
     },
+    "token.smith_karso": {
+      "file": "token/token.smith_karso.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.smith_old": {
       "file": "token/token.smith_old.webp",
       "w": 256,
@@ -2094,6 +2214,11 @@
       "w": 256,
       "h": 256
     },
+    "token.threader": {
+      "file": "token/token.threader.webp",
+      "w": 256,
+      "h": 256
+    },
     "token.tobi": {
       "file": "token/token.tobi.webp",
       "w": 256,
@@ -2101,6 +2226,16 @@
     },
     "token.tower_guard": {
       "file": "token/token.tower_guard.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.undead": {
+      "file": "token/token.undead.webp",
+      "w": 256,
+      "h": 256
+    },
+    "token.undead2": {
+      "file": "token/token.undead2.webp",
       "w": 256,
       "h": 256
     },

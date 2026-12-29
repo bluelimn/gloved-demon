@@ -1,4 +1,14 @@
 {
+  "bg.ash_field": {
+    "file": "bg.ash_field.png",
+    "sha": "a762fa047e48369d",
+    "since": "2026-12-29"
+  },
+  "bg.baldric_camp": {
+    "file": "bg.baldric_camp.png",
+    "sha": "c7807c8338730623",
+    "since": "2026-12-29"
+  },
   "bg.belluen_canal": {
     "file": "bg.belluen_canal.png",
     "sha": "2db63edfa05d7b53",
@@ -34,6 +44,16 @@
     "sha": "846766c9292f1c83",
     "since": "2026-12-18"
   },
+  "bg.dry_dam": {
+    "file": "bg.dry_dam.png",
+    "sha": "2f021f85e099afef",
+    "since": "2026-12-29"
+  },
+  "bg.dry_marsh": {
+    "file": "bg.dry_marsh.png",
+    "sha": "e7b86394e3d9fc16",
+    "since": "2026-12-29"
+  },
   "bg.dwarf_ruin": {
     "file": "bg.dwarf_ruin.png",
     "sha": "788a458bb4e38ff4",
@@ -44,10 +64,20 @@
     "sha": "6b31ed9c89b031c4",
     "since": "2026-12-17"
   },
+  "bg.fork_valley": {
+    "file": "bg.fork_valley.png",
+    "sha": "27b65c5865210547",
+    "since": "2026-12-29"
+  },
   "bg.fort_barracks": {
     "file": "bg.fort_barracks.png",
     "sha": "9986407b498e9714",
     "since": "2026-12-20"
+  },
+  "bg.frost_yard": {
+    "file": "bg.frost_yard.png",
+    "sha": "175807a06f8dd8ad",
+    "since": "2026-12-29"
   },
   "bg.grey_canyon": {
     "file": "bg.grey_canyon.png",
@@ -68,6 +98,11 @@
     "file": "bg.mill_inn.png",
     "sha": "9d92fdd87c94194a",
     "since": "2026-12-25"
+  },
+  "bg.mine_refuge": {
+    "file": "bg.mine_refuge.png",
+    "sha": "2dc4551f8f6d7b8c",
+    "since": "2026-12-29"
   },
   "bg.morhan_wall": {
     "file": "bg.morhan_wall.png",
@@ -104,6 +139,11 @@
     "sha": "3f268d57b35860d7",
     "since": "2026-12-18"
   },
+  "bg.quarry_cliff": {
+    "file": "bg.quarry_cliff.png",
+    "sha": "d97e75777222c574",
+    "since": "2026-12-29"
+  },
   "bg.rear_camp": {
     "file": "bg.rear_camp.png",
     "sha": "88c62b5d016e87e2",
@@ -128,6 +168,16 @@
     "file": "bg.stone_mountain.png",
     "sha": "07ed3310046e1990",
     "since": "2026-12-27"
+  },
+  "bg.stream_camp": {
+    "file": "bg.stream_camp.png",
+    "sha": "37f2622f0e380dc9",
+    "since": "2026-12-29"
+  },
+  "bg.three_banners": {
+    "file": "bg.three_banners.png",
+    "sha": "918560d7779098c5",
+    "since": "2026-12-29"
   },
   "bg.village_ditch": {
     "file": "bg.village_ditch.png",
@@ -429,6 +479,11 @@
     "sha": "201b2ee629e49116",
     "since": "2026-12-11"
   },
+  "portrait.chail.hood": {
+    "file": "portrait.chail.hood.png",
+    "sha": "4b8437e490beb4d4",
+    "since": "2026-12-29"
+  },
   "portrait.chail.resolve": {
     "file": "portrait.chail.resolve.png",
     "sha": "506c696b53a1f750",
@@ -609,6 +664,11 @@
     "sha": "4aefa494ecba4937",
     "since": "2026-12-24"
   },
+  "portrait.set_camp": {
+    "file": "portrait.set_camp.png",
+    "sha": "955f4edde005ea1e",
+    "since": "2026-12-29"
+  },
   "portrait.set_heroes": {
     "file": "portrait.set_heroes.png",
     "sha": "d04616b5a8d6cf21",
@@ -638,6 +698,11 @@
     "file": "portrait.set_tokens.png",
     "sha": "30b8045ebb0bdd2f",
     "since": "2026-12-27"
+  },
+  "portrait.set_undead": {
+    "file": "portrait.set_undead.png",
+    "sha": "898e186e7c4cc734",
+    "since": "2026-12-29"
   },
   "portrait.set_valley": {
     "file": "portrait.set_valley.png",
