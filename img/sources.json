@@ -437,7 +437,8 @@
     "art": "portrait.set_undead",
     "grid": [2, 2],
     "as": "portrait",
-    "keys": ["portrait.undead.base", "portrait.undead2.base", "portrait.frost_spear.base", "portrait.recover.base"]
+    "keys": ["portrait.undead.base", "portrait.undead2.base", "portrait.frost_spear.base", "portrait.recover.base"],
+    "face": { "portrait.undead.base": [0.57, 0.54, 0.4] }
   },
   "portrait.set_six": {
     "kind": "sheet",
