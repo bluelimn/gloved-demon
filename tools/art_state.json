@@ -59,6 +59,11 @@
     "sha": "788a458bb4e38ff4",
     "since": "2026-12-27"
   },
+  "bg.ford_column": {
+    "file": "bg.ford_column.png",
+    "sha": "08a784e24fd19671",
+    "since": "2026-12-30"
+  },
   "bg.forest_camp": {
     "file": "bg.forest_camp.png",
     "sha": "6b31ed9c89b031c4",
@@ -329,10 +334,25 @@
     "sha": "8cff1d0463230f74",
     "since": "2026-12-27"
   },
+  "cg.ch62b": {
+    "file": "cg.ch62b.png",
+    "sha": "6b3de3d74886bbdf",
+    "since": "2026-12-30"
+  },
+  "cg.ch66b": {
+    "file": "cg.ch66b.png",
+    "sha": "e8a71c62b35da817",
+    "since": "2026-12-30"
+  },
   "cg.end_ledger": {
     "file": "cg.end_ledger.png",
     "sha": "5dee39b98321fba0",
     "since": "2026-12-27"
+  },
+  "cg.end_risen": {
+    "file": "cg.end_risen.png",
+    "sha": "503d77caf366d097",
+    "since": "2026-12-30"
   },
   "cg.gr_g1": {
     "file": "cg.gr_g1.png",
@@ -423,6 +443,21 @@
     "file": "cg.maou_p3_1.png",
     "sha": "dd5ea2b4a1fb18b7",
     "since": "2026-12-17"
+  },
+  "cg.part_dwik": {
+    "file": "cg.part_dwik.png",
+    "sha": "f553ea4face078e5",
+    "since": "2026-12-30"
+  },
+  "cg.part_eiris": {
+    "file": "cg.part_eiris.png",
+    "sha": "60fea239582d0702",
+    "since": "2026-12-30"
+  },
+  "cg.part_sam": {
+    "file": "cg.part_sam.png",
+    "sha": "6eb741017c85d662",
+    "since": "2026-12-30"
   },
   "cg.title": {
     "file": "cg.title.png",

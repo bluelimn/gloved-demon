@@ -64,6 +64,11 @@
       "w": 1536,
       "h": 922
     },
+    "bg.ford_column": {
+      "file": "bg/bg.ford_column.webp",
+      "w": 1536,
+      "h": 922
+    },
     "bg.forest_camp": {
       "file": "bg/bg.forest_camp.webp",
       "w": 1536,
@@ -474,6 +479,11 @@
       "w": 1280,
       "h": 768
     },
+    "cg.ch62b": {
+      "file": "cg/cg.ch62b.webp",
+      "w": 1536,
+      "h": 922
+    },
     "cg.ch64": {
       "file": "cg/cg.ch64.webp",
       "w": 1280,
@@ -483,6 +493,11 @@
       "file": "cg/cg.ch66.webp",
       "w": 1280,
       "h": 768
+    },
+    "cg.ch66b": {
+      "file": "cg/cg.ch66b.webp",
+      "w": 1536,
+      "h": 922
     },
     "cg.ch69": {
       "file": "cg/cg.ch69.webp",
@@ -571,6 +586,11 @@
     },
     "cg.end_ledger": {
       "file": "cg/cg.end_ledger.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.end_risen": {
+      "file": "cg/cg.end_risen.webp",
       "w": 1536,
       "h": 922
     },
@@ -666,6 +686,21 @@
     },
     "cg.maou_p3b": {
       "file": "cg/cg.maou_p3b.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.part_dwik": {
+      "file": "cg/cg.part_dwik.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.part_eiris": {
+      "file": "cg/cg.part_eiris.webp",
+      "w": 1536,
+      "h": 922
+    },
+    "cg.part_sam": {
+      "file": "cg/cg.part_sam.webp",
       "w": 1536,
       "h": 922
     },
